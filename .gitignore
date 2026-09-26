@@ -1,0 +1,7 @@
+# IntelliJ IDEA project settings
+.idea/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
