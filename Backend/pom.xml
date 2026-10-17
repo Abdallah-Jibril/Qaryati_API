@@ -30,6 +30,7 @@
         <java.version>25</java.version>
         <sonar.organization>abdallah-jibril-2005</sonar.organization>
         <sonar.projectKey>Abdallah-Jibril_Qaryati_API</sonar.projectKey>
+        <sonar.projectName>Qaryati-API</sonar.projectName>
     </properties>
     <dependencies>
         <dependency>
