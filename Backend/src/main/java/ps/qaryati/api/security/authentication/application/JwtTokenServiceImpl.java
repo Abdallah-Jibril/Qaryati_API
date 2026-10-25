@@ -30,7 +30,7 @@ public class JwtTokenServiceImpl implements JwtTokenService
         Instant expiresAt = issuedAt.plus(ACCESS_TOKEN_LIFETIME);
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("qaryati-api")
+                .issuer("https://api.qaryati.ps")
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
                 .subject(staffUser.getId().toString())

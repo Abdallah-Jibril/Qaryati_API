@@ -12,7 +12,6 @@ import java.time.Instant;
 import java.util.Locale;
 
 @Service
-@Transactional
 public class AuthenticationService
 {
     private final StaffUserRepository staffUserRepository;
@@ -30,6 +29,10 @@ public class AuthenticationService
         this.jwtTokenService = jwtTokenService;
     }
 
+    @Transactional(noRollbackFor = {
+            InvalidCredentialsException.class,
+            AccountLockedException.class
+    })
     public LoginResponse login(LoginRequest loginRequest)
     {
         String email = loginRequest.email()
