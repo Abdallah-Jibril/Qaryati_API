@@ -36,8 +36,7 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5432/qaryati_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
-      # Test-only 32-byte Base64 HMAC key. Production uses its own JWT_SECRET.
-      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
 
     defaults:
       run:
