@@ -8,7 +8,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,10 +74,12 @@ class StaffUserTest
     @Test
     void shouldRejectBlankFullName()
     {
+        UUID creatorId = UUID.randomUUID();
+
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new StaffUser(
-                        UUID.randomUUID(),
+                        creatorId,
                         " ",
                         "admin@qaryati.ps",
                         "hashed-password",

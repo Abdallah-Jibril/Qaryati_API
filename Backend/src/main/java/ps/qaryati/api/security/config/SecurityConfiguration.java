@@ -70,24 +70,34 @@ public class SecurityConfiguration
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
     {
-        return http
-                .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-                .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/v1/auth/login").permitAll()
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/v1/geography/**"
-                        ).permitAll()
-                        .anyRequest().authenticated()
-                )
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(Customizer.withDefaults())
-                )
-                .build();
+        try
+        {
+            return http
+                    .csrf(AbstractHttpConfigurer::disable)
+                    .sessionManagement(session -> session
+                            .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                    )
+                    .authorizeHttpRequests(authorize -> authorize
+                            .requestMatchers("/api/v1/auth/login").permitAll()
+                            .requestMatchers(
+                                    HttpMethod.GET,
+                                    "/api/v1/geography/**"
+                            ).permitAll()
+                            .anyRequest().authenticated()
+                    )
+                    .oauth2ResourceServer(oauth2 -> oauth2
+                            .jwt(Customizer.withDefaults())
+                    )
+                    .build();
+        }
+        catch (Exception exception)
+        {
+            throw new IllegalStateException(
+                    "Failed to configure Spring Security.",
+                    exception
+            );
+        }
     }
 }

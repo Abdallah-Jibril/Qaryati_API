@@ -82,12 +82,14 @@ class AuthenticationServiceTest
     @Test
     void shouldRejectUnknownEmailWithoutGeneratingToken()
     {
+        LoginRequest loginRequest = loginRequest();
+
         when(staffUserRepository.findByEmail("admin@qaryati.ps"))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 InvalidCredentialsException.class,
-                () -> authenticationService.login(loginRequest())
+                () -> authenticationService.login(loginRequest)
         );
 
         verifyNoInteractions(passwordEncoder, jwtTokenService);
@@ -97,6 +99,7 @@ class AuthenticationServiceTest
     void shouldRecordFailedLoginWhenPasswordIsIncorrect()
     {
         StaffUser staffUser = staffUser();
+        LoginRequest loginRequest = loginRequest();
 
         when(staffUserRepository.findByEmail("admin@qaryati.ps"))
                 .thenReturn(Optional.of(staffUser));
@@ -106,7 +109,7 @@ class AuthenticationServiceTest
 
         assertThrows(
                 InvalidCredentialsException.class,
-                () -> authenticationService.login(loginRequest())
+                () -> authenticationService.login(loginRequest)
         );
 
         assertEquals(1, staffUser.getFailedLoginAttempts());
@@ -119,6 +122,7 @@ class AuthenticationServiceTest
     void shouldLockAccountOnFifthFailedLogin()
     {
         StaffUser staffUser = staffUser();
+        LoginRequest loginRequest = loginRequest();
 
         for (int attempt = 0; attempt < 4; attempt++)
         {
@@ -133,7 +137,7 @@ class AuthenticationServiceTest
 
         assertThrows(
                 AccountLockedException.class,
-                () -> authenticationService.login(loginRequest())
+                () -> authenticationService.login(loginRequest)
         );
 
         assertAll(
@@ -150,6 +154,7 @@ class AuthenticationServiceTest
     void shouldRejectLockedAccountBeforeCheckingPassword()
     {
         StaffUser staffUser = staffUser();
+        LoginRequest loginRequest = loginRequest();
 
         for (int attempt = 0; attempt < 5; attempt++)
         {
@@ -161,7 +166,7 @@ class AuthenticationServiceTest
 
         assertThrows(
                 AccountLockedException.class,
-                () -> authenticationService.login(loginRequest())
+                () -> authenticationService.login(loginRequest)
         );
 
         verifyNoInteractions(passwordEncoder, jwtTokenService);
@@ -171,6 +176,7 @@ class AuthenticationServiceTest
     void shouldRejectAccountThatIsNotActive()
     {
         StaffUser staffUser = staffUser();
+        LoginRequest loginRequest = loginRequest();
         ReflectionTestUtils.setField(
                 staffUser,
                 "accountStatus",
@@ -182,7 +188,7 @@ class AuthenticationServiceTest
 
         assertThrows(
                 AccountNotActiveException.class,
-                () -> authenticationService.login(loginRequest())
+                () -> authenticationService.login(loginRequest)
         );
 
         verifyNoInteractions(passwordEncoder, jwtTokenService);
