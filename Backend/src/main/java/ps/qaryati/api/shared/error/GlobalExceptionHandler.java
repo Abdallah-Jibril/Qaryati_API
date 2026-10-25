@@ -7,8 +7,12 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ps.qaryati.api.security.authentication.application.AccountLockedException;
+import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
+import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import java.net.URI;
@@ -21,11 +25,98 @@ public class GlobalExceptionHandler
     private static final Logger LOGGER =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private static final URI VALIDATION_ERROR_TYPE =
+            URI.create("https://api.qaryati.ps/problems/validation-error");
+
+    private static final URI INVALID_CREDENTIALS_TYPE =
+            URI.create("https://api.qaryati.ps/problems/invalid-credentials");
+
+    private static final URI ACCOUNT_LOCKED_TYPE =
+            URI.create("https://api.qaryati.ps/problems/account-locked");
+
+    private static final URI ACCOUNT_NOT_ACTIVE_TYPE =
+            URI.create("https://api.qaryati.ps/problems/account-not-active");
+
     private static final URI INTERNAL_SERVER_ERROR_TYPE =
             URI.create("https://api.qaryati.ps/problems/internal-server-error");
 
     private static final URI SERVICE_UNAVAILABLE_TYPE =
             URI.create("https://api.qaryati.ps/problems/service-unavailable");
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<QaryatiProblem> handleValidationException(
+            MethodArgumentNotValidException exception,
+            HttpServletRequest request
+    )
+    {
+        List<FieldViolation> fieldErrors = exception.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(error -> new FieldViolation(
+                        error.getField(),
+                        error.getDefaultMessage(),
+                        error.getCode()
+                ))
+                .toList();
+
+        return createProblem(
+                HttpStatus.BAD_REQUEST,
+                VALIDATION_ERROR_TYPE,
+                "Request validation failed.",
+                "QRY-VAL-001",
+                exception,
+                request,
+                fieldErrors
+        );
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<QaryatiProblem> handleInvalidCredentials(
+            InvalidCredentialsException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.UNAUTHORIZED,
+                INVALID_CREDENTIALS_TYPE,
+                "Invalid email or password.",
+                "QRY-AUTH-001",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<QaryatiProblem> handleAccountLocked(
+            AccountLockedException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.LOCKED,
+                ACCOUNT_LOCKED_TYPE,
+                "This account is locked. Reset the password to regain access.",
+                "QRY-AUTH-002",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(AccountNotActiveException.class)
+    public ResponseEntity<QaryatiProblem> handleAccountNotActive(
+            AccountNotActiveException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.FORBIDDEN,
+                ACCOUNT_NOT_ACTIVE_TYPE,
+                "This staff account is not active.",
+                "QRY-AUTH-003",
+                exception,
+                request
+        );
+    }
 
     @ExceptionHandler({
             DataAccessResourceFailureException.class,
@@ -71,6 +162,27 @@ public class GlobalExceptionHandler
             HttpServletRequest request
     )
     {
+        return createProblem(
+                status,
+                type,
+                detail,
+                errorCode,
+                exception,
+                request,
+                List.of()
+        );
+    }
+
+    private ResponseEntity<QaryatiProblem> createProblem(
+            HttpStatus status,
+            URI type,
+            String detail,
+            String errorCode,
+            Exception exception,
+            HttpServletRequest request,
+            List<FieldViolation> fieldErrors
+    )
+    {
         String correlationId = CorrelationIdFilter.getCorrelationId(request);
 
         LOGGER.error(
@@ -91,7 +203,7 @@ public class GlobalExceptionHandler
                 errorCode,
                 Instant.now(),
                 correlationId,
-                List.of()
+                fieldErrors
         );
 
         return ResponseEntity

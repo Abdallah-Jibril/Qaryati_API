@@ -36,6 +36,7 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5432/qaryati_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
 
     defaults:
       run:
