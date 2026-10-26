@@ -1,0 +1,143 @@
+package ps.qaryati.api.administration.staffuser.api;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import ps.qaryati.api.administration.staffuser.api.dto.StaffUserPageResponse;
+import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSearchRequest;
+import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSummaryResponse;
+import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
+import ps.qaryati.api.security.authentication.domain.AccountStatus;
+import ps.qaryati.api.security.authentication.domain.StaffRole;
+import ps.qaryati.api.shared.error.GlobalExceptionHandler;
+import ps.qaryati.api.shared.web.CorrelationIdFilter;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class StaffUserControllerTest
+{
+    private static final String ENDPOINT = "/api/v1/admin/users";
+
+    private StaffUserQueryService staffUserQueryService;
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp()
+    {
+        staffUserQueryService = mock(StaffUserQueryService.class);
+        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
+        mockMvc = MockMvcBuilders
+                .standaloneSetup(new StaffUserController(staffUserQueryService))
+                .setValidator(validator)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(new CorrelationIdFilter())
+                .build();
+    }
+
+    @Test
+    void shouldReturnPagedStaffUserSummariesAndBindFilters() throws Exception
+    {
+        UUID id = UUID.randomUUID();
+        StaffUserPageResponse response = new StaffUserPageResponse(
+                List.of(new StaffUserSummaryResponse(
+                        id,
+                        "Ahmad Khalil",
+                        StaffRole.EDITOR,
+                        AccountStatus.ACTIVE
+                )),
+                1,
+                2,
+                5,
+                3
+        );
+        when(staffUserQueryService.searchStaffUsers(any(StaffUserSearchRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(get(ENDPOINT)
+                        .param("search", "ahmad")
+                        .param("role", "EDITOR")
+                        .param("status", "ACTIVE")
+                        .param("page", "1")
+                        .param("size", "2")
+                        .header(CorrelationIdFilter.HEADER_NAME, "admin-list-test"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(header().string(
+                        CorrelationIdFilter.HEADER_NAME,
+                        "admin-list-test"
+                ))
+                .andExpect(jsonPath("$.content[0].id").value(id.toString()))
+                .andExpect(jsonPath("$.content[0].fullName").value("Ahmad Khalil"))
+                .andExpect(jsonPath("$.content[0].role").value("EDITOR"))
+                .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.content[0].email").doesNotExist())
+                .andExpect(jsonPath("$.content[0].passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.content[0].failedLoginAttempts").doesNotExist())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+
+        verify(staffUserQueryService).searchStaffUsers(
+                new StaffUserSearchRequest(
+                        "ahmad",
+                        StaffRole.EDITOR,
+                        AccountStatus.ACTIVE,
+                        1,
+                        2
+                )
+        );
+    }
+
+    @Test
+    void shouldReturnEmptyPageWhenNoStaffUsersMatch() throws Exception
+    {
+        when(staffUserQueryService.searchStaffUsers(any(StaffUserSearchRequest.class)))
+                .thenReturn(new StaffUserPageResponse(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get(ENDPOINT))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(header().exists(CorrelationIdFilter.HEADER_NAME));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenPageSizeExceedsMaximum() throws Exception
+    {
+        mockMvc.perform(get(ENDPOINT).param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenRoleIsUnknown() throws Exception
+    {
+        mockMvc.perform(get(ENDPOINT).param("role", "SUPERUSER"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("role"));
+    }
+}
