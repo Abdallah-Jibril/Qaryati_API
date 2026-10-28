@@ -1,0 +1,58 @@
+package ps.qaryati.api.geography.village.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import ps.qaryati.api.shared.domain.BaseEntity;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+@Getter
+@Entity
+@Table(name = "villages")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Village extends BaseEntity
+{
+    @Column(name = "governorate_id", nullable = false)
+    private UUID governorateId;
+
+    @Column(name = "arabic_name", nullable = false, length = 50)
+    private String arabicName;
+
+    @Column(name = "english_name", nullable = false, length = 50)
+    private String englishName;
+
+    @Column(name = "latitude", precision = 9, scale = 6)
+    private BigDecimal latitude;
+
+    @Column(name = "longitude", precision = 9, scale = 6)
+    private BigDecimal longitude;
+
+    @Column(name = "status", nullable = false, length = 30)
+    private String status;
+
+    @Column(name = "name_origin", columnDefinition = "TEXT")
+    private String nameOrigin;
+
+    @Column(name = "location_description", columnDefinition = "TEXT")
+    private String locationDescription;
+
+    @Column(name = "elevation_meters", precision = 8, scale = 2)
+    private BigDecimal elevationMeters;
+
+    @Column(name = "land_area_dunams", precision = 14, scale = 2)
+    private BigDecimal landAreaDunams;
+
+    @Column(name = "historical_overview", columnDefinition = "TEXT")
+    private String historicalOverview;
+
+    @Column(name = "local_authority_name", length = 50)
+    private String localAuthorityName;
+
+    @Column(name = "local_authority_type", length = 30)
+    private String localAuthorityType;
+}
