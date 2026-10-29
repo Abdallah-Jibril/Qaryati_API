@@ -10,6 +10,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
@@ -42,6 +43,10 @@ public class GlobalExceptionHandler
 
     private static final URI SERVICE_UNAVAILABLE_TYPE =
             URI.create("https://api.qaryati.ps/problems/service-unavailable");
+
+    // Added: problem type for HTTP 404 responses
+    private static final URI NOT_FOUND_TYPE =
+            URI.create("https://api.qaryati.ps/problems/not-found");
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<QaryatiProblem> handleValidationException(
@@ -135,6 +140,28 @@ public class GlobalExceptionHandler
                 exception,
                 request
         );
+    }
+
+    // Added: handle missing resources without converting HTTP 404 into HTTP 500
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<QaryatiProblem> handleResponseStatusException(
+            ResponseStatusException exception,
+            HttpServletRequest request
+    )
+    {
+        if (exception.getStatusCode().value() == 404)
+        {
+            return createProblem(
+                    HttpStatus.NOT_FOUND,
+                    NOT_FOUND_TYPE,
+                    "The requested resource was not found.",
+                    "QRY-RES-001",
+                    exception,
+                    request
+            );
+        }
+
+        return handleUnexpectedException(exception, request);
     }
 
     @ExceptionHandler(Exception.class)

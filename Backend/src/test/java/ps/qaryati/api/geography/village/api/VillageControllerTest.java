@@ -10,11 +10,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.application.VillageQueryService;
+import ps.qaryati.api.shared.error.GlobalExceptionHandler;
+import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,11 +26,18 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 @ExtendWith(MockitoExtension.class)
 class VillageControllerTest {
+
+    private static final String VILLAGES_ENDPOINT =
+            "/api/v1/geography/villages";
 
     @Mock
     private VillageQueryService villageQueryService;
@@ -66,7 +77,7 @@ class VillageControllerTest {
     }
 
     // =====================================================
-    // EXISTING TEST 1: Return published villages
+    // TEST 1: Return published villages with HTTP 200
     // =====================================================
 
     @Test
@@ -78,14 +89,22 @@ class VillageControllerTest {
         ResponseEntity<List<VillageSummaryResponse>> response =
                 villageController.listPublishedVillages();
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(List.of(village), response.getBody());
+        assertEquals(
+                HttpStatus.OK,
+                response.getStatusCode()
+        );
 
-        verify(villageQueryService).listPublishedVillages();
+        assertEquals(
+                List.of(village),
+                response.getBody()
+        );
+
+        verify(villageQueryService)
+                .listPublishedVillages();
     }
 
     // =====================================================
-    // EXISTING TEST 2: Return empty list
+    // TEST 2: Return empty list with HTTP 200
     // =====================================================
 
     @Test
@@ -97,14 +116,22 @@ class VillageControllerTest {
         ResponseEntity<List<VillageSummaryResponse>> response =
                 villageController.listPublishedVillages();
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(List.of(), response.getBody());
+        assertEquals(
+                HttpStatus.OK,
+                response.getStatusCode()
+        );
 
-        verify(villageQueryService).listPublishedVillages();
+        assertEquals(
+                List.of(),
+                response.getBody()
+        );
+
+        verify(villageQueryService)
+                .listPublishedVillages();
     }
 
     // =====================================================
-    // NEW TEST 3: Return published village details
+    // TEST 3: Return published village details with HTTP 200
     // =====================================================
 
     @Test
@@ -118,9 +145,15 @@ class VillageControllerTest {
         ResponseEntity<VillageDetailsResponse> response =
                 villageController.getPublishedVillageById(villageId);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(
+                HttpStatus.OK,
+                response.getStatusCode()
+        );
 
-        assertEquals(villageDetails, response.getBody());
+        assertEquals(
+                villageDetails,
+                response.getBody()
+        );
 
         assertEquals(
                 villageId,
@@ -142,7 +175,7 @@ class VillageControllerTest {
     }
 
     // =====================================================
-    // NEW TEST 4: Village not found
+    // TEST 4: Propagate 404 exception from service
     // =====================================================
 
     @Test
@@ -161,13 +194,49 @@ class VillageControllerTest {
         ResponseStatusException exception =
                 assertThrows(
                         ResponseStatusException.class,
-                        () -> villageController.getPublishedVillageById(villageId)
+                        () -> villageController
+                                .getPublishedVillageById(villageId)
                 );
 
         assertEquals(
                 HttpStatus.NOT_FOUND,
                 exception.getStatusCode()
         );
+
+        verify(villageQueryService)
+                .getPublishedVillageById(villageId);
+    }
+
+    // =====================================================
+    // TEST 5: Verify actual HTTP 404 response using MockMvc
+    // =====================================================
+
+    @Test
+    void shouldReturnHttp404WhenVillageDoesNotExist() throws Exception {
+
+        UUID villageId = UUID.randomUUID();
+
+        when(villageQueryService.getPublishedVillageById(villageId))
+                .thenThrow(
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Village not found"
+                        )
+                );
+
+        MockMvc mockMvc = MockMvcBuilders
+                .standaloneSetup(villageController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(new CorrelationIdFilter())
+                .build();
+
+        mockMvc.perform(
+                        get(
+                                VILLAGES_ENDPOINT + "/{id}",
+                                villageId
+                        )
+                )
+                .andExpect(status().isNotFound());
 
         verify(villageQueryService)
                 .getPublishedVillageById(villageId);
