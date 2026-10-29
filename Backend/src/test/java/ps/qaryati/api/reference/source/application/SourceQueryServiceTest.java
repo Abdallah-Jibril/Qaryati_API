@@ -15,7 +15,6 @@ import ps.qaryati.api.reference.source.infrastructure.SourceRepository;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -93,7 +92,7 @@ class SourceQueryServiceTest
         when(sourceRepository.findById(sourceId)).thenReturn(Optional.empty());
 
         assertThrows(
-                NoSuchElementException.class,
+                SourceNotFoundException.class,
                 () -> sourceQueryService.getSource(sourceId)
         );
         verify(sourceRepository).findById(sourceId);

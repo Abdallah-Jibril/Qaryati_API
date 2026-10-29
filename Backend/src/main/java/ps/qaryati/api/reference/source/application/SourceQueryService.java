@@ -33,6 +33,6 @@ public class SourceQueryService
     {
         return sourceRepository.findById(sourceId)
                 .map(SourceMapper::toDetail)
-                .orElseThrow();
+                .orElseThrow(SourceNotFoundException::new);
     }
 }

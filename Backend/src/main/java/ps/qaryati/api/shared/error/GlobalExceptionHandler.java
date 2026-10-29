@@ -10,6 +10,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
@@ -36,6 +37,9 @@ public class GlobalExceptionHandler
 
     private static final URI ACCOUNT_NOT_ACTIVE_TYPE =
             URI.create("https://api.qaryati.ps/problems/account-not-active");
+
+    private static final URI SOURCE_NOT_FOUND_TYPE =
+            URI.create("https://api.qaryati.ps/problems/source-not-found");
 
     private static final URI INTERNAL_SERVER_ERROR_TYPE =
             URI.create("https://api.qaryati.ps/problems/internal-server-error");
@@ -113,6 +117,22 @@ public class GlobalExceptionHandler
                 ACCOUNT_NOT_ACTIVE_TYPE,
                 "This staff account is not active.",
                 "QRY-AUTH-003",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(SourceNotFoundException.class)
+    public ResponseEntity<QaryatiProblem> handleSourceNotFound(
+            SourceNotFoundException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.NOT_FOUND,
+                SOURCE_NOT_FOUND_TYPE,
+                "Source not found.",
+                "QRY-REF-001",
                 exception,
                 request
         );
