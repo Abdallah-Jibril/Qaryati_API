@@ -1,5 +1,8 @@
 package ps.qaryati.api.geography.village.application;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +28,10 @@ public class VillageQueryService {
         this.villageRepository = villageRepository;
     }
 
-    // Existing API: Get all published villages
+    // =========================================================
+    // 1. List All Published Villages
+    // =========================================================
+
     public List<VillageSummaryResponse> listPublishedVillages() {
 
         return villageRepository
@@ -35,7 +41,47 @@ public class VillageQueryService {
                 .toList();
     }
 
-    // New API: Get published village details by ID
+    // =========================================================
+    // 2. Search, Filter and Paginate Published Villages
+    // PR #8
+    // =========================================================
+
+    public Page<VillageSummaryResponse> searchPublishedVillages(
+            String name,
+            UUID governorateId,
+            int page,
+            int size
+    ) {
+
+        // Normalize the search term to avoid PostgreSQL LOWER(bytea) errors
+        String normalizedName =
+                name == null || name.isBlank() ? "" : name.trim();
+
+        // Stable pagination: sort by English name, then ID
+        PageRequest pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(
+                        Sort.Order.asc("englishName"),
+                        Sort.Order.asc("id")
+                )
+        );
+
+        return villageRepository
+                .searchPublishedVillages(
+                        PUBLISHED_STATUS,
+                        governorateId,
+                        normalizedName,
+                        pageable
+                )
+                .map(VillageMapper::toSummary);
+    }
+
+    // =========================================================
+    // 3. Get Published Village Details by ID
+    // PR #10
+    // =========================================================
+
     public VillageDetailsResponse getPublishedVillageById(UUID id) {
 
         Village village = villageRepository

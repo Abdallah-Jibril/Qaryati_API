@@ -8,6 +8,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,7 +28,9 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,17 +51,19 @@ class VillageControllerTest {
     private VillageController villageController;
 
     private VillageSummaryResponse village;
-
     private VillageDetailsResponse villageDetails;
+    private UUID governorateId;
 
     @BeforeEach
     void setUp() {
+
+        governorateId = UUID.randomUUID();
 
         village = new VillageSummaryResponse(
                 UUID.randomUUID(),
                 "بيتا",
                 "Beita",
-                UUID.randomUUID()
+                governorateId
         );
 
         villageDetails = new VillageDetailsResponse(
@@ -77,61 +84,168 @@ class VillageControllerTest {
     }
 
     // =====================================================
-    // TEST 1: Return published villages with HTTP 200
+    // PR #8 — VILLAGE LISTING, SEARCH AND PAGINATION
     // =====================================================
 
     @Test
     void shouldReturnPublishedVillagesWithOkStatus() {
 
-        when(villageQueryService.listPublishedVillages())
-                .thenReturn(List.of(village));
+        Page<VillageSummaryResponse> villages =
+                new PageImpl<>(
+                        List.of(village),
+                        PageRequest.of(0, 10),
+                        1
+                );
 
-        ResponseEntity<List<VillageSummaryResponse>> response =
-                villageController.listPublishedVillages();
+        when(villageQueryService.searchPublishedVillages(
+                null, null, 0, 10
+        )).thenReturn(villages);
 
-        assertEquals(
-                HttpStatus.OK,
-                response.getStatusCode()
-        );
+        ResponseEntity<Page<VillageSummaryResponse>> response =
+                villageController.listPublishedVillages(
+                        null, null, 0, 10
+                );
 
-        assertEquals(
-                List.of(village),
-                response.getBody()
-        );
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1, response.getBody().getTotalElements());
+        assertEquals(village, response.getBody().getContent().get(0));
 
         verify(villageQueryService)
-                .listPublishedVillages();
+                .searchPublishedVillages(null, null, 0, 10);
     }
-
-    // =====================================================
-    // TEST 2: Return empty list with HTTP 200
-    // =====================================================
 
     @Test
-    void shouldReturnEmptyListWithOkStatus() {
+    void shouldReturnEmptyPageWithOkStatus() {
 
-        when(villageQueryService.listPublishedVillages())
-                .thenReturn(List.of());
+        Page<VillageSummaryResponse> emptyPage =
+                Page.empty(PageRequest.of(0, 10));
 
-        ResponseEntity<List<VillageSummaryResponse>> response =
-                villageController.listPublishedVillages();
+        when(villageQueryService.searchPublishedVillages(
+                null, null, 0, 10
+        )).thenReturn(emptyPage);
+
+        ResponseEntity<Page<VillageSummaryResponse>> response =
+                villageController.listPublishedVillages(
+                        null, null, 0, 10
+                );
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().isEmpty());
+        assertEquals(0, response.getBody().getTotalElements());
+
+        verify(villageQueryService)
+                .searchPublishedVillages(null, null, 0, 10);
+    }
+
+    @Test
+    void shouldSearchVillagesByName() {
+
+        Page<VillageSummaryResponse> villages =
+                new PageImpl<>(List.of(village));
+
+        when(villageQueryService.searchPublishedVillages(
+                "Beita", null, 0, 10
+        )).thenReturn(villages);
+
+        ResponseEntity<Page<VillageSummaryResponse>> response =
+                villageController.listPublishedVillages(
+                        "Beita", null, 0, 10
+                );
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1, response.getBody().getTotalElements());
+
+        verify(villageQueryService)
+                .searchPublishedVillages("Beita", null, 0, 10);
+    }
+
+    @Test
+    void shouldFilterVillagesByGovernorate() {
+
+        Page<VillageSummaryResponse> villages =
+                new PageImpl<>(List.of(village));
+
+        when(villageQueryService.searchPublishedVillages(
+                null, governorateId, 0, 10
+        )).thenReturn(villages);
+
+        ResponseEntity<Page<VillageSummaryResponse>> response =
+                villageController.listPublishedVillages(
+                        null, governorateId, 0, 10
+                );
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
 
         assertEquals(
-                HttpStatus.OK,
-                response.getStatusCode()
-        );
-
-        assertEquals(
-                List.of(),
-                response.getBody()
+                governorateId,
+                response.getBody().getContent().get(0).governorateId()
         );
 
         verify(villageQueryService)
-                .listPublishedVillages();
+                .searchPublishedVillages(null, governorateId, 0, 10);
+    }
+
+    @Test
+    void shouldSupportPagination() {
+
+        Page<VillageSummaryResponse> villages =
+                new PageImpl<>(
+                        List.of(village),
+                        PageRequest.of(1, 5),
+                        12
+                );
+
+        when(villageQueryService.searchPublishedVillages(
+                null, null, 1, 5
+        )).thenReturn(villages);
+
+        ResponseEntity<Page<VillageSummaryResponse>> response =
+                villageController.listPublishedVillages(
+                        null, null, 1, 5
+                );
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1, response.getBody().getNumber());
+        assertEquals(5, response.getBody().getSize());
+        assertEquals(12, response.getBody().getTotalElements());
+        assertEquals(3, response.getBody().getTotalPages());
+
+        verify(villageQueryService)
+                .searchPublishedVillages(null, null, 1, 5);
+    }
+
+    @Test
+    void shouldSupportCombinedSearchAndGovernorateFilter() {
+
+        Page<VillageSummaryResponse> villages =
+                new PageImpl<>(List.of(village));
+
+        when(villageQueryService.searchPublishedVillages(
+                "Beita", governorateId, 0, 10
+        )).thenReturn(villages);
+
+        ResponseEntity<Page<VillageSummaryResponse>> response =
+                villageController.listPublishedVillages(
+                        "Beita", governorateId, 0, 10
+                );
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1, response.getBody().getTotalElements());
+
+        verify(villageQueryService)
+                .searchPublishedVillages(
+                        "Beita", governorateId, 0, 10
+                );
     }
 
     // =====================================================
-    // TEST 3: Return published village details with HTTP 200
+    // PR #10 — VILLAGE DETAILS
     // =====================================================
 
     @Test
@@ -145,38 +259,16 @@ class VillageControllerTest {
         ResponseEntity<VillageDetailsResponse> response =
                 villageController.getPublishedVillageById(villageId);
 
-        assertEquals(
-                HttpStatus.OK,
-                response.getStatusCode()
-        );
-
-        assertEquals(
-                villageDetails,
-                response.getBody()
-        );
-
-        assertEquals(
-                villageId,
-                response.getBody().id()
-        );
-
-        assertEquals(
-                "بيتا",
-                response.getBody().arabicName()
-        );
-
-        assertEquals(
-                "Beita",
-                response.getBody().englishName()
-        );
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(villageDetails, response.getBody());
+        assertEquals(villageId, response.getBody().id());
+        assertEquals("بيتا", response.getBody().arabicName());
+        assertEquals("Beita", response.getBody().englishName());
 
         verify(villageQueryService)
                 .getPublishedVillageById(villageId);
     }
-
-    // =====================================================
-    // TEST 4: Propagate 404 exception from service
-    // =====================================================
 
     @Test
     void shouldPropagateNotFoundWhenVillageDoesNotExist() {
@@ -206,10 +298,6 @@ class VillageControllerTest {
         verify(villageQueryService)
                 .getPublishedVillageById(villageId);
     }
-
-    // =====================================================
-    // TEST 5: Verify actual HTTP 404 response using MockMvc
-    // =====================================================
 
     @Test
     void shouldReturnHttp404WhenVillageDoesNotExist() throws Exception {
