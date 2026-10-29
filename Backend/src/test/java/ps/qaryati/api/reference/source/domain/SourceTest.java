@@ -1,0 +1,161 @@
+package ps.qaryati.api.reference.source.domain;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class SourceTest
+{
+    @Test
+    void shouldNormalizeValidSourceValues()
+    {
+        Source source = createSource(
+                " Source title ",
+                " Author ",
+                " Publisher ",
+                2024,
+                " https://example.com/source ",
+                " Notes "
+        );
+
+        assertAll(
+                () -> assertEquals(SourceType.BOOK, source.getType()),
+                () -> assertEquals("Source title", source.getTitle()),
+                () -> assertEquals(AuthorityType.OFFICIAL, source.getAuthorityType()),
+                () -> assertEquals("Author", source.getAuthor()),
+                () -> assertEquals("Publisher", source.getPublisher()),
+                () -> assertEquals(2024, source.getPublicationYear()),
+                () -> assertEquals("https://example.com/source", source.getUrl()),
+                () -> assertEquals("Notes", source.getNotes())
+        );
+    }
+
+    @Test
+    void shouldNormalizeBlankOptionalTextToNull()
+    {
+        Source source = createSource("Title", " ", " ", null, " ", " ");
+
+        assertAll(
+                () -> assertNull(source.getAuthor()),
+                () -> assertNull(source.getPublisher()),
+                () -> assertNull(source.getPublicationYear()),
+                () -> assertNull(source.getUrl()),
+                () -> assertNull(source.getNotes())
+        );
+    }
+
+    @Test
+    void shouldRejectMissingRequiredValues()
+    {
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> new Source(null, "Title", AuthorityType.OFFICIAL,
+                                null, null, null, null, null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> new Source(SourceType.BOOK, " ", AuthorityType.OFFICIAL,
+                                null, null, null, null, null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> new Source(SourceType.BOOK, "Title", null,
+                                null, null, null, null, null))
+        );
+    }
+
+    @Test
+    void shouldRejectTextLongerThanConfirmedMaximums()
+    {
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> createSource("A".repeat(101), null, null,
+                                null, null, null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> createSource("Title", "A".repeat(101), null,
+                                null, null, null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> createSource("Title", null, "A".repeat(101),
+                                null, null, null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> createSource("Title", null, null,
+                                null, "https://example.com/" + "a".repeat(2029), null))
+        );
+    }
+
+    @Test
+    void shouldAcceptPublicationYearBoundaries()
+    {
+        assertAll(
+                () -> assertEquals(1000,
+                        createSource("Title", null, null, 1000, null, null)
+                                .getPublicationYear()),
+                () -> assertEquals(2200,
+                        createSource("Title", null, null, 2200, null, null)
+                                .getPublicationYear())
+        );
+    }
+
+    @Test
+    void shouldRejectPublicationYearOutsideConfirmedRange()
+    {
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> createSource("Title", null, null, 999, null, null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> createSource("Title", null, null, 2201, null, null))
+        );
+    }
+
+    @Test
+    void shouldRejectInvalidUrl()
+    {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> createSource("Title", null, null, null, "not a url", null)
+        );
+    }
+
+    @Test
+    void shouldExposeOnlyConfirmedEnumValues()
+    {
+        assertAll(
+                () -> assertArrayEquals(
+                        new String[]{"BOOK", "OFFICIAL_REPORT", "RESEARCH_PAPER",
+                                "ARCHIVE", "WEBSITE", "NEWS_ARTICLE", "ORAL_HISTORY", "OTHER"},
+                        enumNames(SourceType.values())
+                ),
+                () -> assertArrayEquals(
+                        new String[]{"OFFICIAL", "ACADEMIC", "LOCAL_INSTITUTION",
+                                "NEWS", "COMMUNITY", "PERSONAL", "UNKNOWN"},
+                        enumNames(AuthorityType.values())
+                )
+        );
+    }
+
+    private static Source createSource(
+            String title,
+            String author,
+            String publisher,
+            Integer publicationYear,
+            String url,
+            String notes)
+    {
+        return new Source(
+                SourceType.BOOK,
+                title,
+                AuthorityType.OFFICIAL,
+                author,
+                publisher,
+                publicationYear,
+                url,
+                notes
+        );
+    }
+
+    private static String[] enumNames(Enum<?>[] values)
+    {
+        return java.util.Arrays.stream(values)
+                .map(Enum::name)
+                .toArray(String[]::new);
+    }
+}

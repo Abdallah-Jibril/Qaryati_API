@@ -10,44 +10,66 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import ps.qaryati.api.shared.domain.BaseEntity;
 
+import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URISyntaxException;
+
 @Getter
 @Entity
 @Table(name = "sources")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Source extends BaseEntity
 {
-    @Column(name = "title", nullable = false, length = 300)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, length = 30)
+    private SourceType type;
+
+    @Column(name = "title", nullable = false, length = 100)
     private String title;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "source_type", nullable = false, length = 50)
-    private SourceType sourceType;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "authority_type", nullable = false, length = 50)
+    @Column(name = "authority_type", nullable = false, length = 30)
     private AuthorityType authorityType;
 
-    @Column(name = "url", length = 1000)
-    private String url;
+    @Column(name = "author", length = 100)
+    private String author;
+
+    @Column(name = "publisher", length = 100)
+    private String publisher;
 
     @Column(name = "publication_year")
     private Integer publicationYear;
 
+    @Column(name = "url", length = 2048)
+    private String url;
+
+    @Column(name = "notes")
+    private String notes;
+
     public Source(
+            SourceType type,
             String title,
-            SourceType sourceType,
             AuthorityType authorityType,
+            String author,
+            String publisher,
+            Integer publicationYear,
             String url,
-            Integer publicationYear)
+            String notes)
     {
-        this.title = requireText(title, "title", 300);
-        this.sourceType = requireValue(sourceType, "sourceType");
+        this.type = requireValue(type, "type");
+        this.title = requireText(title, "title", 100);
         this.authorityType = requireValue(authorityType, "authorityType");
-        this.url = normalizeOptionalText(url, 1000);
-        this.publicationYear = publicationYear;
+        this.author = normalizeOptionalText(author, "author", 100);
+        this.publisher = normalizeOptionalText(publisher, "publisher", 100);
+        this.publicationYear = validatePublicationYear(publicationYear);
+        this.url = normalizeUrl(url);
+        this.notes = normalizeOptionalText(notes);
     }
 
-    private static String requireText(String value, String fieldName, int maximumLength)
+    private static String requireText(
+            String value,
+            String fieldName,
+            int maximumLength)
     {
         if (value == null || value.isBlank())
         {
@@ -59,7 +81,8 @@ public class Source extends BaseEntity
         if (normalizedValue.length() > maximumLength)
         {
             throw new IllegalArgumentException(
-                    fieldName + " must not exceed " + maximumLength + " characters"
+                    fieldName + " must not exceed "
+                            + maximumLength + " characters"
             );
         }
 
@@ -76,7 +99,10 @@ public class Source extends BaseEntity
         return value;
     }
 
-    private static String normalizeOptionalText(String value, int maximumLength)
+    private static String normalizeOptionalText(
+            String value,
+            String fieldName,
+            int maximumLength)
     {
         if (value == null || value.isBlank())
         {
@@ -88,10 +114,55 @@ public class Source extends BaseEntity
         if (normalizedValue.length() > maximumLength)
         {
             throw new IllegalArgumentException(
-                    "value must not exceed " + maximumLength + " characters"
+                    fieldName + " must not exceed "
+                            + maximumLength + " characters"
             );
         }
 
         return normalizedValue;
+    }
+
+    private static String normalizeOptionalText(String value)
+    {
+        if (value == null || value.isBlank())
+        {
+            return null;
+        }
+
+        return value.trim();
+    }
+
+    private static Integer validatePublicationYear(Integer publicationYear)
+    {
+        if (publicationYear != null
+                && (publicationYear < 1000 || publicationYear > 2200))
+        {
+            throw new IllegalArgumentException(
+                    "publicationYear must be between 1000 and 2200"
+            );
+        }
+
+        return publicationYear;
+    }
+
+    private static String normalizeUrl(String url)
+    {
+        String normalizedUrl = normalizeOptionalText(url, "url", 2048);
+
+        if (normalizedUrl == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            new URI(normalizedUrl).toURL();
+        }
+        catch (URISyntaxException | MalformedURLException | IllegalArgumentException exception)
+        {
+            throw new IllegalArgumentException("url must be a valid URL", exception);
+        }
+
+        return normalizedUrl;
     }
 }
