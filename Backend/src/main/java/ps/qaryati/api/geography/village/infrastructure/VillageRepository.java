@@ -14,13 +14,22 @@ import java.util.UUID;
 
 public interface VillageRepository extends Repository<Village, UUID> {
 
-    // Existing method: preserve current listing behavior
+    // =========================================================
+    // 1. List All Published Villages
+    // =========================================================
+
     List<Village> findAllByStatusOrderByEnglishNameAsc(String status);
 
-    // Existing method: used by Village Details on the other branch
+    // =========================================================
+    // 2. Get Published Village Details by ID — PR #10
+    // =========================================================
+
     Optional<Village> findByIdAndStatus(UUID id, String status);
 
-    // Search, filter and paginate published villages
+    // =========================================================
+    // 3. Search, Filter and Paginate Villages — PR #8
+    // =========================================================
+
     @Query("""
             SELECT v
             FROM Village v

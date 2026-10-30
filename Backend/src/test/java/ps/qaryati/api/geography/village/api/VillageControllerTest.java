@@ -13,21 +13,36 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.application.VillageQueryService;
+import ps.qaryati.api.shared.error.GlobalExceptionHandler;
+import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 @ExtendWith(MockitoExtension.class)
 class VillageControllerTest {
+
+    private static final String VILLAGES_ENDPOINT =
+            "/api/v1/geography/villages";
 
     @Mock
     private VillageQueryService villageQueryService;
@@ -36,6 +51,7 @@ class VillageControllerTest {
     private VillageController villageController;
 
     private VillageSummaryResponse village;
+    private VillageDetailsResponse villageDetails;
     private UUID governorateId;
 
     @BeforeEach
@@ -49,7 +65,27 @@ class VillageControllerTest {
                 "Beita",
                 governorateId
         );
+
+        villageDetails = new VillageDetailsResponse(
+                village.id(),
+                village.governorateId(),
+                "بيتا",
+                "Beita",
+                new BigDecimal("32.000000"),
+                new BigDecimal("35.000000"),
+                "Village name origin",
+                "Near Nablus",
+                new BigDecimal("500.00"),
+                new BigDecimal("10000.00"),
+                "Historical information",
+                "Beita Municipality",
+                "MUNICIPALITY"
+        );
     }
+
+    // =====================================================
+    // PR #8 — VILLAGE LISTING, SEARCH AND PAGINATION
+    // =====================================================
 
     @Test
     void shouldReturnPublishedVillagesWithOkStatus() {
@@ -143,8 +179,11 @@ class VillageControllerTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(governorateId,
-                response.getBody().getContent().get(0).governorateId());
+
+        assertEquals(
+                governorateId,
+                response.getBody().getContent().get(0).governorateId()
+        );
 
         verify(villageQueryService)
                 .searchPublishedVillages(null, governorateId, 0, 10);
@@ -203,5 +242,91 @@ class VillageControllerTest {
                 .searchPublishedVillages(
                         "Beita", governorateId, 0, 10
                 );
+    }
+
+    // =====================================================
+    // PR #10 — VILLAGE DETAILS
+    // =====================================================
+
+    @Test
+    void shouldReturnPublishedVillageDetailsWithOkStatus() {
+
+        UUID villageId = village.id();
+
+        when(villageQueryService.getPublishedVillageById(villageId))
+                .thenReturn(villageDetails);
+
+        ResponseEntity<VillageDetailsResponse> response =
+                villageController.getPublishedVillageById(villageId);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(villageDetails, response.getBody());
+        assertEquals(villageId, response.getBody().id());
+        assertEquals("بيتا", response.getBody().arabicName());
+        assertEquals("Beita", response.getBody().englishName());
+
+        verify(villageQueryService)
+                .getPublishedVillageById(villageId);
+    }
+
+    @Test
+    void shouldPropagateNotFoundWhenVillageDoesNotExist() {
+
+        UUID villageId = UUID.randomUUID();
+
+        when(villageQueryService.getPublishedVillageById(villageId))
+                .thenThrow(
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Village not found"
+                        )
+                );
+
+        ResponseStatusException exception =
+                assertThrows(
+                        ResponseStatusException.class,
+                        () -> villageController
+                                .getPublishedVillageById(villageId)
+                );
+
+        assertEquals(
+                HttpStatus.NOT_FOUND,
+                exception.getStatusCode()
+        );
+
+        verify(villageQueryService)
+                .getPublishedVillageById(villageId);
+    }
+
+    @Test
+    void shouldReturnHttp404WhenVillageDoesNotExist() throws Exception {
+
+        UUID villageId = UUID.randomUUID();
+
+        when(villageQueryService.getPublishedVillageById(villageId))
+                .thenThrow(
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Village not found"
+                        )
+                );
+
+        MockMvc mockMvc = MockMvcBuilders
+                .standaloneSetup(villageController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(new CorrelationIdFilter())
+                .build();
+
+        mockMvc.perform(
+                        get(
+                                VILLAGES_ENDPOINT + "/{id}",
+                                villageId
+                        )
+                )
+                .andExpect(status().isNotFound());
+
+        verify(villageQueryService)
+                .getPublishedVillageById(villageId);
     }
 }

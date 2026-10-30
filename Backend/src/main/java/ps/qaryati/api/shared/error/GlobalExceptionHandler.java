@@ -13,6 +13,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
@@ -55,6 +56,9 @@ public class GlobalExceptionHandler {
     private static final URI SERVICE_UNAVAILABLE_TYPE =
             URI.create("https://api.qaryati.ps/problems/service-unavailable");
 
+    private static final URI NOT_FOUND_TYPE =
+            URI.create("https://api.qaryati.ps/problems/not-found");
+
 
     // =========================================================
     // 1. Request Body Validation
@@ -89,7 +93,7 @@ public class GlobalExceptionHandler {
 
 
     // =========================================================
-    // 2. Request Parameter Validation (NEW)
+    // 2. Request Parameter Validation
     // =========================================================
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -241,7 +245,33 @@ public class GlobalExceptionHandler {
 
 
     // =========================================================
-    // 7. Unexpected Exceptions
+    // 7. Response Status Exceptions
+    // =========================================================
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<QaryatiProblem> handleResponseStatusException(
+            ResponseStatusException exception,
+            HttpServletRequest request
+    ) {
+
+        if (exception.getStatusCode().value() == 404) {
+
+            return createProblem(
+                    HttpStatus.NOT_FOUND,
+                    NOT_FOUND_TYPE,
+                    "The requested resource was not found.",
+                    "QRY-RES-001",
+                    exception,
+                    request
+            );
+        }
+
+        return handleUnexpectedException(exception, request);
+    }
+
+
+    // =========================================================
+    // 8. Unexpected Exceptions
     // =========================================================
 
     @ExceptionHandler(Exception.class)
@@ -262,7 +292,7 @@ public class GlobalExceptionHandler {
 
 
     // =========================================================
-    // 8. Create Problem (Without Field Errors)
+    // 9. Create Problem (Without Field Errors)
     // =========================================================
 
     private ResponseEntity<QaryatiProblem> createProblem(
@@ -287,7 +317,7 @@ public class GlobalExceptionHandler {
 
 
     // =========================================================
-    // 9. Create Problem (With Field Errors)
+    // 10. Create Problem (With Field Errors)
     // =========================================================
 
     private ResponseEntity<QaryatiProblem> createProblem(

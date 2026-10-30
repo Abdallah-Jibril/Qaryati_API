@@ -6,19 +6,25 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.domain.Village;
 import ps.qaryati.api.geography.village.infrastructure.VillageRepository;
 
 import java.lang.reflect.Constructor;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,6 +45,7 @@ class VillageQueryServiceTest {
 
     @BeforeEach
     void setUp() throws Exception {
+
         Constructor<Village> constructor =
                 Village.class.getDeclaredConstructor();
 
@@ -47,19 +54,70 @@ class VillageQueryServiceTest {
 
         governorateId = UUID.randomUUID();
 
-        ReflectionTestUtils.setField(village, "id", UUID.randomUUID());
-        ReflectionTestUtils.setField(village, "governorateId", governorateId);
-        ReflectionTestUtils.setField(village, "arabicName", "بيتا");
-        ReflectionTestUtils.setField(village, "englishName", "Beita");
-        ReflectionTestUtils.setField(village, "status", "PUBLISHED");
+        ReflectionTestUtils.setField(
+                village, "id", UUID.randomUUID()
+        );
+
+        ReflectionTestUtils.setField(
+                village, "governorateId", governorateId
+        );
+
+        ReflectionTestUtils.setField(
+                village, "arabicName", "بيتا"
+        );
+
+        ReflectionTestUtils.setField(
+                village, "englishName", "Beita"
+        );
+
+        ReflectionTestUtils.setField(
+                village, "status", "PUBLISHED"
+        );
+
+        ReflectionTestUtils.setField(
+                village, "latitude", new BigDecimal("32.000000")
+        );
+
+        ReflectionTestUtils.setField(
+                village, "longitude", new BigDecimal("35.000000")
+        );
+
+        ReflectionTestUtils.setField(
+                village, "nameOrigin", "Village name origin"
+        );
+
+        ReflectionTestUtils.setField(
+                village, "locationDescription", "Near Nablus"
+        );
+
+        ReflectionTestUtils.setField(
+                village, "elevationMeters", new BigDecimal("500.00")
+        );
+
+        ReflectionTestUtils.setField(
+                village, "landAreaDunams", new BigDecimal("10000.00")
+        );
+
+        ReflectionTestUtils.setField(
+                village, "historicalOverview", "Historical information"
+        );
+
+        ReflectionTestUtils.setField(
+                village, "localAuthorityName", "Beita Municipality"
+        );
+
+        ReflectionTestUtils.setField(
+                village, "localAuthorityType", "MUNICIPALITY"
+        );
     }
 
-    // =========================================================
-    // Existing tests
-    // =========================================================
+    // =====================================================
+    // EXISTING TESTS — PUBLISHED VILLAGES
+    // =====================================================
 
     @Test
     void shouldReturnPublishedVillages() {
+
         when(villageRepository.findAllByStatusOrderByEnglishNameAsc("PUBLISHED"))
                 .thenReturn(List.of(village));
 
@@ -78,6 +136,7 @@ class VillageQueryServiceTest {
 
     @Test
     void shouldReturnEmptyListWhenNoPublishedVillagesExist() {
+
         when(villageRepository.findAllByStatusOrderByEnglishNameAsc("PUBLISHED"))
                 .thenReturn(List.of());
 
@@ -90,12 +149,94 @@ class VillageQueryServiceTest {
                 .findAllByStatusOrderByEnglishNameAsc("PUBLISHED");
     }
 
-    // =========================================================
-    // Search and pagination tests
-    // =========================================================
+    // =====================================================
+    // PR #10 — VILLAGE DETAILS
+    // =====================================================
+
+    @Test
+    void shouldReturnPublishedVillageDetailsById() {
+
+        UUID villageId = village.getId();
+
+        when(villageRepository.findByIdAndStatus(villageId, "PUBLISHED"))
+                .thenReturn(Optional.of(village));
+
+        VillageDetailsResponse result =
+                villageQueryService.getPublishedVillageById(villageId);
+
+        assertEquals(villageId, result.id());
+        assertEquals(village.getGovernorateId(), result.governorateId());
+        assertEquals("بيتا", result.arabicName());
+        assertEquals("Beita", result.englishName());
+
+        assertEquals(new BigDecimal("32.000000"), result.latitude());
+        assertEquals(new BigDecimal("35.000000"), result.longitude());
+
+        assertEquals("Village name origin", result.nameOrigin());
+        assertEquals("Near Nablus", result.locationDescription());
+
+        assertEquals(new BigDecimal("500.00"), result.elevationMeters());
+        assertEquals(new BigDecimal("10000.00"), result.landAreaDunams());
+
+        assertEquals("Historical information", result.historicalOverview());
+        assertEquals("Beita Municipality", result.localAuthorityName());
+        assertEquals("MUNICIPALITY", result.localAuthorityType());
+
+        verify(villageRepository)
+                .findByIdAndStatus(villageId, "PUBLISHED");
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenVillageDoesNotExist() {
+
+        UUID villageId = UUID.randomUUID();
+
+        when(villageRepository.findByIdAndStatus(villageId, "PUBLISHED"))
+                .thenReturn(Optional.empty());
+
+        ResponseStatusException exception =
+                assertThrows(
+                        ResponseStatusException.class,
+                        () -> villageQueryService.getPublishedVillageById(villageId)
+                );
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(villageRepository)
+                .findByIdAndStatus(villageId, "PUBLISHED");
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenVillageIsNotPublished() {
+
+        UUID villageId = village.getId();
+
+        ReflectionTestUtils.setField(
+                village, "status", "DRAFT"
+        );
+
+        when(villageRepository.findByIdAndStatus(villageId, "PUBLISHED"))
+                .thenReturn(Optional.empty());
+
+        ResponseStatusException exception =
+                assertThrows(
+                        ResponseStatusException.class,
+                        () -> villageQueryService.getPublishedVillageById(villageId)
+                );
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(villageRepository)
+                .findByIdAndStatus(villageId, "PUBLISHED");
+    }
+
+    // =====================================================
+    // PR #8 — SEARCH AND FILTER
+    // =====================================================
 
     @Test
     void shouldSearchPublishedVillagesByEnglishName() {
+
         Page<Village> villagePage =
                 new PageImpl<>(List.of(village));
 
@@ -124,6 +265,7 @@ class VillageQueryServiceTest {
 
     @Test
     void shouldSearchPublishedVillagesByArabicName() {
+
         Page<Village> villagePage =
                 new PageImpl<>(List.of(village));
 
@@ -152,6 +294,7 @@ class VillageQueryServiceTest {
 
     @Test
     void shouldFilterPublishedVillagesByGovernorate() {
+
         Page<Village> villagePage =
                 new PageImpl<>(List.of(village));
 
@@ -168,6 +311,7 @@ class VillageQueryServiceTest {
                 );
 
         assertEquals(1, result.getTotalElements());
+
         assertEquals(
                 governorateId,
                 result.getContent().get(0).governorateId()
@@ -183,6 +327,7 @@ class VillageQueryServiceTest {
 
     @Test
     void shouldSupportCombinedSearchAndGovernorateFilter() {
+
         Page<Village> villagePage =
                 new PageImpl<>(List.of(village));
 
@@ -208,8 +353,13 @@ class VillageQueryServiceTest {
         );
     }
 
+    // =====================================================
+    // PR #8 — SEARCH INPUT HANDLING
+    // =====================================================
+
     @Test
     void shouldTrimSearchName() {
+
         when(villageRepository.searchPublishedVillages(
                 eq("PUBLISHED"),
                 isNull(),
@@ -231,6 +381,7 @@ class VillageQueryServiceTest {
 
     @Test
     void shouldTreatBlankNameAsNoFilter() {
+
         when(villageRepository.searchPublishedVillages(
                 eq("PUBLISHED"),
                 isNull(),
@@ -252,6 +403,7 @@ class VillageQueryServiceTest {
 
     @Test
     void shouldReturnEmptyPageWhenNoVillagesMatch() {
+
         when(villageRepository.searchPublishedVillages(
                 eq("PUBLISHED"),
                 isNull(),
@@ -268,8 +420,13 @@ class VillageQueryServiceTest {
         assertEquals(0, result.getTotalElements());
     }
 
+    // =====================================================
+    // PR #8 — PAGINATION AND SORTING
+    // =====================================================
+
     @Test
     void shouldApplyPaginationAndStableSorting() {
+
         PageRequest expectedPageRequest = PageRequest.of(
                 1,
                 5,
