@@ -47,6 +47,9 @@ public class StaffUser extends BaseEntity
     @Column(name = "failed_login_attempts", nullable = false)
     private int failedLoginAttempts;
 
+    @Column(name = "rejected_submission_count", nullable = false)
+    private int rejectedSubmissionCount;
+
     @Column(name = "token_version", nullable = false)
     private long tokenVersion;
 
@@ -80,6 +83,7 @@ public class StaffUser extends BaseEntity
         this.accountStatus = AccountStatus.ACTIVE;
         this.accountLocked = false;
         this.failedLoginAttempts = 0;
+        this.rejectedSubmissionCount = 0;
         this.tokenVersion = 0;
     }
 
