@@ -1,0 +1,42 @@
+package ps.qaryati.api.geography.village.infrastructure;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+import ps.qaryati.api.geography.village.domain.Village;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface VillageRepository extends Repository<Village, UUID> {
+
+    // Existing method: preserve current listing behavior
+    List<Village> findAllByStatusOrderByEnglishNameAsc(String status);
+
+    // Existing method: used by Village Details on the other branch
+    Optional<Village> findByIdAndStatus(UUID id, String status);
+
+    // Search, filter and paginate published villages
+    @Query("""
+            SELECT v
+            FROM Village v
+            WHERE v.status = :status
+              AND (:governorateId IS NULL
+                   OR v.governorateId = :governorateId)
+              AND (
+                   :name IS NULL
+                   OR LOWER(v.arabicName) LIKE LOWER(CONCAT('%', :name, '%'))
+                   OR LOWER(v.englishName) LIKE LOWER(CONCAT('%', :name, '%'))
+              )
+            """)
+    Page<Village> searchPublishedVillages(
+            @Param("status") String status,
+            @Param("governorateId") UUID governorateId,
+            @Param("name") String name,
+            Pageable pageable
+    );
+}

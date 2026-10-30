@@ -1,8 +1,11 @@
 package ps.qaryati.api.shared.error;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +13,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
@@ -22,8 +26,8 @@ import java.time.Instant;
 import java.util.List;
 
 @RestControllerAdvice
-public class GlobalExceptionHandler
-{
+public class GlobalExceptionHandler {
+
     private static final Logger LOGGER =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -51,12 +55,17 @@ public class GlobalExceptionHandler
     private static final URI SERVICE_UNAVAILABLE_TYPE =
             URI.create("https://api.qaryati.ps/problems/service-unavailable");
 
+
+    // =========================================================
+    // 1. Request Body Validation
+    // =========================================================
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<QaryatiProblem> handleValidationException(
             MethodArgumentNotValidException exception,
             HttpServletRequest request
-    )
-    {
+    ) {
+
         List<FieldViolation> fieldErrors = exception.getBindingResult()
                 .getFieldErrors()
                 .stream()
@@ -78,12 +87,51 @@ public class GlobalExceptionHandler
         );
     }
 
+
+    // =========================================================
+    // 2. Request Parameter Validation (NEW)
+    // =========================================================
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<QaryatiProblem> handleConstraintViolation(
+            ConstraintViolationException exception,
+            HttpServletRequest request
+    ) {
+
+        List<FieldViolation> fieldErrors = exception.getConstraintViolations()
+                .stream()
+                .map(violation -> new FieldViolation(
+                        violation.getPropertyPath().toString(),
+                        violation.getMessage(),
+                        violation.getConstraintDescriptor()
+                                .getAnnotation()
+                                .annotationType()
+                                .getSimpleName()
+                ))
+                .toList();
+
+        return createProblem(
+                HttpStatus.BAD_REQUEST,
+                VALIDATION_ERROR_TYPE,
+                "Request validation failed.",
+                "QRY-VAL-001",
+                exception,
+                request,
+                fieldErrors
+        );
+    }
+
+
+    // =========================================================
+    // 3. Invalid Credentials
+    // =========================================================
+
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<QaryatiProblem> handleInvalidCredentials(
             InvalidCredentialsException exception,
             HttpServletRequest request
-    )
-    {
+    ) {
+
         return createProblem(
                 HttpStatus.UNAUTHORIZED,
                 INVALID_CREDENTIALS_TYPE,
@@ -94,12 +142,17 @@ public class GlobalExceptionHandler
         );
     }
 
+
+    // =========================================================
+    // 4. Account Locked
+    // =========================================================
+
     @ExceptionHandler(AccountLockedException.class)
     public ResponseEntity<QaryatiProblem> handleAccountLocked(
             AccountLockedException exception,
             HttpServletRequest request
-    )
-    {
+    ) {
+
         return createProblem(
                 HttpStatus.LOCKED,
                 ACCOUNT_LOCKED_TYPE,
@@ -110,12 +163,17 @@ public class GlobalExceptionHandler
         );
     }
 
+
+    // =========================================================
+    // 5. Account Not Active
+    // =========================================================
+
     @ExceptionHandler(AccountNotActiveException.class)
     public ResponseEntity<QaryatiProblem> handleAccountNotActive(
             AccountNotActiveException exception,
             HttpServletRequest request
-    )
-    {
+    ) {
+
         return createProblem(
                 HttpStatus.FORBIDDEN,
                 ACCOUNT_NOT_ACTIVE_TYPE,
@@ -158,6 +216,10 @@ public class GlobalExceptionHandler
         );
     }
 
+    // =========================================================
+    // 6. Service Unavailable
+    // =========================================================
+
     @ExceptionHandler({
             DataAccessResourceFailureException.class,
             CannotCreateTransactionException.class
@@ -165,8 +227,8 @@ public class GlobalExceptionHandler
     public ResponseEntity<QaryatiProblem> handleServiceUnavailable(
             Exception exception,
             HttpServletRequest request
-    )
-    {
+    ) {
+
         return createProblem(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 SERVICE_UNAVAILABLE_TYPE,
@@ -177,12 +239,17 @@ public class GlobalExceptionHandler
         );
     }
 
+
+    // =========================================================
+    // 7. Unexpected Exceptions
+    // =========================================================
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<QaryatiProblem> handleUnexpectedException(
             Exception exception,
             HttpServletRequest request
-    )
-    {
+    ) {
+
         return createProblem(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 INTERNAL_SERVER_ERROR_TYPE,
@@ -193,6 +260,11 @@ public class GlobalExceptionHandler
         );
     }
 
+
+    // =========================================================
+    // 8. Create Problem (Without Field Errors)
+    // =========================================================
+
     private ResponseEntity<QaryatiProblem> createProblem(
             HttpStatus status,
             URI type,
@@ -200,8 +272,8 @@ public class GlobalExceptionHandler
             String errorCode,
             Exception exception,
             HttpServletRequest request
-    )
-    {
+    ) {
+
         return createProblem(
                 status,
                 type,
@@ -213,6 +285,11 @@ public class GlobalExceptionHandler
         );
     }
 
+
+    // =========================================================
+    // 9. Create Problem (With Field Errors)
+    // =========================================================
+
     private ResponseEntity<QaryatiProblem> createProblem(
             HttpStatus status,
             URI type,
@@ -221,9 +298,10 @@ public class GlobalExceptionHandler
             Exception exception,
             HttpServletRequest request,
             List<FieldViolation> fieldErrors
-    )
-    {
-        String correlationId = CorrelationIdFilter.getCorrelationId(request);
+    ) {
+
+        String correlationId =
+                CorrelationIdFilter.getCorrelationId(request);
 
         LOGGER.error(
                 "Request failed: errorCode={}, correlationId={}, method={}, path={}",
