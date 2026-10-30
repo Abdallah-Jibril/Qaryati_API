@@ -6,6 +6,7 @@ import ps.qaryati.api.reference.source.api.dto.SourceDetailResponse;
 import ps.qaryati.api.reference.source.api.dto.SourceSummaryResponse;
 import ps.qaryati.api.reference.source.domain.AuthorityType;
 import ps.qaryati.api.reference.source.domain.Source;
+import ps.qaryati.api.reference.source.domain.SourceDetails;
 import ps.qaryati.api.reference.source.domain.SourceType;
 
 import java.time.Instant;
@@ -75,7 +76,7 @@ class SourceMapperTest
 
     private static Source source(UUID id, Instant createdAt, Instant updatedAt)
     {
-        Source source = new Source(
+        Source source = new Source(new SourceDetails(
                 SourceType.OFFICIAL_REPORT,
                 "Annual report",
                 AuthorityType.OFFICIAL,
@@ -84,7 +85,7 @@ class SourceMapperTest
                 2025,
                 "https://example.com/report",
                 "Published annually"
-        );
+        ));
         ReflectionTestUtils.setField(source, "id", id);
         ReflectionTestUtils.setField(source, "createdAt", createdAt);
         ReflectionTestUtils.setField(source, "updatedAt", updatedAt);

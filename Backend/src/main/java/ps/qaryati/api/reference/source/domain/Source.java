@@ -46,38 +46,23 @@ public class Source extends BaseEntity
     @Column(name = "notes")
     private String notes;
 
-    public Source(
-            SourceType type,
-            String title,
-            AuthorityType authorityType,
-            String author,
-            String publisher,
-            Integer publicationYear,
-            String url,
-            String notes)
+    public Source(SourceDetails details)
     {
-        update(
-                type,
-                title,
-                authorityType,
-                author,
-                publisher,
-                publicationYear,
-                url,
-                notes
-        );
+        update(details);
     }
 
-    public void update(
-            SourceType type,
-            String title,
-            AuthorityType authorityType,
-            String author,
-            String publisher,
-            Integer publicationYear,
-            String url,
-            String notes)
+    public void update(SourceDetails details)
     {
+        java.util.Objects.requireNonNull(details, "details must not be null");
+        SourceType type = details.type();
+        String title = details.title();
+        AuthorityType authorityType = details.authorityType();
+        String author = details.author();
+        String publisher = details.publisher();
+        Integer publicationYear = details.publicationYear();
+        String url = details.url();
+        String notes = details.notes();
+
         SourceType validatedType = requireValue(type, "type");
         String normalizedTitle = requireText(title, "title", 100);
         AuthorityType validatedAuthorityType =

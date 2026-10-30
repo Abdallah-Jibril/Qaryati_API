@@ -134,7 +134,7 @@ class SourcePolicyTest
     @Test
     void shouldIgnoreAuthorityTypeAndNotes()
     {
-        Source first = new Source(
+        Source first = new Source(new SourceDetails(
                 SourceType.BOOK,
                 "Title",
                 AuthorityType.OFFICIAL,
@@ -143,8 +143,8 @@ class SourcePolicyTest
                 2024,
                 null,
                 "First notes"
-        );
-        Source second = new Source(
+        ));
+        Source second = new Source(new SourceDetails(
                 SourceType.BOOK,
                 "Title",
                 AuthorityType.PERSONAL,
@@ -153,7 +153,7 @@ class SourcePolicyTest
                 2024,
                 null,
                 "Second notes"
-        );
+        ));
 
         assertTrue(SourcePolicy.areDuplicates(first, second));
     }
@@ -166,7 +166,7 @@ class SourcePolicyTest
             Integer publicationYear,
             String url)
     {
-        return new Source(
+        return new Source(new SourceDetails(
                 type,
                 title,
                 AuthorityType.UNKNOWN,
@@ -175,6 +175,6 @@ class SourcePolicyTest
                 publicationYear,
                 url,
                 null
-        );
+        ));
     }
 }

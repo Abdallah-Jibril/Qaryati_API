@@ -42,13 +42,12 @@ class SecurityConfigurationTest
         String encodedSecret = Base64.getEncoder().encodeToString(secretBytes);
 
         SecretKey secretKey = configuration.jwtSecretKey(encodedSecret);
+        String shortSecret = Base64.getEncoder().encodeToString(new byte[16]);
 
         assertEquals("HmacSHA256", secretKey.getAlgorithm());
         assertThrows(
                 IllegalStateException.class,
-                () -> configuration.jwtSecretKey(
-                        Base64.getEncoder().encodeToString(new byte[16])
-                )
+                () -> configuration.jwtSecretKey(shortSecret)
         );
     }
 

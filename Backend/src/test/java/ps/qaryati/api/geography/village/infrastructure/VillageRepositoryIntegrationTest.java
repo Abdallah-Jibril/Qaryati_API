@@ -1,6 +1,8 @@
 package ps.qaryati.api.geography.village.infrastructure;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -67,23 +69,11 @@ class VillageRepositoryIntegrationTest {
         assertEquals("PUBLISHED", result.get().getStatus());
     }
 
-    @Test
-    void shouldNotReturnDraftVillage() {
+    @ParameterizedTest
+    @ValueSource(strings = {"DRAFT", "ARCHIVED", "PENDING_REVIEW"})
+    void shouldNotReturnUnpublishedVillage(String villageStatus) {
 
-        UUID villageId = insertVillage("DRAFT");
-
-        var result = villageRepository.findByIdAndStatus(
-                villageId,
-                "PUBLISHED"
-        );
-
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    void shouldNotReturnArchivedVillage() {
-
-        UUID villageId = insertVillage("ARCHIVED");
+        UUID villageId = insertVillage(villageStatus);
 
         var result = villageRepository.findByIdAndStatus(
                 villageId,
@@ -106,16 +96,4 @@ class VillageRepositoryIntegrationTest {
         assertTrue(result.isEmpty());
     }
 
-    @Test
-    void shouldNotReturnPendingReviewVillage() {
-
-        UUID villageId = insertVillage("PENDING_REVIEW");
-
-        var result = villageRepository.findByIdAndStatus(
-                villageId,
-                "PUBLISHED"
-        );
-
-        assertTrue(result.isEmpty());
-    }
 }
