@@ -10,6 +10,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
@@ -40,6 +41,9 @@ public class GlobalExceptionHandler
 
     private static final URI SOURCE_NOT_FOUND_TYPE =
             URI.create("https://api.qaryati.ps/problems/source-not-found");
+
+    private static final URI DUPLICATE_SOURCE_TYPE =
+            URI.create("https://api.qaryati.ps/problems/duplicate-source");
 
     private static final URI INTERNAL_SERVER_ERROR_TYPE =
             URI.create("https://api.qaryati.ps/problems/internal-server-error");
@@ -133,6 +137,22 @@ public class GlobalExceptionHandler
                 SOURCE_NOT_FOUND_TYPE,
                 "Source not found.",
                 "QRY-REF-001",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(DuplicateSourceException.class)
+    public ResponseEntity<QaryatiProblem> handleDuplicateSource(
+            DuplicateSourceException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.CONFLICT,
+                DUPLICATE_SOURCE_TYPE,
+                "Source already exists.",
+                "QRY-REF-002",
                 exception,
                 request
         );
