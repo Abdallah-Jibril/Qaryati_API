@@ -1,8 +1,10 @@
 package ps.qaryati.api.administration.staffuser.application;
 
 import org.springframework.data.domain.Page;
+import ps.qaryati.api.administration.staffuser.api.dto.StaffUserDetailsResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserPageResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSummaryResponse;
+import ps.qaryati.api.security.authentication.domain.StaffRole;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
 
 import java.util.Objects;
@@ -40,6 +42,28 @@ public final class StaffUserMapper
                 staffUsers.getSize(),
                 staffUsers.getTotalElements(),
                 staffUsers.getTotalPages()
+        );
+    }
+
+    public static StaffUserDetailsResponse toDetails(StaffUser staffUser)
+    {
+        Objects.requireNonNull(staffUser, "staffUser must not be null");
+
+        Integer returnedWorkCount = null;
+
+        if (staffUser.getRole() == StaffRole.EDITOR)
+        {
+            returnedWorkCount = staffUser.getRejectedSubmissionCount();
+        }
+
+        return new StaffUserDetailsResponse(
+                staffUser.getId(),
+                staffUser.getFullName(),
+                staffUser.getEmail(),
+                staffUser.getRole(),
+                staffUser.getAccountStatus(),
+                staffUser.isLocked(),
+                returnedWorkCount
         );
     }
 }
