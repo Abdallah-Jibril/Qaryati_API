@@ -34,7 +34,7 @@ public class SourceCommandService
                 sourceRepository.findAllByType(source.getType())
         );
 
-        return SourceMapper.toDetail(sourceRepository.save(source));
+        return SourceMapper.toDetail(sourceRepository.saveAndFlush(source));
     }
 
     public SourceDetailResponse updateSource(
@@ -68,7 +68,7 @@ public class SourceCommandService
                 request.notes()
         );
 
-        return SourceMapper.toDetail(sourceRepository.save(source));
+        return SourceMapper.toDetail(sourceRepository.saveAndFlush(source));
     }
 
     private static void rejectDuplicate(

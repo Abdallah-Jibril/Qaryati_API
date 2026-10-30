@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -46,15 +47,17 @@ class SourceCommandServiceTest
     {
         UUID sourceId = UUID.randomUUID();
         when(sourceRepository.findAllByType(SourceType.BOOK)).thenReturn(List.of());
-        when(sourceRepository.save(any(Source.class))).thenAnswer(invocation ->
+        when(sourceRepository.saveAndFlush(any(Source.class))).thenAnswer(invocation ->
                 persisted(invocation.getArgument(0), sourceId));
 
         SourceDetailResponse response = sourceCommandService.createSource(createRequest());
 
         assertEquals(sourceId, response.id());
         assertEquals("Village history", response.title());
+        assertNotNull(response.createdAt());
+        assertNotNull(response.updatedAt());
         verify(sourceRepository).findAllByType(SourceType.BOOK);
-        verify(sourceRepository).save(any(Source.class));
+        verify(sourceRepository).saveAndFlush(any(Source.class));
     }
 
     @Test
@@ -70,7 +73,7 @@ class SourceCommandServiceTest
                 () -> sourceCommandService.createSource(createRequest())
         );
 
-        verify(sourceRepository, never()).save(any(Source.class));
+        verify(sourceRepository, never()).saveAndFlush(any(Source.class));
     }
 
     @Test
@@ -81,7 +84,12 @@ class SourceCommandServiceTest
         when(sourceRepository.findById(sourceId)).thenReturn(Optional.of(existing));
         when(sourceRepository.findAllByTypeAndIdNot(SourceType.ARCHIVE, sourceId))
                 .thenReturn(List.of());
-        when(sourceRepository.save(existing)).thenReturn(existing);
+        Instant currentUpdateTime = Instant.parse("2026-03-20T10:15:00Z");
+        when(sourceRepository.saveAndFlush(existing)).thenAnswer(invocation ->
+        {
+            ReflectionTestUtils.setField(existing, "updatedAt", currentUpdateTime);
+            return existing;
+        });
 
         SourceDetailResponse response = sourceCommandService.updateSource(
                 sourceId,
@@ -90,8 +98,9 @@ class SourceCommandServiceTest
 
         assertEquals("Updated archive", response.title());
         assertEquals(SourceType.ARCHIVE, response.type());
+        assertEquals(currentUpdateTime, response.updatedAt());
         verify(sourceRepository).findAllByTypeAndIdNot(SourceType.ARCHIVE, sourceId);
-        verify(sourceRepository).save(existing);
+        verify(sourceRepository).saveAndFlush(existing);
     }
 
     @Test
@@ -119,7 +128,7 @@ class SourceCommandServiceTest
         );
 
         assertEquals("Old title", existing.getTitle());
-        verify(sourceRepository, never()).save(any(Source.class));
+        verify(sourceRepository, never()).saveAndFlush(any(Source.class));
     }
 
     @Test

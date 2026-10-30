@@ -12,6 +12,8 @@ public interface SourceRepository extends Repository<Source, UUID>
 {
     Source save(Source source);
 
+    Source saveAndFlush(Source source);
+
     Optional<Source> findById(UUID id);
 
     List<Source> findAllByType(SourceType type);
