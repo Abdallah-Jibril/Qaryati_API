@@ -11,6 +11,7 @@ import ps.qaryati.api.reference.source.api.dto.SourceDetailResponse;
 import ps.qaryati.api.reference.source.api.dto.UpdateSourceRequest;
 import ps.qaryati.api.reference.source.domain.AuthorityType;
 import ps.qaryati.api.reference.source.domain.Source;
+import ps.qaryati.api.reference.source.domain.SourceDetails;
 import ps.qaryati.api.reference.source.domain.SourceType;
 import ps.qaryati.api.reference.source.infrastructure.SourceRepository;
 
@@ -109,7 +110,7 @@ class SourceCommandServiceTest
     {
         UUID sourceId = UUID.randomUUID();
         Source existing = source(sourceId, "Old title", null);
-        Source duplicate = new Source(
+        Source duplicate = new Source(new SourceDetails(
                 SourceType.ARCHIVE,
                 " updated   ARCHIVE ",
                 AuthorityType.PERSONAL,
@@ -118,7 +119,7 @@ class SourceCommandServiceTest
                 2020,
                 null,
                 "Different notes"
-        );
+        ));
         when(sourceRepository.findById(sourceId)).thenReturn(Optional.of(existing));
         when(sourceRepository.findAllByTypeAndIdNot(SourceType.ARCHIVE, sourceId))
                 .thenReturn(List.of(duplicate));
@@ -180,7 +181,7 @@ class SourceCommandServiceTest
     private static Source source(UUID id, String title, String url)
     {
         return persisted(
-                new Source(
+                new Source(new SourceDetails(
                         SourceType.BOOK,
                         title,
                         AuthorityType.COMMUNITY,
@@ -189,7 +190,7 @@ class SourceCommandServiceTest
                         2024,
                         url,
                         "Notes"
-                ),
+                )),
                 id
         );
     }

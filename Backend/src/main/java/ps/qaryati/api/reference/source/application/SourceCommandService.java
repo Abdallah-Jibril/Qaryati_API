@@ -6,6 +6,7 @@ import ps.qaryati.api.reference.source.api.dto.CreateSourceRequest;
 import ps.qaryati.api.reference.source.api.dto.SourceDetailResponse;
 import ps.qaryati.api.reference.source.api.dto.UpdateSourceRequest;
 import ps.qaryati.api.reference.source.domain.Source;
+import ps.qaryati.api.reference.source.domain.SourceDetails;
 import ps.qaryati.api.reference.source.domain.SourcePolicy;
 import ps.qaryati.api.reference.source.infrastructure.SourceRepository;
 
@@ -57,7 +58,7 @@ public class SourceCommandService
                 )
         );
 
-        source.update(
+        source.update(new SourceDetails(
                 request.type(),
                 request.title(),
                 request.authorityType(),
@@ -66,7 +67,7 @@ public class SourceCommandService
                 request.publicationYear(),
                 request.url(),
                 request.notes()
-        );
+        ));
 
         return SourceMapper.toDetail(sourceRepository.saveAndFlush(source));
     }
@@ -87,7 +88,7 @@ public class SourceCommandService
 
     private static Source sourceFrom(CreateSourceRequest request)
     {
-        return new Source(
+        return new Source(new SourceDetails(
                 request.type(),
                 request.title(),
                 request.authorityType(),
@@ -96,12 +97,12 @@ public class SourceCommandService
                 request.publicationYear(),
                 request.url(),
                 request.notes()
-        );
+        ));
     }
 
     private static Source sourceFrom(UpdateSourceRequest request)
     {
-        return new Source(
+        return new Source(new SourceDetails(
                 request.type(),
                 request.title(),
                 request.authorityType(),
@@ -110,6 +111,6 @@ public class SourceCommandService
                 request.publicationYear(),
                 request.url(),
                 request.notes()
-        );
+        ));
     }
 }

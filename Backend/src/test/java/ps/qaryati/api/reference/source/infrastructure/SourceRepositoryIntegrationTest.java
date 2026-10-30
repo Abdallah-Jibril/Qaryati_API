@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import ps.qaryati.api.reference.source.domain.AuthorityType;
 import ps.qaryati.api.reference.source.domain.Source;
+import ps.qaryati.api.reference.source.domain.SourceDetails;
 import ps.qaryati.api.reference.source.domain.SourceType;
 
 import java.util.List;
@@ -82,7 +83,7 @@ class SourceRepositoryIntegrationTest
 
     private static Source source(String title)
     {
-        return new Source(
+        return new Source(new SourceDetails(
                 SourceType.BOOK,
                 title,
                 AuthorityType.LOCAL_INSTITUTION,
@@ -91,6 +92,6 @@ class SourceRepositoryIntegrationTest
                 2024,
                 "https://example.com/source",
                 "Repository integration test"
-        );
+        ));
     }
 }
