@@ -56,14 +56,50 @@ public class Source extends BaseEntity
             String url,
             String notes)
     {
-        this.type = requireValue(type, "type");
-        this.title = requireText(title, "title", 100);
-        this.authorityType = requireValue(authorityType, "authorityType");
-        this.author = normalizeOptionalText(author, "author", 100);
-        this.publisher = normalizeOptionalText(publisher, "publisher", 100);
-        this.publicationYear = validatePublicationYear(publicationYear);
-        this.url = normalizeUrl(url);
-        this.notes = normalizeOptionalText(notes);
+        update(
+                type,
+                title,
+                authorityType,
+                author,
+                publisher,
+                publicationYear,
+                url,
+                notes
+        );
+    }
+
+    public void update(
+            SourceType type,
+            String title,
+            AuthorityType authorityType,
+            String author,
+            String publisher,
+            Integer publicationYear,
+            String url,
+            String notes)
+    {
+        SourceType validatedType = requireValue(type, "type");
+        String normalizedTitle = requireText(title, "title", 100);
+        AuthorityType validatedAuthorityType =
+                requireValue(authorityType, "authorityType");
+        String normalizedAuthor = normalizeOptionalText(author, "author", 100);
+        String normalizedPublisher = normalizeOptionalText(
+                publisher,
+                "publisher",
+                100
+        );
+        Integer validatedPublicationYear = validatePublicationYear(publicationYear);
+        String normalizedUrl = normalizeUrl(url);
+        String normalizedNotes = normalizeOptionalText(notes);
+
+        this.type = validatedType;
+        this.title = normalizedTitle;
+        this.authorityType = validatedAuthorityType;
+        this.author = normalizedAuthor;
+        this.publisher = normalizedPublisher;
+        this.publicationYear = validatedPublicationYear;
+        this.url = normalizedUrl;
+        this.notes = normalizedNotes;
     }
 
     private static String requireText(

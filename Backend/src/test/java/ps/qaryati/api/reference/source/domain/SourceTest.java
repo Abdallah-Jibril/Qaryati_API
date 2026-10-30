@@ -116,6 +116,74 @@ class SourceTest
     }
 
     @Test
+    void shouldUpdateUsingConstructorValidationAndNormalizationRules()
+    {
+        Source source = createSource(
+                "Original title",
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+
+        source.update(
+                SourceType.RESEARCH_PAPER,
+                " Updated title ",
+                AuthorityType.ACADEMIC,
+                " Author ",
+                " Publisher ",
+                2025,
+                " https://example.com/paper ",
+                " Notes "
+        );
+
+        assertAll(
+                () -> assertEquals(SourceType.RESEARCH_PAPER, source.getType()),
+                () -> assertEquals("Updated title", source.getTitle()),
+                () -> assertEquals(AuthorityType.ACADEMIC, source.getAuthorityType()),
+                () -> assertEquals("Author", source.getAuthor()),
+                () -> assertEquals("Publisher", source.getPublisher()),
+                () -> assertEquals(2025, source.getPublicationYear()),
+                () -> assertEquals("https://example.com/paper", source.getUrl()),
+                () -> assertEquals("Notes", source.getNotes())
+        );
+    }
+
+    @Test
+    void shouldNotPartiallyUpdateWhenAValueIsInvalid()
+    {
+        Source source = createSource(
+                "Original title",
+                "Original author",
+                null,
+                2024,
+                null,
+                null
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> source.update(
+                        SourceType.BOOK,
+                        "Changed title",
+                        AuthorityType.OFFICIAL,
+                        "Changed author",
+                        null,
+                        999,
+                        null,
+                        null
+                )
+        );
+
+        assertAll(
+                () -> assertEquals("Original title", source.getTitle()),
+                () -> assertEquals("Original author", source.getAuthor()),
+                () -> assertEquals(2024, source.getPublicationYear())
+        );
+    }
+
+    @Test
     void shouldExposeOnlyConfirmedEnumValues()
     {
         assertAll(
