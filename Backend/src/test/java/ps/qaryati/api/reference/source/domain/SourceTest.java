@@ -66,19 +66,23 @@ class SourceTest
     @Test
     void shouldRejectTextLongerThanConfirmedMaximums()
     {
+        String textLongerThan100Characters = "A".repeat(101);
+        String urlLongerThan2048Characters =
+                "https://example.com/" + "a".repeat(2029);
+
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> createSource("A".repeat(101), null, null,
+                        () -> createSource(textLongerThan100Characters, null, null,
                                 null, null, null)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> createSource("Title", "A".repeat(101), null,
+                        () -> createSource("Title", textLongerThan100Characters, null,
                                 null, null, null)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> createSource("Title", null, "A".repeat(101),
+                        () -> createSource("Title", null, textLongerThan100Characters,
                                 null, null, null)),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> createSource("Title", null, null,
-                                null, "https://example.com/" + "a".repeat(2029), null))
+                                null, urlLongerThan2048Characters, null))
         );
     }
 

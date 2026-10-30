@@ -67,10 +67,11 @@ class SourceCommandServiceTest
         when(sourceRepository.findAllByType(SourceType.BOOK)).thenReturn(List.of(
                 source(UUID.randomUUID(), "Existing title", "https://EXAMPLE.com/book#one")
         ));
+        CreateSourceRequest request = createRequest();
 
         assertThrows(
                 DuplicateSourceException.class,
-                () -> sourceCommandService.createSource(createRequest())
+                () -> sourceCommandService.createSource(request)
         );
 
         verify(sourceRepository, never()).saveAndFlush(any(Source.class));
@@ -121,10 +122,11 @@ class SourceCommandServiceTest
         when(sourceRepository.findById(sourceId)).thenReturn(Optional.of(existing));
         when(sourceRepository.findAllByTypeAndIdNot(SourceType.ARCHIVE, sourceId))
                 .thenReturn(List.of(duplicate));
+        UpdateSourceRequest request = updateRequest();
 
         assertThrows(
                 DuplicateSourceException.class,
-                () -> sourceCommandService.updateSource(sourceId, updateRequest())
+                () -> sourceCommandService.updateSource(sourceId, request)
         );
 
         assertEquals("Old title", existing.getTitle());
@@ -136,10 +138,11 @@ class SourceCommandServiceTest
     {
         UUID sourceId = UUID.randomUUID();
         when(sourceRepository.findById(sourceId)).thenReturn(Optional.empty());
+        UpdateSourceRequest request = updateRequest();
 
         assertThrows(
                 SourceNotFoundException.class,
-                () -> sourceCommandService.updateSource(sourceId, updateRequest())
+                () -> sourceCommandService.updateSource(sourceId, request)
         );
 
         verify(sourceRepository).findById(sourceId);
