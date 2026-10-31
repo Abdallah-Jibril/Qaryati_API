@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface GovernorateRepository extends Repository<Governorate, UUID>
 {
     List<Governorate> findAllByOrderByEnglishNameAsc();
+
+    boolean existsById(UUID id);
 }

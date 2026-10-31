@@ -111,6 +111,13 @@ public class SecurityConfiguration
                     .authorizeHttpRequests(authorize -> authorize
                             .requestMatchers("/api/v1/auth/login").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/geography/**").permitAll()
+
+                            // Allow anonymous visitors to suggest a new village
+                            .requestMatchers(
+                                    HttpMethod.POST,
+                                    "/api/v1/contribution/visitor-suggestions/new-village"
+                            ).permitAll()
+
                             .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                             .anyRequest().authenticated()
                     )
