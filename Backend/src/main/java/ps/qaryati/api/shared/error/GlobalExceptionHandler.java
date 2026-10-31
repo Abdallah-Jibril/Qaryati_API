@@ -24,6 +24,9 @@ import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
+import ps.qaryati.api.security.authentication.application.InvalidPasswordResetCodeException;
+import ps.qaryati.api.security.authentication.application.PasswordConfirmationMismatchException;
+import ps.qaryati.api.security.authentication.application.PasswordTooLongException;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import java.net.URI;
@@ -71,6 +74,7 @@ public class GlobalExceptionHandler
             URI.create("https://api.qaryati.ps/problems/not-found");
 
     public static final String VALIDATION_ERROR_CODE = "QRY-VAL-001";
+    private static final String VALIDATION_ERROR_DETAIL = "Request validation failed.";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<QaryatiProblem> handleValidationException(
@@ -91,7 +95,7 @@ public class GlobalExceptionHandler
         return createProblem(
                 HttpStatus.BAD_REQUEST,
                 VALIDATION_ERROR_TYPE,
-                "Request validation failed.",
+                VALIDATION_ERROR_DETAIL,
                 VALIDATION_ERROR_CODE,
                 exception,
                 request,
@@ -120,7 +124,7 @@ public class GlobalExceptionHandler
         return createProblem(
                 HttpStatus.BAD_REQUEST,
                 VALIDATION_ERROR_TYPE,
-                "Request validation failed.",
+                VALIDATION_ERROR_DETAIL,
                 VALIDATION_ERROR_CODE,
                 exception,
                 request,
@@ -149,6 +153,66 @@ public class GlobalExceptionHandler
                 VALIDATION_ERROR_CODE,
                 exception,
                 request
+        );
+    }
+
+    @ExceptionHandler(InvalidPasswordResetCodeException.class)
+    public ResponseEntity<QaryatiProblem> handleInvalidPasswordResetCode(
+            InvalidPasswordResetCodeException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.BAD_REQUEST,
+                URI.create("https://api.qaryati.ps/problems/invalid-reset-code"),
+                "The verification code is invalid or no longer usable.",
+                "QRY-AUTH-006",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(PasswordTooLongException.class)
+    public ResponseEntity<QaryatiProblem> handlePasswordTooLong(
+            PasswordTooLongException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.BAD_REQUEST,
+                VALIDATION_ERROR_TYPE,
+                VALIDATION_ERROR_DETAIL,
+                VALIDATION_ERROR_CODE,
+                exception,
+                request,
+                List.of(new FieldViolation(
+                        "newPassword",
+                        "Password must not exceed 72 UTF-8 bytes.",
+                        "PasswordTooLong"
+                ))
+        );
+    }
+
+    @ExceptionHandler(PasswordConfirmationMismatchException.class)
+    public ResponseEntity<QaryatiProblem> handlePasswordConfirmationMismatch(
+            PasswordConfirmationMismatchException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.BAD_REQUEST,
+                VALIDATION_ERROR_TYPE,
+                VALIDATION_ERROR_DETAIL,
+                VALIDATION_ERROR_CODE,
+                exception,
+                request,
+                List.of(
+                        new FieldViolation(
+                                "confirmPassword",
+                                "Password confirmation does not match.",
+                                "PasswordMismatch"
+                        )
+                )
         );
     }
 

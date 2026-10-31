@@ -10,12 +10,13 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -58,14 +59,22 @@ public class SecurityConfiguration
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey)
+    public JwtDecoder jwtDecoder(
+            SecretKey jwtSecretKey,
+            JwtTokenVersionValidator tokenVersionValidator
+    )
     {
         NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
 
         jwtDecoder.setJwtValidator(
-                JwtValidators.createDefaultWithIssuer("https://api.qaryati.ps")
+                new DelegatingOAuth2TokenValidator<>(
+                        JwtValidators.createDefaultWithIssuer(
+                                "https://api.qaryati.ps"
+                        ),
+                        tokenVersionValidator
+                )
         );
 
         return jwtDecoder;
@@ -109,8 +118,15 @@ public class SecurityConfiguration
                             .accessDeniedHandler(securityProblemHandler)
                     )
                     .authorizeHttpRequests(authorize -> authorize
-                            .requestMatchers("/api/v1/auth/login").permitAll()
-                            .requestMatchers(HttpMethod.GET, "/api/v1/geography/**").permitAll()
+                            .requestMatchers(
+                                    HttpMethod.POST,
+                                    "/api/v1/auth/login",
+                                    "/api/v1/auth/password-reset/confirm"
+                            ).permitAll()
+                            .requestMatchers(
+                                    HttpMethod.GET,
+                                    "/api/v1/geography/**"
+                            ).permitAll()
                             .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                             .anyRequest().authenticated()
                     )
