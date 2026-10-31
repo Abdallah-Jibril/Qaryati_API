@@ -52,6 +52,19 @@ class AuthenticationServiceTest
     }
 
     @Test
+    void shouldRejectLoginBeforePasswordIsSet()
+    {
+        StaffUser staffUser = staffUser();
+        ReflectionTestUtils.setField(staffUser, "passwordSet", false);
+        LoginRequest request = loginRequest();
+        when(staffUserRepository.findByEmail("admin@qaryati.ps"))
+                .thenReturn(Optional.of(staffUser));
+
+        assertThrows(InvalidCredentialsException.class, () -> authenticationService.login(request));
+        verifyNoInteractions(passwordEncoder, jwtTokenService);
+    }
+
+    @Test
     void shouldReturnAccessTokenWhenCredentialsAreValid()
     {
         StaffUser staffUser = staffUser();
@@ -196,13 +209,15 @@ class AuthenticationServiceTest
 
     private StaffUser staffUser()
     {
-        return new StaffUser(
+        StaffUser user = new StaffUser(
                 UUID.randomUUID(),
                 "Abdallah Jibril",
                 "admin@qaryati.ps",
                 "hashed-password",
                 StaffRole.ADMIN
         );
+        ReflectionTestUtils.setField(user, "passwordSet", true);
+        return user;
     }
 
     private LoginRequest loginRequest()

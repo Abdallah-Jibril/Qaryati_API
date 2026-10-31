@@ -33,6 +33,9 @@ public class StaffUser extends BaseEntity
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
+    @Column(name = "password_set", nullable = false)
+    private boolean passwordSet;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
     private StaffRole role;
@@ -80,6 +83,7 @@ public class StaffUser extends BaseEntity
         this.passwordHash = requireText(passwordHash, "passwordHash", 255);
         this.role = Objects.requireNonNull(role, "role must not be null");
 
+        this.passwordSet = false;
         this.accountStatus = AccountStatus.ACTIVE;
         this.accountLocked = false;
         this.failedLoginAttempts = 0;

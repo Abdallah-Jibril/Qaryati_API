@@ -12,4 +12,8 @@ public interface StaffUserSearchRepository
         JpaSpecificationExecutor<StaffUser>
 {
     Optional<StaffUser> findById(UUID id);
+
+    boolean existsByEmail(String email);
+
+    StaffUser save(StaffUser staffUser);
 }

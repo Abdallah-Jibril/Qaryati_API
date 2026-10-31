@@ -66,6 +66,9 @@ jobs:
       - name: Make Maven Wrapper executable
         run: chmod +x mvnw
 
+      - name: Generate an ephemeral encryption key for tests
+        run: echo "PASSWORD_SETUP_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
       - name: Build and run tests
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
 

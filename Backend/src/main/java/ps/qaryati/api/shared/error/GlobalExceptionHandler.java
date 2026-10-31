@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.administration.staffuser.application.StaffEmailAlreadyExistsException;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
@@ -49,6 +51,9 @@ public class GlobalExceptionHandler
 
     private static final URI STAFF_USER_NOT_FOUND_TYPE =
             URI.create("https://api.qaryati.ps/problems/staff-user-not-found");
+
+    private static final URI STAFF_EMAIL_ALREADY_EXISTS_TYPE =
+            URI.create("https://api.qaryati.ps/problems/staff-email-already-exists");
 
     private static final URI SOURCE_NOT_FOUND_TYPE =
             URI.create("https://api.qaryati.ps/problems/source-not-found");
@@ -209,6 +214,44 @@ public class GlobalExceptionHandler
                 exception,
                 request
         );
+    }
+
+    @ExceptionHandler(StaffEmailAlreadyExistsException.class)
+    public ResponseEntity<QaryatiProblem> handleStaffEmailAlreadyExists(
+            StaffEmailAlreadyExistsException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.CONFLICT,
+                STAFF_EMAIL_ALREADY_EXISTS_TYPE,
+                "A staff account with the provided email address already exists.",
+                "QRY-ADMIN-002",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<QaryatiProblem> handleDataIntegrityViolation(
+            DataIntegrityViolationException exception,
+            HttpServletRequest request
+    )
+    {
+        Throwable cause = exception;
+
+        while (cause != null)
+        {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint
+                    && "staff_users_email_key".equals(constraint.getConstraintName()))
+            {
+                return handleStaffEmailAlreadyExists(new StaffEmailAlreadyExistsException(), request);
+            }
+
+            cause = cause.getCause();
+        }
+
+        return handleUnexpectedException(exception, request);
     }
 
     @ExceptionHandler(SourceNotFoundException.class)

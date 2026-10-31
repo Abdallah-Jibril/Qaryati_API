@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserDetailsResponse;
+import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
@@ -32,7 +33,8 @@ class StaffUserDetailsControllerTest
     void setUp()
     {
         service = mock(StaffUserQueryService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new StaffUserController(service))
+        StaffUserCommandService commandService = mock(StaffUserCommandService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new StaffUserController(service, commandService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
                 .build();

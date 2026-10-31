@@ -9,6 +9,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserPageResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSearchRequest;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSummaryResponse;
+import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
@@ -39,10 +40,11 @@ class StaffUserControllerTest
     void setUp()
     {
         staffUserQueryService = mock(StaffUserQueryService.class);
+        StaffUserCommandService commandService = mock(StaffUserCommandService.class);
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new StaffUserController(staffUserQueryService))
+                .standaloneSetup(new StaffUserController(staffUserQueryService, commandService))
                 .setValidator(validator)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
