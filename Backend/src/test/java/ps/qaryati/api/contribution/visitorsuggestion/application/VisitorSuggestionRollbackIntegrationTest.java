@@ -25,6 +25,9 @@ class VisitorSuggestionRollbackIntegrationTest {
     private static final String TEST_CORRELATION_ID =
             "rollback-test-correlation";
 
+    private static final String TEST_NEON_HOST =
+            "ep-raspy-queen-b9wnzvjf.c-7.eu-central-1.aws.neon.tech";
+
     @Autowired
     private VisitorSuggestionCommandService service;
 
@@ -37,19 +40,6 @@ class VisitorSuggestionRollbackIntegrationTest {
     @BeforeEach
     void verifyTestDatabase() {
 
-        String expectedHost =
-                System.getenv("QARYATI_TEST_DB_HOST");
-
-        assertNotNull(
-                expectedHost,
-                "QARYATI_TEST_DB_HOST must be configured"
-        );
-
-        assertFalse(
-                expectedHost.isBlank(),
-                "QARYATI_TEST_DB_HOST must not be blank"
-        );
-
         String jdbcUrl = jdbcTemplate.execute(
                 (org.springframework.jdbc.core.ConnectionCallback<String>)
                         connection -> connection.getMetaData().getURL()
@@ -61,10 +51,23 @@ class VisitorSuggestionRollbackIntegrationTest {
                 jdbcUrl.replaceFirst("^jdbc:", "")
         );
 
-        assertEquals(
-                expectedHost,
-                databaseUri.getHost(),
-                "Refusing to run against an unexpected database host"
+        String host = databaseUri.getHost();
+        String databaseName = databaseUri.getPath().replaceFirst("^/", "");
+
+        boolean isLocalTestDatabase =
+                ("localhost".equals(host) || "127.0.0.1".equals(host))
+                        && "qaryati_test".equals(databaseName);
+
+        String expectedHost = System.getenv("QARYATI_TEST_DB_HOST");
+
+        boolean isNeonTestDatabase =
+                TEST_NEON_HOST.equals(host)
+                        && "qaryati_db".equals(databaseName)
+                        && TEST_NEON_HOST.equals(expectedHost);
+
+        assertTrue(
+                isLocalTestDatabase || isNeonTestDatabase,
+                "Refusing to run rollback test outside an approved test database"
         );
     }
 
