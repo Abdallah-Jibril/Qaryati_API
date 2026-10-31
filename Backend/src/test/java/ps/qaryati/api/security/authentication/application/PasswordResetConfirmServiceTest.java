@@ -2,6 +2,8 @@ package ps.qaryati.api.security.authentication.application;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import ps.qaryati.api.security.authentication.api.dto.ConfirmPasswordResetRequest;
@@ -72,6 +74,24 @@ class PasswordResetConfirmServiceTest
         assertNotNull(code.getUsedAt());
         verify(users).save(user);
         verify(codes).save(code);
+    }
+
+    @ParameterizedTest
+    @EnumSource(StaffRole.class)
+    void staffOfEveryRoleCanConfirmPasswordReset(StaffRole role)
+    {
+        StaffUser staff = new StaffUser(UUID.randomUUID(), "Staff User", "editor@example.com", "old-hash", role);
+        ReflectionTestUtils.setField(staff, "id", userId);
+        when(users.findByEmail("editor@example.com")).thenReturn(Optional.of(staff));
+        when(codes.findByUserIdAndStatus(userId, PasswordResetCodeStatus.ACTIVE)).thenReturn(Optional.of(code));
+        when(encoder.matches("012345", "code-hash")).thenReturn(true);
+        when(encoder.encode("Password1!")).thenReturn("new-hash");
+
+        service.confirmPasswordReset(request("012345", "Password1!", "Password1!"));
+
+        assertTrue(staff.isPasswordSet());
+        assertEquals(role, staff.getRole());
+        assertEquals(PasswordResetCodeStatus.USED, code.getStatus());
     }
 
     @Test

@@ -2,6 +2,7 @@ package ps.qaryati.api.security.authentication.api;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -66,6 +67,20 @@ class PasswordResetConfirmControllerTest
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[0].field").value("confirmPassword"));
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[0].field").value("newPassword"));
+    }
+
+    @Test
+    void serviceFailuresReturnDocumentedServerResponses() throws Exception
+    {
+        doThrow(new DataAccessResourceFailureException("unavailable"))
+                .doThrow(new IllegalStateException("unexpected"))
+                .when(service).confirmPasswordReset(any());
+        mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.errorCode").value("QRY-SVC-001"));
+        mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.errorCode").value("QRY-SYS-001"));
     }
 
     private String validBody()
