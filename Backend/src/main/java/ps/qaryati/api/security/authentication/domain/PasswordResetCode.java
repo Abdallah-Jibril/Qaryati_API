@@ -56,6 +56,27 @@ public class PasswordResetCode extends BaseEntity
         this.failedVerificationAttempts = 0;
     }
 
+    public boolean isUsableAt(Instant now)
+    {
+        Objects.requireNonNull(now, "now must not be null");
+
+        return status == PasswordResetCodeStatus.ACTIVE
+                && now.isBefore(expiresAt);
+    }
+
+    public void markAsUsed(Instant now)
+    {
+        Objects.requireNonNull(now, "now must not be null");
+
+        if (!isUsableAt(now))
+        {
+            throw new IllegalStateException("Password reset code is not usable");
+        }
+
+        status = PasswordResetCodeStatus.USED;
+        usedAt = now;
+    }
+
     public void recordFailedVerification(Instant now)
     {
         Objects.requireNonNull(now, "now must not be null");
