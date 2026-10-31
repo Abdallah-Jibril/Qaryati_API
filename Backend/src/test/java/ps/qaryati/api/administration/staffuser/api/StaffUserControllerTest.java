@@ -3,10 +3,13 @@ package ps.qaryati.api.administration.staffuser.api;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserPageResponse;
+import ps.qaryati.api.administration.staffuser.api.dto.CreateStaffUserRequest;
+import ps.qaryati.api.administration.staffuser.api.dto.StaffUserCreatedResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSearchRequest;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSummaryResponse;
 import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
@@ -23,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -141,5 +145,24 @@ class StaffUserControllerTest
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"))
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("role"));
+    }
+
+    @Test
+    void createStaffReturnsCreatedLocationAndPassesAdminId()
+    {
+        UUID adminId = UUID.randomUUID();
+        UUID staffId = UUID.randomUUID();
+        StaffUserCommandService commands = mock(StaffUserCommandService.class);
+        var request = new CreateStaffUserRequest("Example Editor", "editor@example.com", StaffRole.EDITOR);
+        var created = new StaffUserCreatedResponse(staffId, "Example Editor", "editor@example.com", StaffRole.EDITOR, AccountStatus.ACTIVE);
+        Jwt admin = Jwt.withTokenValue("test").header("alg", "HS256").subject(adminId.toString()).build();
+        when(commands.createStaffUser(adminId, request)).thenReturn(created);
+
+        var response = new StaffUserController(staffUserQueryService, commands).createStaffUser(request, admin);
+
+        assertEquals(201, response.getStatusCode().value());
+        assertEquals("/api/v1/admin/users/" + staffId, response.getHeaders().getLocation().toString());
+        assertEquals(created, response.getBody());
+        verify(commands).createStaffUser(adminId, request);
     }
 }

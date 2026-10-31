@@ -222,4 +222,30 @@ class PasswordSetupEmailLifecycleTest
         assertEquals(2, one.nonce()[0]);
         assertThrows(IllegalArgumentException.class, () -> new PasswordSetupCodeCipher(new byte[16]));
     }
+
+    @Test
+    void workerNeverSendsExpiredCodes()
+    {
+        PasswordSetupEmailJobClaimService claimService = mock(PasswordSetupEmailJobClaimService.class);
+        PasswordSetupEmailSender sender = mock(PasswordSetupEmailSender.class);
+        PasswordSetupCodeCipher cipher = new PasswordSetupCodeCipher(new byte[32]);
+        var expired = new PasswordSetupEmailJobClaimService.ClaimedEmailJob(jobId, 1, "editor@example.com", new byte[]{1}, new byte[]{2}, now.minusSeconds(1200), now.minusSeconds(1));
+        when(claimService.claimNext()).thenReturn(Optional.of(expired));
+        new PasswordSetupEmailWorker(claimService, cipher, sender).processNext();
+        verify(claimService).markSendFailure(jobId, 1, false);
+        verifyNoInteractions(sender);
+    }
+
+    @Test
+    void workerStopsWhenEncryptedDataCannotBeDecrypted()
+    {
+        PasswordSetupEmailJobClaimService claimService = mock(PasswordSetupEmailJobClaimService.class);
+        PasswordSetupEmailSender sender = mock(PasswordSetupEmailSender.class);
+        PasswordSetupCodeCipher cipher = new PasswordSetupCodeCipher(new byte[32]);
+        var corrupted = new PasswordSetupEmailJobClaimService.ClaimedEmailJob(jobId, 1, "editor@example.com", new byte[]{1}, new byte[12], now, now.plusSeconds(1200));
+        when(claimService.claimNext()).thenReturn(Optional.of(corrupted));
+        new PasswordSetupEmailWorker(claimService, cipher, sender).processNext();
+        verify(claimService).markSendFailure(jobId, 1, false);
+        verifyNoInteractions(sender);
+    }
 }
