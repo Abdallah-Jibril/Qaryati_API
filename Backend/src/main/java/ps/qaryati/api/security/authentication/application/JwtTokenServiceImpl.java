@@ -35,6 +35,7 @@ public class JwtTokenServiceImpl implements JwtTokenService
                 .expiresAt(expiresAt)
                 .subject(staffUser.getId().toString())
                 .claim("role", staffUser.getRole().name())
+                .claim("tokenVersion", staffUser.getTokenVersion())
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256)

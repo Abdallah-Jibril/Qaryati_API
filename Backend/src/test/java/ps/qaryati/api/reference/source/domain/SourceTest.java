@@ -50,16 +50,23 @@ class SourceTest
     @Test
     void shouldRejectMissingRequiredValues()
     {
+        SourceDetails missingType = new SourceDetails(
+                null, "Title", AuthorityType.OFFICIAL, null, null, null, null, null
+        );
+        SourceDetails missingTitle = new SourceDetails(
+                SourceType.BOOK, " ", AuthorityType.OFFICIAL, null, null, null, null, null
+        );
+        SourceDetails missingAuthority = new SourceDetails(
+                SourceType.BOOK, "Title", null, null, null, null, null, null
+        );
+
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new Source(new SourceDetails(null, "Title", AuthorityType.OFFICIAL,
-                                null, null, null, null, null))),
+                        () -> new Source(missingType)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new Source(new SourceDetails(SourceType.BOOK, " ", AuthorityType.OFFICIAL,
-                                null, null, null, null, null))),
+                        () -> new Source(missingTitle)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new Source(new SourceDetails(SourceType.BOOK, "Title", null,
-                                null, null, null, null, null)))
+                        () -> new Source(missingAuthority))
         );
     }
 
@@ -166,18 +173,20 @@ class SourceTest
                 null
         );
 
+        SourceDetails invalidDetails = new SourceDetails(
+                SourceType.BOOK,
+                "Changed title",
+                AuthorityType.OFFICIAL,
+                "Changed author",
+                null,
+                999,
+                null,
+                null
+        );
+
         assertThrows(
                 IllegalArgumentException.class,
-                () -> source.update(new SourceDetails(
-                        SourceType.BOOK,
-                        "Changed title",
-                        AuthorityType.OFFICIAL,
-                        "Changed author",
-                        null,
-                        999,
-                        null,
-                        null
-                ))
+                () -> source.update(invalidDetails)
         );
 
         assertAll(
