@@ -20,6 +20,8 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PasswordResetCode extends BaseEntity
 {
+    private static final String NOW_REQUIRED = "now must not be null";
+
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
@@ -58,7 +60,7 @@ public class PasswordResetCode extends BaseEntity
 
     public boolean isUsableAt(Instant now)
     {
-        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, NOW_REQUIRED);
 
         return status == PasswordResetCodeStatus.ACTIVE
                 && now.isBefore(expiresAt);
@@ -66,7 +68,7 @@ public class PasswordResetCode extends BaseEntity
 
     public void markAsUsed(Instant now)
     {
-        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, NOW_REQUIRED);
 
         if (!isUsableAt(now))
         {
@@ -79,7 +81,7 @@ public class PasswordResetCode extends BaseEntity
 
     public void recordFailedVerification(Instant now)
     {
-        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, NOW_REQUIRED);
 
         if (status != PasswordResetCodeStatus.ACTIVE)
         {

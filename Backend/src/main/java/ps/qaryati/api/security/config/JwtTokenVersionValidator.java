@@ -36,7 +36,7 @@ public class JwtTokenVersionValidator implements OAuth2TokenValidator<Jwt>
         {
             staffUserId = UUID.fromString(jwt.getSubject());
         }
-        catch (IllegalArgumentException | NullPointerException exception)
+        catch (IllegalArgumentException | NullPointerException _)
         {
             return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
         }
