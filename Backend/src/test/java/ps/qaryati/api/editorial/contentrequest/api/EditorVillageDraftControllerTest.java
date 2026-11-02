@@ -14,6 +14,9 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import ps.qaryati.api.editorial.contentrequest.api.dto.*;
 import ps.qaryati.api.editorial.contentrequest.application.*;
 import ps.qaryati.api.security.config.SecurityConfiguration;
+import ps.qaryati.api.security.config.JwtTokenVersionValidator;
+import ps.qaryati.api.security.authentication.domain.StaffUser;
+import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository;
 import ps.qaryati.api.shared.error.*;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 import tools.jackson.databind.ObjectMapper;
@@ -34,12 +37,13 @@ class EditorVillageDraftControllerTest
     @EnableWebMvc
     @EnableWebSecurity
     @Import({SecurityConfiguration.class, SecurityProblemHandler.class, GlobalExceptionHandler.class,
-            EditorVillageDraftController.class})
+            EditorVillageDraftController.class, JwtTokenVersionValidator.class})
     static class WebConfig
     {
         @Bean ObjectMapper objectMapper() { return JsonMapper.builder().build(); }
         @Bean VillageDraftService commands() { return mock(VillageDraftService.class); }
         @Bean VillageDraftQueryService queries() { return mock(VillageDraftQueryService.class); }
+        @Bean StaffUserRepository staffUsers() { return mock(StaffUserRepository.class); }
     }
 
     private AnnotationConfigWebApplicationContext context;
@@ -56,6 +60,9 @@ class EditorVillageDraftControllerTest
                 Map.of("JWT_SECRET", Base64.getEncoder().encodeToString(new byte[32]))));
         context.register(WebConfig.class);
         context.refresh();
+        StaffUser staffUser = mock(StaffUser.class);
+        when(staffUser.getTokenVersion()).thenReturn(0L);
+        when(context.getBean(StaffUserRepository.class).findById(owner)).thenReturn(Optional.of(staffUser));
         commands = context.getBean(VillageDraftService.class);
         queries = context.getBean(VillageDraftQueryService.class);
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(new CorrelationIdFilter())
@@ -68,7 +75,8 @@ class EditorVillageDraftControllerTest
         return "Bearer " + context.getBean(JwtEncoder.class).encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(),
                 JwtClaimsSet.builder().issuer("https://api.qaryati.ps").subject(owner.toString())
-                        .issuedAt(now).expiresAt(now.plusSeconds(60)).claim("role", role).build())).getTokenValue();
+                        .issuedAt(now).expiresAt(now.plusSeconds(60)).claim("role", role)
+                        .claim("tokenVersion", 0).build())).getTokenValue();
     }
     private VillageDraftResponse draft(long version)
     {

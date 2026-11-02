@@ -1,6 +1,5 @@
 package ps.qaryati.api.contribution.visitorsuggestion.application;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -8,11 +7,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import ps.qaryati.api.PostgresIntegrationTest;
 import ps.qaryati.api.contribution.visitorsuggestion.api.dto.NewVillageSuggestionRequest;
 import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionSourceType;
 import ps.qaryati.api.contribution.visitorsuggestion.infrastructure.VisitorSuggestionAuditRepository;
 
-import java.net.URI;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,13 +19,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest
-class VisitorSuggestionRollbackIntegrationTest {
+class VisitorSuggestionRollbackIntegrationTest extends PostgresIntegrationTest {
 
     private static final String TEST_CORRELATION_ID =
             "rollback-test-correlation";
-
-    private static final String TEST_NEON_HOST =
-            "ep-raspy-queen-b9wnzvjf.c-7.eu-central-1.aws.neon.tech";
 
     @Autowired
     private VisitorSuggestionCommandService service;
@@ -36,40 +32,6 @@ class VisitorSuggestionRollbackIntegrationTest {
 
     @MockitoBean
     private VisitorSuggestionAuditRepository auditRepository;
-
-    @BeforeEach
-    void verifyTestDatabase() {
-
-        String jdbcUrl = jdbcTemplate.execute(
-                (org.springframework.jdbc.core.ConnectionCallback<String>)
-                        connection -> connection.getMetaData().getURL()
-        );
-
-        assertNotNull(jdbcUrl);
-
-        URI databaseUri = URI.create(
-                jdbcUrl.replaceFirst("^jdbc:", "")
-        );
-
-        String host = databaseUri.getHost();
-        String databaseName = databaseUri.getPath().replaceFirst("^/", "");
-
-        boolean isLocalTestDatabase =
-                ("localhost".equals(host) || "127.0.0.1".equals(host))
-                        && "qaryati_test".equals(databaseName);
-
-        String expectedHost = System.getenv("QARYATI_TEST_DB_HOST");
-
-        boolean isNeonTestDatabase =
-                TEST_NEON_HOST.equals(host)
-                        && "qaryati_db".equals(databaseName)
-                        && TEST_NEON_HOST.equals(expectedHost);
-
-        assertTrue(
-                isLocalTestDatabase || isNeonTestDatabase,
-                "Refusing to run rollback test outside an approved test database"
-        );
-    }
 
     @Test
     void shouldRollbackSuggestionWhenAuditFails() {

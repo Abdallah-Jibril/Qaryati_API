@@ -58,24 +58,6 @@ public class GlobalExceptionHandler
         return handleDraft(DraftException.conflict("QRY-EDT-STALE-VERSION"), request);
     }
 
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<QaryatiProblem> handleIntegrity(
-            DataIntegrityViolationException exception, HttpServletRequest request)
-    {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause())
-        {
-            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint)
-            {
-                String name = constraint.getConstraintName();
-                if ("uq_content_requests_editor_village_draft".equals(name)
-                        || "uq_content_changes_unapplied_field".equals(name)
-                        || "uq_source_citations_reference".equals(name))
-                    return handleDraft(DraftException.conflict("QRY-EDT-DUPLICATE"), request);
-            }
-        }
-        return handleUnexpectedException(exception, request);
-    }
-
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class
@@ -355,10 +337,15 @@ public class GlobalExceptionHandler
 
         while (cause != null)
         {
-            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint
-                    && "staff_users_email_key".equals(constraint.getConstraintName()))
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint)
             {
-                return handleStaffEmailAlreadyExists(new StaffEmailAlreadyExistsException(), request);
+                String name = constraint.getConstraintName();
+                if ("staff_users_email_key".equals(name))
+                    return handleStaffEmailAlreadyExists(new StaffEmailAlreadyExistsException(), request);
+                if ("uq_content_requests_editor_village_draft".equals(name)
+                        || "uq_content_changes_unapplied_field".equals(name)
+                        || "uq_source_citations_reference".equals(name))
+                    return handleDraft(DraftException.conflict("QRY-EDT-DUPLICATE"), request);
             }
 
             cause = cause.getCause();

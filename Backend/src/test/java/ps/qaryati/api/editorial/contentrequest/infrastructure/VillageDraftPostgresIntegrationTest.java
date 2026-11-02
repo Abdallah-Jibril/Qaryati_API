@@ -8,9 +8,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.testcontainers.junit.jupiter.*;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import ps.qaryati.api.security.authentication.infrastructure.PasswordSetupEmailSender;
 import ps.qaryati.api.audit.infrastructure.AuditLogRepository;
 import ps.qaryati.api.editorial.contentrequest.api.dto.*;
 import ps.qaryati.api.editorial.contentrequest.application.*;
@@ -24,24 +27,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * No external datasource fallback. Container final-schema fixture, never Flyway.
- * Existing SpringBootTest classes are not part of this suite.
- */
-@Testcontainers(disabledWithoutDocker = true)
+/** Verifies EDT-04 against the migrated, isolated PostgreSQL database. */
+@Testcontainers
 @SpringBootTest(properties = {
-        "spring.flyway.enabled=false",
-        "spring.sql.init.mode=never",
         "spring.jpa.hibernate.ddl-auto=validate",
         "JWT_SECRET=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "PASSWORD_SETUP_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "logging.level.ps.qaryati.api.shared.error.GlobalExceptionHandler=OFF"
 })
 class VillageDraftPostgresIntegrationTest
 {
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine")
-            .withDatabaseName("edt04_isolated").withUsername("edt04_test").withPassword("edt04_test")
-            .withInitScript("edt04-schema.sql");
+            .withDatabaseName("edt04_isolated").withUsername("edt04_test").withPassword("edt04_test");
 
     @DynamicPropertySource
     static void isolatedDatasource(DynamicPropertyRegistry registry)
@@ -53,9 +51,11 @@ class VillageDraftPostgresIntegrationTest
         });
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.flyway.enabled", () -> false);
+        registry.add("spring.flyway.enabled", () -> true);
+        registry.add("spring.sql.init.mode", () -> "never");
     }
 
+    @MockitoBean PasswordSetupEmailSender passwordSetupEmailSender;
     @Autowired VillageDraftService commands;
     @Autowired VillageDraftQueryService queries;
     @Autowired VillageQueryService publicQueries;
@@ -136,7 +136,7 @@ class VillageDraftPostgresIntegrationTest
         assertEquals("Published history", second.changes().getFirst().oldValue().asText());
         assertEquals(2, queries.get(owner, first.requestId()).changes().size());
         assertEquals(before, json.writeValueAsString(publicQueries.getPublishedVillageById(village)));
-        assertNull(jdbc.queryForObject("select to_regclass('flyway_schema_history')::text", String.class));
+        assertEquals(7, jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class));
     }
 
     @ParameterizedTest @EnumSource(value = TargetType.class, names = "VILLAGE", mode = EnumSource.Mode.EXCLUDE)

@@ -23,14 +23,14 @@ class DraftProblemHandlerTest
                 "uq_content_changes_unapplied_field", "uq_source_citations_reference"})
         {
             var cause = new ConstraintViolationException("duplicate", new SQLException(), name);
-            var response = handler.handleIntegrity(new DataIntegrityViolationException("duplicate", cause), request);
+            var response = handler.handleDataIntegrityViolation(new DataIntegrityViolationException("duplicate", cause), request);
             assertEquals(409, response.getStatusCode().value());
             assertEquals("QRY-EDT-DUPLICATE", response.getBody().errorCode());
         }
     }
     @Test void doesNotMaskUnknownIntegrityFailuresAsConflict()
     {
-        var response = handler.handleIntegrity(new DataIntegrityViolationException("unknown failure"), request);
+        var response = handler.handleDataIntegrityViolation(new DataIntegrityViolationException("unknown failure"), request);
         assertEquals(500, response.getStatusCode().value());
     }
     @Test void mapsOptimisticLockToConflict()
