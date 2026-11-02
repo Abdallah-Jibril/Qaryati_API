@@ -13,5 +13,7 @@ public interface StaffUserRepository extends Repository<StaffUser, UUID>
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<StaffUser> findByEmail(String email);
 
+    Optional<StaffUser> findById(UUID id);
+
     StaffUser save(StaffUser staffUser);
 }

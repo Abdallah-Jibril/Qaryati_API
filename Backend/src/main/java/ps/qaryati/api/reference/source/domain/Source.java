@@ -54,28 +54,19 @@ public class Source extends BaseEntity
     public void update(SourceDetails details)
     {
         java.util.Objects.requireNonNull(details, "details must not be null");
-        SourceType type = details.type();
-        String title = details.title();
-        AuthorityType authorityType = details.authorityType();
-        String author = details.author();
-        String publisher = details.publisher();
-        Integer publicationYear = details.publicationYear();
-        String url = details.url();
-        String notes = details.notes();
-
-        SourceType validatedType = requireValue(type, "type");
-        String normalizedTitle = requireText(title, "title", 100);
+        SourceType validatedType = requireValue(details.type(), "type");
+        String normalizedTitle = requireText(details.title(), "title", 100);
         AuthorityType validatedAuthorityType =
-                requireValue(authorityType, "authorityType");
-        String normalizedAuthor = normalizeOptionalText(author, "author", 100);
+                requireValue(details.authorityType(), "authorityType");
+        String normalizedAuthor = normalizeOptionalText(details.author(), "author", 100);
         String normalizedPublisher = normalizeOptionalText(
-                publisher,
+                details.publisher(),
                 "publisher",
                 100
         );
-        Integer validatedPublicationYear = validatePublicationYear(publicationYear);
-        String normalizedUrl = normalizeUrl(url);
-        String normalizedNotes = normalizeOptionalText(notes);
+        Integer validatedPublicationYear = validatePublicationYear(details.publicationYear());
+        String normalizedUrl = normalizeUrl(details.url());
+        String normalizedNotes = normalizeOptionalText(details.notes());
 
         this.type = validatedType;
         this.title = normalizedTitle;
