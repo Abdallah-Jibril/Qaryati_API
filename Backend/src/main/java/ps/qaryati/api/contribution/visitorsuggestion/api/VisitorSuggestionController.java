@@ -1,0 +1,53 @@
+package ps.qaryati.api.contribution.visitorsuggestion.api;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import ps.qaryati.api.contribution.visitorsuggestion.api.dto.NewVillageSuggestionRequest;
+import ps.qaryati.api.contribution.visitorsuggestion.api.dto.SuggestionSubmittedResponse;
+import ps.qaryati.api.contribution.visitorsuggestion.application.VisitorSuggestionCommandService;
+import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionStatus;
+import ps.qaryati.api.shared.web.CorrelationIdFilter;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/contribution/visitor-suggestions")
+public class VisitorSuggestionController {
+
+    private final VisitorSuggestionCommandService suggestionService;
+
+    public VisitorSuggestionController(
+            VisitorSuggestionCommandService suggestionService
+    ) {
+        this.suggestionService = suggestionService;
+    }
+
+    @PostMapping("/new-village")
+    public ResponseEntity<SuggestionSubmittedResponse> submitNewVillage(
+            @Valid @RequestBody NewVillageSuggestionRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        String correlationId =
+                CorrelationIdFilter.getCorrelationId(httpRequest);
+
+        UUID suggestionId =
+                suggestionService.submitNewVillage(request, correlationId);
+
+        SuggestionSubmittedResponse response =
+                new SuggestionSubmittedResponse(
+                        suggestionId,
+                        SuggestionStatus.SUBMITTED
+                );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+}

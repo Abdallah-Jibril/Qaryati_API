@@ -118,16 +118,30 @@ public class SecurityConfiguration
                             .accessDeniedHandler(securityProblemHandler)
                     )
                     .authorizeHttpRequests(authorize -> authorize
+
+                            // Public authentication endpoints
                             .requestMatchers(
                                     HttpMethod.POST,
                                     "/api/v1/auth/login",
                                     "/api/v1/auth/password-reset/confirm"
                             ).permitAll()
+
+                            // Public geography endpoints
                             .requestMatchers(
                                     HttpMethod.GET,
                                     "/api/v1/geography/**"
                             ).permitAll()
+
+                            // Allow anonymous visitors to suggest a new village
+                            .requestMatchers(
+                                    HttpMethod.POST,
+                                    "/api/v1/contribution/visitor-suggestions/new-village"
+                            ).permitAll()
+
+                            // Admin endpoints
                             .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+
+                            // All remaining endpoints require authentication
                             .anyRequest().authenticated()
                     )
                     .oauth2ResourceServer(resourceServer -> resourceServer
