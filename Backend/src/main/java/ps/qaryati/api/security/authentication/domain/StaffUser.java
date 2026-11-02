@@ -21,6 +21,8 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StaffUser extends BaseEntity
 {
+    private static final String NOW_REQUIRED = "now must not be null";
+
     @Column(name = "created_by_admin_id", nullable = false, updatable = false)
     private UUID createdByAdminId;
 
@@ -32,6 +34,9 @@ public class StaffUser extends BaseEntity
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
+
+    @Column(name = "password_set", nullable = false)
+    private boolean passwordSet;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
@@ -46,6 +51,9 @@ public class StaffUser extends BaseEntity
 
     @Column(name = "failed_login_attempts", nullable = false)
     private int failedLoginAttempts;
+
+    @Column(name = "rejected_submission_count", nullable = false)
+    private int rejectedSubmissionCount;
 
     @Column(name = "token_version", nullable = false)
     private long tokenVersion;
@@ -77,9 +85,11 @@ public class StaffUser extends BaseEntity
         this.passwordHash = requireText(passwordHash, "passwordHash", 255);
         this.role = Objects.requireNonNull(role, "role must not be null");
 
+        this.passwordSet = false;
         this.accountStatus = AccountStatus.ACTIVE;
         this.accountLocked = false;
         this.failedLoginAttempts = 0;
+        this.rejectedSubmissionCount = 0;
         this.tokenVersion = 0;
     }
 
@@ -126,9 +136,27 @@ public class StaffUser extends BaseEntity
         return accountLocked;
     }
 
+    public void setNewPassword(String encodedPassword, Instant now)
+    {
+        Objects.requireNonNull(now, NOW_REQUIRED);
+
+        this.passwordHash = requireText(
+                encodedPassword,
+                "encodedPassword",
+                255
+        );
+        this.passwordSet = true;
+        this.passwordChangedAt = now;
+        this.tokenVersion++;
+
+        this.accountLocked = false;
+        this.lockedAt = null;
+        this.failedLoginAttempts = 0;
+    }
+
     public void recordFailedLogin(Instant now)
     {
-        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, NOW_REQUIRED);
 
         if (accountLocked)
         {
@@ -146,7 +174,7 @@ public class StaffUser extends BaseEntity
 
     public void recordSuccessfulLogin(Instant now)
     {
-        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, NOW_REQUIRED);
 
         failedLoginAttempts = 0;
         lastLoginAt = now;

@@ -3,13 +3,25 @@ package ps.qaryati.api.administration.staffuser.api;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import ps.qaryati.api.administration.staffuser.api.dto.CreateStaffUserRequest;
+import ps.qaryati.api.administration.staffuser.api.dto.StaffUserCreatedResponse;
+import ps.qaryati.api.administration.staffuser.api.dto.StaffUserDetailsResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserPageResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSearchRequest;
+import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
+
+import java.net.URI;
+import java.util.UUID;
 
 @RestController
 @RequestMapping(
@@ -19,12 +31,15 @@ import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService
 public class StaffUserController
 {
     private final StaffUserQueryService staffUserQueryService;
+    private final StaffUserCommandService staffUserCommandService;
 
     public StaffUserController(
-            StaffUserQueryService staffUserQueryService
+            StaffUserQueryService staffUserQueryService,
+            StaffUserCommandService staffUserCommandService
     )
     {
         this.staffUserQueryService = staffUserQueryService;
+        this.staffUserCommandService = staffUserCommandService;
     }
 
     @GetMapping
@@ -36,5 +51,32 @@ public class StaffUserController
                 staffUserQueryService.searchStaffUsers(request);
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{userId}")
+    public ResponseEntity<StaffUserDetailsResponse> getStaffUserDetails(
+            @PathVariable UUID userId
+    )
+    {
+        StaffUserDetailsResponse response =
+                staffUserQueryService.getStaffUserDetails(userId);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<StaffUserCreatedResponse> createStaffUser(
+            @Valid @RequestBody CreateStaffUserRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    )
+    {
+        UUID adminId = UUID.fromString(jwt.getSubject());
+
+        StaffUserCreatedResponse response =
+                staffUserCommandService.createStaffUser(adminId, request);
+
+        URI location = URI.create("/api/v1/admin/users/" + response.id());
+
+        return ResponseEntity.created(location).body(response);
     }
 }

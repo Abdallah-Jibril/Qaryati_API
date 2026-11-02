@@ -46,51 +46,27 @@ public class Source extends BaseEntity
     @Column(name = "notes")
     private String notes;
 
-    public Source(
-            SourceType type,
-            String title,
-            AuthorityType authorityType,
-            String author,
-            String publisher,
-            Integer publicationYear,
-            String url,
-            String notes)
+    public Source(SourceDetails details)
     {
-        update(
-                type,
-                title,
-                authorityType,
-                author,
-                publisher,
-                publicationYear,
-                url,
-                notes
-        );
+        update(details);
     }
 
-    public void update(
-            SourceType type,
-            String title,
-            AuthorityType authorityType,
-            String author,
-            String publisher,
-            Integer publicationYear,
-            String url,
-            String notes)
+    public void update(SourceDetails details)
     {
-        SourceType validatedType = requireValue(type, "type");
-        String normalizedTitle = requireText(title, "title", 100);
+        java.util.Objects.requireNonNull(details, "details must not be null");
+        SourceType validatedType = requireValue(details.type(), "type");
+        String normalizedTitle = requireText(details.title(), "title", 100);
         AuthorityType validatedAuthorityType =
-                requireValue(authorityType, "authorityType");
-        String normalizedAuthor = normalizeOptionalText(author, "author", 100);
+                requireValue(details.authorityType(), "authorityType");
+        String normalizedAuthor = normalizeOptionalText(details.author(), "author", 100);
         String normalizedPublisher = normalizeOptionalText(
-                publisher,
+                details.publisher(),
                 "publisher",
                 100
         );
-        Integer validatedPublicationYear = validatePublicationYear(publicationYear);
-        String normalizedUrl = normalizeUrl(url);
-        String normalizedNotes = normalizeOptionalText(notes);
+        Integer validatedPublicationYear = validatePublicationYear(details.publicationYear());
+        String normalizedUrl = normalizeUrl(details.url());
+        String normalizedNotes = normalizeOptionalText(details.notes());
 
         this.type = validatedType;
         this.title = normalizedTitle;

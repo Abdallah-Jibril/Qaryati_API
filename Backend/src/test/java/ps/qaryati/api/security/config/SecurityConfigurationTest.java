@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 
 import javax.crypto.SecretKey;
@@ -20,6 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class SecurityConfigurationTest
 {
@@ -42,13 +46,12 @@ class SecurityConfigurationTest
         String encodedSecret = Base64.getEncoder().encodeToString(secretBytes);
 
         SecretKey secretKey = configuration.jwtSecretKey(encodedSecret);
+        String shortSecret = Base64.getEncoder().encodeToString(new byte[16]);
 
         assertEquals("HmacSHA256", secretKey.getAlgorithm());
         assertThrows(
                 IllegalStateException.class,
-                () -> configuration.jwtSecretKey(
-                        Base64.getEncoder().encodeToString(new byte[16])
-                )
+                () -> configuration.jwtSecretKey(shortSecret)
         );
     }
 
@@ -59,7 +62,10 @@ class SecurityConfigurationTest
                 Base64.getEncoder().encodeToString(new byte[32])
         );
         JwtEncoder jwtEncoder = configuration.jwtEncoder(secretKey);
-        JwtDecoder jwtDecoder = configuration.jwtDecoder(secretKey);
+        JwtTokenVersionValidator validator = mock(JwtTokenVersionValidator.class);
+        when(validator.validate(any(Jwt.class)))
+                .thenReturn(OAuth2TokenValidatorResult.success());
+        JwtDecoder jwtDecoder = configuration.jwtDecoder(secretKey, validator);
         Instant now = Instant.now();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()

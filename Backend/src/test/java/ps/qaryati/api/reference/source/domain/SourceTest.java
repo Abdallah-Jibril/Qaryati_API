@@ -50,16 +50,23 @@ class SourceTest
     @Test
     void shouldRejectMissingRequiredValues()
     {
+        SourceDetails missingType = new SourceDetails(
+                null, "Title", AuthorityType.OFFICIAL, null, null, null, null, null
+        );
+        SourceDetails missingTitle = new SourceDetails(
+                SourceType.BOOK, " ", AuthorityType.OFFICIAL, null, null, null, null, null
+        );
+        SourceDetails missingAuthority = new SourceDetails(
+                SourceType.BOOK, "Title", null, null, null, null, null, null
+        );
+
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new Source(null, "Title", AuthorityType.OFFICIAL,
-                                null, null, null, null, null)),
+                        () -> new Source(missingType)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new Source(SourceType.BOOK, " ", AuthorityType.OFFICIAL,
-                                null, null, null, null, null)),
+                        () -> new Source(missingTitle)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new Source(SourceType.BOOK, "Title", null,
-                                null, null, null, null, null))
+                        () -> new Source(missingAuthority))
         );
     }
 
@@ -131,7 +138,7 @@ class SourceTest
                 null
         );
 
-        source.update(
+        source.update(new SourceDetails(
                 SourceType.RESEARCH_PAPER,
                 " Updated title ",
                 AuthorityType.ACADEMIC,
@@ -140,7 +147,7 @@ class SourceTest
                 2025,
                 " https://example.com/paper ",
                 " Notes "
-        );
+        ));
 
         assertAll(
                 () -> assertEquals(SourceType.RESEARCH_PAPER, source.getType()),
@@ -166,18 +173,20 @@ class SourceTest
                 null
         );
 
+        SourceDetails invalidDetails = new SourceDetails(
+                SourceType.BOOK,
+                "Changed title",
+                AuthorityType.OFFICIAL,
+                "Changed author",
+                null,
+                999,
+                null,
+                null
+        );
+
         assertThrows(
                 IllegalArgumentException.class,
-                () -> source.update(
-                        SourceType.BOOK,
-                        "Changed title",
-                        AuthorityType.OFFICIAL,
-                        "Changed author",
-                        null,
-                        999,
-                        null,
-                        null
-                )
+                () -> source.update(invalidDetails)
         );
 
         assertAll(
@@ -212,7 +221,7 @@ class SourceTest
             String url,
             String notes)
     {
-        return new Source(
+        return new Source(new SourceDetails(
                 SourceType.BOOK,
                 title,
                 AuthorityType.OFFICIAL,
@@ -221,7 +230,7 @@ class SourceTest
                 publicationYear,
                 url,
                 notes
-        );
+        ));
     }
 
     private static String[] enumNames(Enum<?>[] values)

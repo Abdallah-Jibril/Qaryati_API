@@ -52,6 +52,11 @@ public class AuthenticationService
             throw new AccountNotActiveException();
         }
 
+        if (!staffUser.isPasswordSet())
+        {
+            throw new InvalidCredentialsException();
+        }
+
         if (!passwordEncoder.matches(loginRequest.password(), staffUser.getPasswordHash()))
         {
             staffUser.recordFailedLogin(Instant.now());

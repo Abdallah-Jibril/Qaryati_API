@@ -10,6 +10,7 @@ import ps.qaryati.api.reference.source.api.dto.SourceDetailResponse;
 import ps.qaryati.api.reference.source.api.dto.SourceSummaryResponse;
 import ps.qaryati.api.reference.source.domain.AuthorityType;
 import ps.qaryati.api.reference.source.domain.Source;
+import ps.qaryati.api.reference.source.domain.SourceDetails;
 import ps.qaryati.api.reference.source.domain.SourceType;
 import ps.qaryati.api.reference.source.infrastructure.SourceRepository;
 
@@ -100,7 +101,7 @@ class SourceQueryServiceTest
 
     private static Source source(UUID id, String title)
     {
-        Source source = new Source(
+        Source source = new Source(new SourceDetails(
                 SourceType.BOOK,
                 title,
                 AuthorityType.LOCAL_INSTITUTION,
@@ -109,7 +110,7 @@ class SourceQueryServiceTest
                 2024,
                 "https://example.com/source",
                 "Historical reference"
-        );
+        ));
         ReflectionTestUtils.setField(source, "id", id);
         ReflectionTestUtils.setField(
                 source,
