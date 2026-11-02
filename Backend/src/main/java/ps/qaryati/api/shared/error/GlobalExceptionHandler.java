@@ -7,16 +7,21 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
+import ps.qaryati.api.editorial.contentrequest.application.DraftException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
@@ -32,6 +37,51 @@ import java.util.UUID;
 @RestControllerAdvice
 public class GlobalExceptionHandler
 {
+    @ExceptionHandler(DraftException.class)
+    public ResponseEntity<QaryatiProblem> handleDraft(
+            DraftException exception,
+            HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(),
+                URI.create("https://api.qaryati.ps/problems/editor-draft"),
+                exception.getMessage(), exception.getCode(), exception, request, exception.getViolations());
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<QaryatiProblem> handleOptimisticLock(
+            ObjectOptimisticLockingFailureException exception, HttpServletRequest request)
+    {
+        return handleDraft(DraftException.conflict("QRY-EDT-STALE-VERSION"), request);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<QaryatiProblem> handleIntegrity(
+            DataIntegrityViolationException exception, HttpServletRequest request)
+    {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause())
+        {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint)
+            {
+                String name = constraint.getConstraintName();
+                if ("uq_content_requests_editor_village_draft".equals(name)
+                        || "uq_content_changes_unapplied_field".equals(name)
+                        || "uq_source_citations_reference".equals(name))
+                    return handleDraft(DraftException.conflict("QRY-EDT-DUPLICATE"), request);
+            }
+        }
+        return handleUnexpectedException(exception, request);
+    }
+
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class
+    })
+    public ResponseEntity<QaryatiProblem> handleMalformedRequest(Exception exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.BAD_REQUEST, VALIDATION_ERROR_TYPE,
+                "The request body or required parameters are invalid.", VALIDATION_ERROR_CODE, exception, request);
+    }
+
     private static final Logger LOGGER =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 

@@ -1,0 +1,43 @@
+package ps.qaryati.api.editorial.contentrequest.domain;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import ps.qaryati.api.shared.domain.BaseEntity;
+import java.util.UUID;
+
+@Getter
+@Entity
+@Table(name = "village_content_requests")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class VillageContentRequest extends BaseEntity
+{
+    @Column(name = "village_id", nullable = false)
+    private UUID villageId;
+    @Column(name = "assigned_editor_id")
+    private UUID assignedEditorId;
+    @Column(name = "created_by_staff_id")
+    private UUID createdByStaffId;
+    @Column(nullable = false, length = 30)
+    private String type;
+    @Column(nullable = false, length = 30)
+    private String status;
+    @Column(nullable = false, length = 100)
+    private String title;
+    @Column(name = "current_review_cycle", nullable = false)
+    private int currentReviewCycle;
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    public VillageContentRequest(UUID villageId, UUID editorId)
+    {
+        this.villageId = villageId;
+        this.assignedEditorId = editorId;
+        this.createdByStaffId = editorId;
+        this.type = "UPDATE_VILLAGE";
+        this.status = "DRAFT";
+        this.title = "Village information draft";
+    }
+}
