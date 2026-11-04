@@ -3,12 +3,15 @@ package ps.qaryati.api.editorial.contentrequest.application;
 import org.springframework.http.HttpStatus;
 import ps.qaryati.api.shared.error.FieldViolation;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Collections;
 
 public class DraftException extends RuntimeException
 {
+    private static final long serialVersionUID = 1L;
     private final HttpStatus status;
     private final String code;
-    private final List<FieldViolation> violations;
+    private final ArrayList<FieldViolation> violations;
 
     public DraftException(HttpStatus status, String code, String message)
     {
@@ -20,7 +23,7 @@ public class DraftException extends RuntimeException
         super(message);
         this.status = status;
         this.code = code;
-        this.violations = List.copyOf(violations);
+        this.violations = new ArrayList<>(List.copyOf(violations));
     }
 
     public static DraftException invalid(List<FieldViolation> errors)
@@ -41,5 +44,5 @@ public class DraftException extends RuntimeException
     }
     public HttpStatus getStatus() { return status; }
     public String getCode() { return code; }
-    public List<FieldViolation> getViolations() { return violations; }
+    public List<FieldViolation> getViolations() { return Collections.unmodifiableList(violations); }
 }

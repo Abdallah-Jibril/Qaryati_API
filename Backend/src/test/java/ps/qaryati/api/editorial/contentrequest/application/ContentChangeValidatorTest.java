@@ -71,11 +71,11 @@ class ContentChangeValidatorTest
     @Test void allowsIncompleteRecordsButChecksAvailableYearPairs()
     {
         List<FieldViolation> errors = new ArrayList<>();
-        var record = json.createObjectNode().put("datePrecision", "YEAR_RANGE");
-        validator.validateEffective(TargetType.HISTORICAL_EVENT, record, "record", errors);
+        var content = json.createObjectNode().put("datePrecision", "YEAR_RANGE");
+        validator.validateEffective(content, "content", errors);
         assertTrue(errors.isEmpty());
-        record.put("startYear", 2000).put("endYear", 1900);
-        validator.validateEffective(TargetType.HISTORICAL_EVENT, record, "record", errors);
+        content.put("startYear", 2000).put("endYear", 1900);
+        validator.validateEffective(content, "content", errors);
         assertEquals(1, errors.size());
     }
 

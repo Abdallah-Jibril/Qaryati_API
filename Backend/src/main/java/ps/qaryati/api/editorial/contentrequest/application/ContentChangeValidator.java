@@ -12,6 +12,7 @@ import java.util.*;
 @Component
 public class ContentChangeValidator
 {
+    private static final String NOTES_FIELD = "notes";
     private enum Kind { TEXT, INTEGER, LONG, DECIMAL, UUID, ENUM }
     private record Rule(Kind kind, int length, BigDecimal min, BigDecimal max,
                         int precision, int scale, Set<String> choices) {}
@@ -40,16 +41,16 @@ public class ContentChangeValidator
         put(TargetType.POPULATION_RECORD, "referenceYear",
                 new Rule(Kind.INTEGER, 0, new BigDecimal("1000"), new BigDecimal("2200"), 0, 0, Set.of()));
         choice(TargetType.POPULATION_RECORD, "recordType", "CENSUS OFFICIAL_ESTIMATE RESEARCH_ESTIMATE OTHER");
-        text(TargetType.POPULATION_RECORD, 0, "notes");
+        text(TargetType.POPULATION_RECORD, 0, NOTES_FIELD);
         text(TargetType.HISTORICAL_EVENT, 100, "title");
-        text(TargetType.HISTORICAL_EVENT, 0, "description", "notes");
+        text(TargetType.HISTORICAL_EVENT, 0, "description", NOTES_FIELD);
         integer(TargetType.HISTORICAL_EVENT, "startYear", "endYear");
         choice(TargetType.HISTORICAL_EVENT, "datePrecision", "EXACT_YEAR APPROXIMATE_YEAR YEAR_RANGE UNKNOWN");
         for (TargetType type : List.of(TargetType.LANDMARK, TargetType.HERITAGE_ITEM,
                 TargetType.ECONOMIC_ACTIVITY, TargetType.PUBLIC_FACILITY))
         {
             text(type, type == TargetType.ECONOMIC_ACTIVITY ? 100 : 70, "arabicName", "englishName");
-            text(type, 0, "description", "notes");
+            text(type, 0, "description", NOTES_FIELD);
         }
         integer(TargetType.LANDMARK, "establishedYear");
         integer(TargetType.PUBLIC_FACILITY, "establishedYear");
@@ -126,16 +127,16 @@ public class ContentChangeValidator
                 && (rule.max() != null || value.signum() > 0);
     }
 
-    public void validateEffective(TargetType type, ObjectNode record, String path, List<FieldViolation> errors)
+    public void validateEffective(ObjectNode content, String path, List<FieldViolation> errors)
     {
-        ordered(record, "fromYear", "toYear", path, errors);
-        ordered(record, "startYear", "endYear", path, errors);
+        ordered(content, "fromYear", "toYear", path, errors);
+        ordered(content, "startYear", "endYear", path, errors);
         // Missing coordinate partners / range endpoints are completeness concerns for EDT-06.
         // Each supplied coordinate and each available pair is validated during draft saving.
     }
-    private static void ordered(ObjectNode record, String from, String to, String path, List<FieldViolation> errors)
+    private static void ordered(ObjectNode content, String from, String to, String path, List<FieldViolation> errors)
     {
-        JsonNode first = record.get(from), last = record.get(to);
+        JsonNode first = content.get(from), last = content.get(to);
         if (first != null && last != null && first.isIntegralNumber() && last.isIntegralNumber()
                 && first.decimalValue().compareTo(last.decimalValue()) > 0)
             error(errors, path, from + " must not exceed " + to + ".");

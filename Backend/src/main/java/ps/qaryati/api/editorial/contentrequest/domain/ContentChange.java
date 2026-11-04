@@ -41,18 +41,19 @@ public class ContentChange extends BaseEntity
     @Column(name = "applied_at")
     private Instant appliedAt;
 
+    public record Values(String oldValue, String newValue, String changeReason) {}
+
     public ContentChange(UUID requestId, ChangeOperation operation, TargetType targetType,
-                         UUID targetRecordId, String fieldName, String oldValue, String newValue,
-                         String changeReason)
+                         UUID targetRecordId, String fieldName, Values values)
     {
         this.requestId = requestId;
         this.operation = operation;
         this.targetType = targetType;
         this.targetRecordId = targetRecordId;
         this.fieldName = fieldName;
-        this.oldValue = oldValue;
-        this.newValue = newValue;
-        this.changeReason = changeReason;
+        this.oldValue = values.oldValue();
+        this.newValue = values.newValue();
+        this.changeReason = values.changeReason();
         this.conflictKey = targetType + ":" + targetRecordId + ":" + (fieldName == null ? "ADD" : fieldName);
     }
 

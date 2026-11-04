@@ -50,23 +50,22 @@ public class AuditLog
     @Column(name = "correlation_id", nullable = false, length = 100)
     private String correlationId;
 
-    public AuditLog(UUID editor, UUID village, UUID request, String action, String entityType,
-                    UUID entityId, String before, String after, String metadata, String correlation)
+    public AuditLog(AuditContext context, AuditEvent event, String before, String after, String metadata)
     {
         id = UUID.randomUUID();
         createdAt = occurredAt = Instant.now();
-        actorUserId = editor;
+        actorUserId = context.editor();
         actorType = "STAFF_USER";
         actorRole = "EDITOR";
-        villageId = village;
-        requestId = request;
-        this.action = action;
+        villageId = context.village();
+        requestId = context.request();
+        this.action = event.action();
         outcome = "SUCCESS";
-        this.entityType = entityType;
-        this.entityId = entityId;
+        this.entityType = event.entityType();
+        this.entityId = event.entityId();
         beforeData = before;
         afterData = after;
         this.metadata = metadata;
-        correlationId = correlation;
+        correlationId = context.correlation();
     }
 }

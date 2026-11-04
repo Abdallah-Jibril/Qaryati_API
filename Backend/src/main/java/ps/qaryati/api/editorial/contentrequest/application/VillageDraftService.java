@@ -5,6 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ps.qaryati.api.audit.application.AuditLogWriter;
+import ps.qaryati.api.audit.domain.AuditContext;
+import ps.qaryati.api.audit.domain.AuditEvent;
 import ps.qaryati.api.editorial.contentrequest.api.dto.*;
 import ps.qaryati.api.editorial.contentrequest.domain.*;
 import ps.qaryati.api.editorial.contentrequest.infrastructure.*;
@@ -20,6 +22,10 @@ import java.util.*;
 @Transactional
 public class VillageDraftService
 {
+    private static final String EXPECTED_VERSION = "expectedVersion";
+    private static final String CONTENT_REQUEST_UPDATED = "CONTENT_REQUEST_UPDATED";
+    private static final String NEW_VALUE_PATH = ".newValue";
+
     private final VillageContentRequestRepository requests;
     private final ContentChangeRepository changes;
     private final SourceCitationRepository citations;
@@ -41,9 +47,9 @@ public class VillageDraftService
     public SaveResult save(UUID owner, UUID villageId, SaveVillageDraftRequest input, String correlation)
     {
         if ((input.requestId() == null) != (input.expectedVersion() == null))
-            throw DraftException.invalid("expectedVersion", "requestId and expectedVersion must be supplied together.");
+            throw DraftException.invalid(EXPECTED_VERSION, "requestId and expectedVersion must be supplied together.");
         if (input.expectedVersion() != null && input.expectedVersion() < 0)
-            throw DraftException.invalid("expectedVersion", "Version must be non-negative.");
+            throw DraftException.invalid(EXPECTED_VERSION, "Version must be non-negative.");
         boolean created = input.requestId() == null;
         VillageContentRequest root;
         VillageDraftSummaryResponse previous = null;
@@ -71,15 +77,16 @@ public class VillageDraftService
         for (Plan plan : plans) apply(owner, root, plan, current, refs, correlation);
         changes.flush();
         citations.flush();
-        audit.write(owner, villageId, root.getId(), created ? "CONTENT_REQUEST_CREATED" : "CONTENT_REQUEST_UPDATED",
-                "VILLAGE_CONTENT_REQUEST", root.getId(), before,
-                responses.draft(root, current, refs), created ? "DRAFT_CREATED" : "DRAFT_UPDATED", correlation);
+        audit.write(new AuditContext(owner, villageId, root.getId(), correlation),
+                new AuditEvent(created ? "CONTENT_REQUEST_CREATED" : CONTENT_REQUEST_UPDATED,
+                        "VILLAGE_CONTENT_REQUEST", root.getId(), created ? "DRAFT_CREATED" : "DRAFT_UPDATED"),
+                before, responses.draft(root, current, refs));
         return new SaveResult(created, responses.draft(root, current, refs));
     }
 
     public VillageDraftResponse remove(UUID owner, UUID requestId, UUID changeId, long version, String correlation)
     {
-        if (version < 0) throw DraftException.invalid("expectedVersion", "Version must be non-negative.");
+        if (version < 0) throw DraftException.invalid(EXPECTED_VERSION, "Version must be non-negative.");
         VillageContentRequest root = owned(owner, requestId);
         VillageDraftQueryService.requireDraft(root);
         targets.requireEditableVillage(root.getVillageId());
@@ -96,8 +103,9 @@ public class VillageDraftService
         changes.flush();
         citations.flush();
         var after = responses.draft(root, current, refs);
-        audit.write(owner, root.getVillageId(), requestId, "CONTENT_REQUEST_UPDATED", "VILLAGE_CONTENT_REQUEST",
-                requestId, before, after, "DRAFT_UPDATED", correlation);
+        audit.write(new AuditContext(owner, root.getVillageId(), requestId, correlation),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, "VILLAGE_CONTENT_REQUEST", requestId, "DRAFT_UPDATED"),
+                before, after);
         return after;
     }
 
@@ -123,111 +131,182 @@ public class VillageDraftService
                 citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(current.stream().map(ContentChange::getId).toList()));
     }
 
+    private static final class Preparation
+    {
+        private final UUID villageId;
+        private final List<ContentChange> current;
+        private final List<FieldViolation> errors = new ArrayList<>();
+        private final Map<Key, ContentChange> existing = new HashMap<>();
+        private final Set<Key> seen = new HashSet<>();
+        private final Map<Target, ObjectNode> baselines = new HashMap<>();
+        private final Map<Target, ObjectNode> effective = new HashMap<>();
+
+        private Preparation(UUID villageId, List<ContentChange> current)
+        {
+            this.villageId = villageId;
+            this.current = current;
+            for (ContentChange change : current)
+            {
+                if (change.getAppliedAt() != null) throw DraftException.conflict("QRY-EDT-CHANGE-APPLIED");
+                existing.put(key(change), change);
+            }
+        }
+    }
+
     private List<Plan> prepare(UUID villageId, List<VillageChangeRequest> input, List<ContentChange> current)
     {
-        List<FieldViolation> errors = new ArrayList<>();
-        Map<Key, ContentChange> existing = new HashMap<>();
-        for (ContentChange change : current)
-        {
-            if (change.getAppliedAt() != null) throw DraftException.conflict("QRY-EDT-CHANGE-APPLIED");
-            existing.put(key(change), change);
-        }
-        Set<Key> seen = new HashSet<>();
-        Map<Target, ObjectNode> baselines = new HashMap<>();
-        Map<Target, ObjectNode> effective = new HashMap<>();
+        Preparation state = new Preparation(villageId, current);
         List<Plan> plans = new ArrayList<>();
         for (int i = 0; i < input.size(); i++)
         {
-            var c = input.get(i);
-            String path = "changes[" + i + "]";
-            if (c == null || c.targetType() == null || c.targetId() == null)
-            { ContentChangeValidator.error(errors, path, "targetType and targetId are required."); continue; }
-            Target target = new Target(c.targetType(), c.targetId());
-            boolean add = c.operation() == ChangeOperation.ADD;
-            Key key = new Key(target, add ? null : c.fieldName());
-            if (!seen.add(key)) { ContentChangeValidator.error(errors, path, "Duplicate proposed change."); continue; }
-            ContentChange previous = existing.get(key);
-            if (previous != null && previous.getOperation() != c.operation())
-            { ContentChangeValidator.error(errors, path, "Operation does not match the existing change."); continue; }
-            if (add && (c.targetType() == TargetType.VILLAGE || c.fieldName() != null))
-            { ContentChangeValidator.error(errors, path, "ADD supports child records only, with no fieldName."); continue; }
-            if (!add && !validator.fields(c.targetType()).contains(c.fieldName()))
-            { ContentChangeValidator.error(errors, path + ".fieldName", "Field is not editable for this target."); continue; }
-            ObjectNode baseline;
-            if (add)
-            {
-                if (previous == null && targets.targetExists(c.targetType(), c.targetId()))
-                { ContentChangeValidator.error(errors, path + ".targetId", "ADD target already exists."); continue; }
-                baseline = json.createObjectNode();
-            }
-            else
-            {
-                try
-                {
-                    baseline = baselines.computeIfAbsent(target, t -> targets.read(t.type(), t.id(), villageId));
-                }
-                catch (DraftException ex)
-                { ContentChangeValidator.error(errors, path + ".targetId", "Target does not belong to this village."); continue; }
-            }
-            ObjectNode composed = effective.computeIfAbsent(target, t ->
-            {
-                ObjectNode result = baseline.deepCopy();
-                for (ContentChange old : current)
-                    if (key(old).target().equals(t))
-                    {
-                        if (old.getOperation() == ChangeOperation.ADD) result.setAll((ObjectNode) json.readTree(old.getNewValue()));
-                        else result.set(old.getFieldName(), json.readTree(old.getNewValue()));
-                    }
-                return result;
-            });
-            JsonNode value = c.newValue();
-            if (value == null)
-            {
-                if (previous == null && !add)
-                { ContentChangeValidator.error(errors, path + ".newValue", "A new UPDATE requires a value."); continue; }
-                value = previous == null ? json.createObjectNode() : json.readTree(previous.getNewValue());
-            }
-            if (add)
-            {
-                if (!value.isObject())
-                { ContentChangeValidator.error(errors, path + ".newValue", "ADD requires a partial object."); continue; }
-                ObjectNode merged = composed.deepCopy();
-                for (var field : value.properties())
-                {
-                    validator.validateValue(c.targetType(), field.getKey(), field.getValue(), true,
-                            path + ".newValue." + field.getKey(), errors);
-                    merged.set(field.getKey(), field.getValue());
-                    checkGovernorate(field.getKey(), field.getValue(), path, errors);
-                }
-                value = merged;
-                composed.setAll(merged);
-            }
-            else
-            {
-                validator.validateValue(c.targetType(), c.fieldName(), value, false, path + ".newValue", errors);
-                checkGovernorate(c.fieldName(), value, path, errors);
-                composed.set(c.fieldName(), value);
-            }
-            String reason = c.changeReason() == null && previous != null ? previous.getChangeReason()
-                    : ContentChangeValidator.optionalText(c.changeReason(), path + ".changeReason", errors);
-            List<SourceCitationRequest> references = parseCitations(c.citations(), path + ".citations", errors);
-            plans.add(new Plan(c, previous, add ? null : baseline.path(c.fieldName()), value, reason, references, path));
+            Plan plan = prepareChange(input.get(i), "changes[" + i + "]", state);
+            if (plan != null) plans.add(plan);
         }
-        for (var entry : effective.entrySet())
-            validator.validateEffective(entry.getKey().type(), entry.getValue(),
-                    "changes[" + entry.getKey().type() + ":" + entry.getKey().id() + "]", errors);
+        for (var entry : state.effective.entrySet())
+            validator.validateEffective(entry.getValue(),
+                    "changes[" + entry.getKey().type() + ":" + entry.getKey().id() + "]", state.errors);
+        validateSources(plans, state.errors);
+        if (!state.errors.isEmpty()) throw DraftException.invalid(state.errors);
+        return plans;
+    }
+
+    private Plan prepareChange(VillageChangeRequest input, String path, Preparation state)
+    {
+        if (input == null || input.targetType() == null || input.targetId() == null)
+        {
+            ContentChangeValidator.error(state.errors, path, "targetType and targetId are required.");
+            return null;
+        }
+        Target target = new Target(input.targetType(), input.targetId());
+        boolean add = input.operation() == ChangeOperation.ADD;
+        Key changeKey = new Key(target, add ? null : input.fieldName());
+        ContentChange previous = state.existing.get(changeKey);
+        if (!validateChange(input, changeKey, previous, path, state)) return null;
+        ObjectNode baseline = baseline(input, previous, target, path, state);
+        if (baseline == null) return null;
+        ObjectNode composed = state.effective.computeIfAbsent(target,
+                t -> compose(t, baseline, state.current));
+        JsonNode value = proposedValue(input, previous, composed, path, state.errors);
+        if (value == null) return null;
+        String reason = input.changeReason() == null && previous != null ? previous.getChangeReason()
+                : ContentChangeValidator.optionalText(input.changeReason(), path + ".changeReason", state.errors);
+        List<SourceCitationRequest> references = parseCitations(input.citations(), path + ".citations", state.errors);
+        return new Plan(input, previous, add ? null : baseline.path(input.fieldName()), value, reason, references, path);
+    }
+
+    private boolean validateChange(VillageChangeRequest input, Key changeKey, ContentChange previous,
+                                   String path, Preparation state)
+    {
+        if (!state.seen.add(changeKey))
+        {
+            ContentChangeValidator.error(state.errors, path, "Duplicate proposed change.");
+            return false;
+        }
+        if (previous != null && previous.getOperation() != input.operation())
+        {
+            ContentChangeValidator.error(state.errors, path, "Operation does not match the existing change.");
+            return false;
+        }
+        boolean add = input.operation() == ChangeOperation.ADD;
+        if (add && (input.targetType() == TargetType.VILLAGE || input.fieldName() != null))
+        {
+            ContentChangeValidator.error(state.errors, path, "ADD supports child records only, with no fieldName.");
+            return false;
+        }
+        if (!add && !validator.fields(input.targetType()).contains(input.fieldName()))
+        {
+            ContentChangeValidator.error(state.errors, path + ".fieldName", "Field is not editable for this target.");
+            return false;
+        }
+        return true;
+    }
+
+    private ObjectNode baseline(VillageChangeRequest input, ContentChange previous, Target target,
+                                String path, Preparation state)
+    {
+        if (input.operation() == ChangeOperation.ADD)
+        {
+            if (previous == null && targets.targetExists(input.targetType(), input.targetId()))
+            {
+                ContentChangeValidator.error(state.errors, path + ".targetId", "ADD target already exists.");
+                return null;
+            }
+            return json.createObjectNode();
+        }
+        try
+        {
+            return state.baselines.computeIfAbsent(target, t -> targets.read(t.type(), t.id(), state.villageId));
+        }
+        catch (DraftException ex)
+        {
+            ContentChangeValidator.error(state.errors, path + ".targetId", "Target does not belong to this village.");
+            return null;
+        }
+    }
+
+    private ObjectNode compose(Target target, ObjectNode baseline, List<ContentChange> current)
+    {
+        ObjectNode result = baseline.deepCopy();
+        for (ContentChange old : current)
+        {
+            if (!key(old).target().equals(target)) continue;
+            if (old.getOperation() == ChangeOperation.ADD) result.setAll((ObjectNode) json.readTree(old.getNewValue()));
+            else result.set(old.getFieldName(), json.readTree(old.getNewValue()));
+        }
+        return result;
+    }
+
+    private JsonNode proposedValue(VillageChangeRequest input, ContentChange previous, ObjectNode composed,
+                                   String path, List<FieldViolation> errors)
+    {
+        boolean add = input.operation() == ChangeOperation.ADD;
+        JsonNode value = input.newValue();
+        if (value == null)
+        {
+            if (previous == null && !add)
+            {
+                ContentChangeValidator.error(errors, path + NEW_VALUE_PATH, "A new UPDATE requires a value.");
+                return null;
+            }
+            value = previous == null ? json.createObjectNode() : json.readTree(previous.getNewValue());
+        }
+        if (add) return mergeAddition(input.targetType(), value, composed, path, errors);
+        validator.validateValue(input.targetType(), input.fieldName(), value, false, path + NEW_VALUE_PATH, errors);
+        checkGovernorate(input.fieldName(), value, path, errors);
+        composed.set(input.fieldName(), value);
+        return value;
+    }
+
+    private JsonNode mergeAddition(TargetType type, JsonNode value, ObjectNode composed,
+                                   String path, List<FieldViolation> errors)
+    {
+        if (!value.isObject())
+        {
+            ContentChangeValidator.error(errors, path + NEW_VALUE_PATH, "ADD requires a partial object.");
+            return null;
+        }
+        ObjectNode merged = composed.deepCopy();
+        for (var field : value.properties())
+        {
+            validator.validateValue(type, field.getKey(), field.getValue(), true,
+                    path + ".newValue." + field.getKey(), errors);
+            merged.set(field.getKey(), field.getValue());
+            checkGovernorate(field.getKey(), field.getValue(), path, errors);
+        }
+        composed.setAll(merged);
+        return merged;
+    }
+
+    private void validateSources(List<Plan> plans, List<FieldViolation> errors)
+    {
         Set<UUID> sourceIds = new HashSet<>();
-        for (Plan plan : plans)
-            if (plan.citations() != null) plan.citations().forEach(c -> sourceIds.add(c.sourceId()));
+        for (Plan plan : plans) plan.citations().forEach(c -> sourceIds.add(c.sourceId()));
         Set<UUID> found = new HashSet<>();
         if (!sourceIds.isEmpty()) sources.findAllById(sourceIds).forEach(s -> found.add(s.getId()));
         for (Plan plan : plans)
-            if (plan.citations() != null)
-                for (int i = 0; i < plan.citations().size(); i++)
-                    if (!found.contains(plan.citations().get(i).sourceId()))
-                        ContentChangeValidator.error(errors, plan.path() + ".citations[" + i + "].sourceId", "Source not found.");
-        if (!errors.isEmpty()) throw DraftException.invalid(errors);
-        return plans;
+            for (int i = 0; i < plan.citations().size(); i++)
+                if (!found.contains(plan.citations().get(i).sourceId()))
+                    ContentChangeValidator.error(errors, plan.path() + ".citations[" + i + "].sourceId", "Source not found.");
     }
 
     private void checkGovernorate(String field, JsonNode value, String path, List<FieldViolation> errors)
@@ -236,14 +315,15 @@ public class VillageDraftService
         try
         {
             if (!targets.governorateExists(UUID.fromString(value.asText())))
-                ContentChangeValidator.error(errors, path + ".newValue", "Governorate not found.");
+                ContentChangeValidator.error(errors, path + NEW_VALUE_PATH, "Governorate not found.");
         }
         catch (IllegalArgumentException ignored) { /* Type/format error is collected by the value validator. */ }
     }
 
     private List<SourceCitationRequest> parseCitations(JsonNode node, String path, List<FieldViolation> errors)
     {
-        if (node == null) return null;
+        // Omission is tracked by Plan.input().citations(); an explicit [] still replaces all references.
+        if (node == null) return List.of();
         if (!node.isArray() || node.size() > 100)
         { ContentChangeValidator.error(errors, path, "Expected an array of at most 100 citations."); return List.of(); }
         List<SourceCitationRequest> result = new ArrayList<>();
@@ -254,30 +334,45 @@ public class VillageDraftService
             String at = path + "[" + i + "]";
             if (!item.isObject())
             { ContentChangeValidator.error(errors, at, "Expected a citation object."); continue; }
-            Set<String> allowed = Set.of("sourceId", "pageNumber", "sectionName", "referenceNote");
-            for (var prop : item.properties())
-                if (!allowed.contains(prop.getKey())) ContentChangeValidator.error(errors, at + "." + prop.getKey(), "Unknown field.");
-            UUID source;
-            try
-            {
-                JsonNode id = item.path("sourceId");
-                if (!id.isTextual()) throw new IllegalArgumentException();
-                source = UUID.fromString(id.asText());
-                if (!source.toString().equalsIgnoreCase(id.asText())) throw new IllegalArgumentException();
-            }
-            catch (IllegalArgumentException ex)
-            { ContentChangeValidator.error(errors, at + ".sourceId", "A valid source UUID is required."); continue; }
+            validateCitationFields(item, at, errors);
+            UUID source = citationSource(item, at, errors);
+            if (source == null) continue;
             String page = ContentChangeValidator.optionalText(item.get("pageNumber"), at + ".pageNumber", errors);
             String section = ContentChangeValidator.optionalText(item.get("sectionName"), at + ".sectionName", errors);
             String note = ContentChangeValidator.optionalText(item.get("referenceNote"), at + ".referenceNote", errors);
             SourceCitationRequest citation = new SourceCitationRequest(source, page, section, note);
             for (var violation : beanValidator.validate(citation))
                 ContentChangeValidator.error(errors, at + "." + violation.getPropertyPath(), violation.getMessage());
-            if (!seen.add(List.of(source, page == null ? "" : page, section == null ? "" : section)))
+            if (!seen.add(List.of(source, Objects.requireNonNullElse(page, ""), Objects.requireNonNullElse(section, ""))))
                 ContentChangeValidator.error(errors, at, "Duplicate source reference.");
             result.add(citation);
         }
         return result;
+    }
+
+    private void validateCitationFields(JsonNode item, String path, List<FieldViolation> errors)
+    {
+        Set<String> allowed = Set.of("sourceId", "pageNumber", "sectionName", "referenceNote");
+        for (var prop : item.properties())
+            if (!allowed.contains(prop.getKey()))
+                ContentChangeValidator.error(errors, path + "." + prop.getKey(), "Unknown field.");
+    }
+
+    private UUID citationSource(JsonNode item, String path, List<FieldViolation> errors)
+    {
+        try
+        {
+            JsonNode id = item.path("sourceId");
+            if (!id.isTextual()) throw new IllegalArgumentException();
+            UUID source = UUID.fromString(id.asText());
+            if (!source.toString().equalsIgnoreCase(id.asText())) throw new IllegalArgumentException();
+            return source;
+        }
+        catch (IllegalArgumentException ex)
+        {
+            ContentChangeValidator.error(errors, path + ".sourceId", "A valid source UUID is required.");
+            return null;
+        }
     }
 
     private void apply(UUID owner, VillageContentRequest root, Plan plan, List<ContentChange> current,
@@ -293,16 +388,18 @@ public class VillageDraftService
         var before = change == null ? null : responses.change(change, references(refs, change.getId()));
         if (change == null)
         {
-            change = changes.save(new ContentChange(root.getId(), input.operation(), input.targetType(), input.targetId(),
-                    input.fieldName(), plan.baseline() == null ? null : plan.baseline().toString(),
-                    plan.proposed().toString(), plan.reason()));
+            change = changes.save(new ContentChange(root.getId(), input.operation(), input.targetType(),
+                    input.targetId(), input.fieldName(), new ContentChange.Values(
+                            plan.baseline() == null ? null : plan.baseline().toString(),
+                            plan.proposed().toString(), plan.reason())));
             current.add(change);
         }
         else change.revise(plan.proposed().toString(), plan.reason());
-        if (plan.citations() != null) replaceCitations(owner, root, change, plan.citations(), refs, correlation);
-        audit.write(owner, root.getVillageId(), root.getId(), "CONTENT_REQUEST_UPDATED", "CONTENT_CHANGE", change.getId(),
-                before, responses.change(change, references(refs, change.getId())),
-                before == null ? "CHANGE_ADDED" : "CHANGE_UPDATED", correlation);
+        if (input.citations() != null) replaceCitations(owner, root, change, plan.citations(), refs, correlation);
+        audit.write(new AuditContext(owner, root.getVillageId(), root.getId(), correlation),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, "CONTENT_CHANGE", change.getId(),
+                        before == null ? "CHANGE_ADDED" : "CHANGE_UPDATED"),
+                before, responses.change(change, references(refs, change.getId())));
     }
 
     private void replaceCitations(UUID owner, VillageContentRequest root, ContentChange change,
@@ -323,8 +420,10 @@ public class VillageDraftService
             else match.reviseNote(request.referenceNote());
             retained.add(match);
             if (!Objects.equals(before, responses.citation(match)))
-                audit.write(owner, root.getVillageId(), root.getId(), "CONTENT_REQUEST_UPDATED", "SOURCE_CITATION",
-                        match.getId(), before, responses.citation(match), before == null ? "CITATION_ATTACHED" : "CITATION_UPDATED", correlation);
+                audit.write(new AuditContext(owner, root.getVillageId(), root.getId(), correlation),
+                        new AuditEvent(CONTENT_REQUEST_UPDATED, "SOURCE_CITATION", match.getId(),
+                                before == null ? "CITATION_ATTACHED" : "CITATION_UPDATED"),
+                        before, responses.citation(match));
         }
         for (SourceCitation removed : old)
             if (!retained.contains(removed))
@@ -339,8 +438,9 @@ public class VillageDraftService
                         List<SourceCitation> refs, String event, String correlation)
     {
         var oldRefs = references(refs, change.getId());
-        audit.write(owner, root.getVillageId(), root.getId(), "CONTENT_REQUEST_UPDATED", "CONTENT_CHANGE", change.getId(),
-                responses.change(change, oldRefs), null, event, correlation);
+        audit.write(new AuditContext(owner, root.getVillageId(), root.getId(), correlation),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, "CONTENT_CHANGE", change.getId(), event),
+                responses.change(change, oldRefs), null);
         oldRefs.forEach(c -> auditCitationRemoval(owner, root, c, correlation));
         citations.deleteAll(oldRefs);
         refs.removeAll(oldRefs);
@@ -349,8 +449,9 @@ public class VillageDraftService
     }
     private void auditCitationRemoval(UUID owner, VillageContentRequest root, SourceCitation citation, String correlation)
     {
-        audit.write(owner, root.getVillageId(), root.getId(), "CONTENT_REQUEST_UPDATED", "SOURCE_CITATION", citation.getId(),
-                responses.citation(citation), null, "CITATION_REMOVED", correlation);
+        audit.write(new AuditContext(owner, root.getVillageId(), root.getId(), correlation),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, "SOURCE_CITATION", citation.getId(), "CITATION_REMOVED"),
+                responses.citation(citation), null);
     }
     private static boolean sameReference(SourceCitation citation, SourceCitationRequest request)
     {

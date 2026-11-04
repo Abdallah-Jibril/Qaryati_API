@@ -5,6 +5,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.springframework.test.util.ReflectionTestUtils;
 import ps.qaryati.api.audit.application.AuditLogWriter;
+import ps.qaryati.api.audit.domain.AuditContext;
+import ps.qaryati.api.audit.domain.AuditEvent;
 import ps.qaryati.api.editorial.contentrequest.api.dto.*;
 import ps.qaryati.api.editorial.contentrequest.domain.*;
 import ps.qaryati.api.editorial.contentrequest.infrastructure.*;
@@ -68,8 +70,8 @@ class VillageDraftServiceTest
     }
     private ContentChange existing()
     {
-        ContentChange c = new ContentChange(request, ChangeOperation.UPDATE, TargetType.VILLAGE, village,
-                "historicalOverview", "\"Published\"", "\"First\"", null);
+        ContentChange c = new ContentChange(request, ChangeOperation.UPDATE, TargetType.VILLAGE, village, "historicalOverview",
+                new ContentChange.Values("\"Published\"", "\"First\"", null));
         ReflectionTestUtils.setField(c, "id", UUID.randomUUID());
         rows.add(c);
         return c;
@@ -82,8 +84,8 @@ class VillageDraftServiceTest
         assertEquals(request, result.draft().requestId());
         assertEquals(0, result.draft().version());
         verify(requests, never()).claimVersion(any(), any(), anyLong());
-        verify(audit).write(eq(owner), eq(village), eq(request), eq("CONTENT_REQUEST_CREATED"),
-                eq("VILLAGE_CONTENT_REQUEST"), eq(request), isNull(), any(), eq("DRAFT_CREATED"), eq("test"));
+        verify(audit).write(eq(new AuditContext(owner, village, request, "test")),
+                eq(new AuditEvent("CONTENT_REQUEST_CREATED", "VILLAGE_CONTENT_REQUEST", request, "DRAFT_CREATED")), isNull(), any());
     }
 
     @Test void resumesWithStableIdsAndOriginalBaseline()
@@ -109,8 +111,8 @@ class VillageDraftServiceTest
     @Test void storesPartialChildAdditionAndMergesIt()
     {
         UUID id = UUID.randomUUID();
-        ContentChange c = new ContentChange(request, ChangeOperation.ADD, TargetType.POPULATION_RECORD, id,
-                null, null, "{\"referenceYear\":2017}", null);
+        ContentChange c = new ContentChange(request, ChangeOperation.ADD, TargetType.POPULATION_RECORD, id, null,
+                new ContentChange.Values(null, "{\"referenceYear\":2017}", null));
         ReflectionTestUtils.setField(c, "id", UUID.randomUUID());
         rows.add(c);
         var input = payload("[{\"operation\":\"ADD\",\"targetType\":\"POPULATION_RECORD\",\"targetId\":\"" +
@@ -152,8 +154,8 @@ class VillageDraftServiceTest
         assertTrue(result.draft().changes().isEmpty());
         assertEquals(request, result.draft().requestId());
         verify(changes).delete(old);
-        verify(audit).write(eq(owner), eq(village), eq(request), anyString(), eq("CONTENT_CHANGE"),
-                eq(old.getId()), any(), isNull(), eq("EQUALS_PUBLISHED"), eq("test"));
+        verify(audit).write(eq(new AuditContext(owner, village, request, "test")),
+                eq(new AuditEvent("CONTENT_REQUEST_UPDATED", "CONTENT_CHANGE", old.getId(), "EQUALS_PUBLISHED")), any(), isNull());
     }
 
     @Test void removesOwnProposal()
@@ -200,8 +202,47 @@ class VillageDraftServiceTest
     @Test void propagatesAuditFailure()
     {
         doThrow(new IllegalStateException("audit failure")).when(audit)
-                .write(any(), any(), any(), anyString(), anyString(), any(), any(), any(), anyString(), anyString());
+                .write(any(), any(), any(), any());
         assertThrows(IllegalStateException.class, () -> service.save(owner, village, payload("[]", false), "test"));
+    }
+
+    @Test void validatesComposedYearPairAcrossChangesBeforePersistence()
+    {
+        UUID child = UUID.randomUUID();
+        when(targets.read(TargetType.HISTORICAL_EVENT, child, village))
+                .thenReturn(json.createObjectNode().put("startYear", 1800).put("endYear", 2000));
+        String prefix = "{\"targetType\":\"HISTORICAL_EVENT\",\"targetId\":\"" + child + "\",\"fieldName\":\"";
+        var ex = assertThrows(DraftException.class, () -> service.save(owner, village,
+                payload("[" + prefix + "startYear\",\"newValue\":1900}," + prefix +
+                        "endYear\",\"newValue\":1850}]", false), "test"));
+        assertEquals("changes[HISTORICAL_EVENT:" + child + "]", ex.getViolations().getFirst().field());
+        verify(targets, times(1)).read(TargetType.HISTORICAL_EVENT, child, village);
+        verify(changes, never()).save(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test void preservesCitationErrorPathsAndValidationOrder()
+    {
+        String ref = "{\"unknown\":true,\"sourceId\":\"bad\"}";
+        String change = update("\"New\"").replace("}", ",\"citations\":[" + ref + ",42]}");
+        var ex = assertThrows(DraftException.class, () -> service.save(owner, village,
+                payload("[" + change + "]", false), "test"));
+        assertEquals(List.of("changes[0].citations[0].unknown", "changes[0].citations[0].sourceId",
+                "changes[0].citations[1]"), ex.getViolations().stream().map(v -> v.field()).toList());
+        verify(changes, never()).save(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test void preservesMissingUpdateValueAndAddObjectErrorPaths()
+    {
+        String missingValue = update("\"New\"").replace(",\"newValue\":\"New\"", "");
+        String addition = "{\"operation\":\"ADD\",\"targetType\":\"POPULATION_RECORD\",\"targetId\":\"" +
+                UUID.randomUUID() + "\",\"newValue\":42}";
+        var ex = assertThrows(DraftException.class, () -> service.save(owner, village,
+                payload("[" + missingValue + "," + addition + "]", false), "test"));
+        assertEquals(List.of("changes[0].newValue", "changes[1].newValue"),
+                ex.getViolations().stream().map(v -> v.field()).toList());
+        verify(changes, never()).save(any());
     }
 
     @Test void validatesAbsentSourceAndDuplicateReferences()

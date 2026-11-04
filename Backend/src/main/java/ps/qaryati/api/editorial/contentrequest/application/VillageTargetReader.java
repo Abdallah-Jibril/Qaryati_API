@@ -53,9 +53,9 @@ public class VillageTargetReader
         };
         if (entity == null) throw DraftException.notFound();
         JsonNode tree = mapper.valueToTree(entity);
-        ObjectNode record = mapper.createObjectNode();
-        for (String field : validator.fields(type)) record.set(field, tree.path(field));
-        return record;
+        ObjectNode content = mapper.createObjectNode();
+        for (String field : validator.fields(type)) content.set(field, tree.path(field));
+        return content;
     }
 
     public boolean targetExists(TargetType type, UUID id)
