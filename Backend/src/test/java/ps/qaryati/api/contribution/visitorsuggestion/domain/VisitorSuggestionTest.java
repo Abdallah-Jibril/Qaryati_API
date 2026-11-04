@@ -1,3 +1,4 @@
+
 package ps.qaryati.api.contribution.visitorsuggestion.domain;
 
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,10 @@ class VisitorSuggestionTest {
                 longitude
         );
     }
+
+    // =====================================================
+    // New Village Suggestion Tests
+    // =====================================================
 
     @Test
     void shouldCreateNewVillageSuggestionSuccessfully() {
@@ -393,5 +398,274 @@ class VisitorSuggestionTest {
         );
 
         assertEquals(title, suggestion.getSourceTitle());
+    }
+
+    // =====================================================
+    // Village Correction Suggestion Tests
+    // =====================================================
+
+    private VisitorSuggestion createCorrection(
+            UUID villageId,
+            String fieldName,
+            String proposedValue,
+            SuggestionSourceType sourceType,
+            String sourceValue,
+            String sourceTitle,
+            String explanation
+    ) {
+        return VisitorSuggestion.createCorrection(
+                villageId,
+                fieldName,
+                proposedValue,
+                sourceType,
+                sourceValue,
+                sourceTitle,
+                explanation
+        );
+    }
+
+    @Test
+    void shouldCreateCorrectionSuccessfully() {
+        UUID villageId = UUID.randomUUID();
+
+        VisitorSuggestion suggestion = createCorrection(
+                villageId,
+                "englishName",
+                "Corrected Village Name",
+                SuggestionSourceType.URL,
+                "https://example.org",
+                "Test Source",
+                "Correcting village name"
+        );
+
+        assertAll(
+                () -> assertEquals(villageId, suggestion.getVillageId()),
+                () -> assertEquals(SuggestionType.CORRECTION, suggestion.getType()),
+                () -> assertEquals(SuggestionStatus.SUBMITTED, suggestion.getStatus()),
+                () -> assertEquals("englishName", suggestion.getFieldName()),
+                () -> assertEquals("Corrected Village Name", suggestion.getProposedValue()),
+                () -> assertEquals(SuggestionSourceType.URL, suggestion.getSourceType()),
+                () -> assertEquals("https://example.org", suggestion.getSourceValue()),
+                () -> assertEquals("Test Source", suggestion.getSourceTitle()),
+                () -> assertEquals("Correcting village name", suggestion.getExplanation()),
+                () -> assertNotNull(suggestion.getSubmittedAt()),
+                () -> assertNull(suggestion.getGovernorateId()),
+                () -> assertNull(suggestion.getSuggestedArabicName()),
+                () -> assertNull(suggestion.getSuggestedEnglishName()),
+                () -> assertNull(suggestion.getReviewedAt())
+        );
+    }
+
+    @Test
+    void shouldTrimCorrectionFields() {
+        VisitorSuggestion suggestion = createCorrection(
+                UUID.randomUUID(),
+                "  englishName  ",
+                "  Corrected Name  ",
+                SuggestionSourceType.URL,
+                "  https://example.org  ",
+                "Test Source",
+                "Explanation"
+        );
+
+        assertEquals("englishName", suggestion.getFieldName());
+        assertEquals("Corrected Name", suggestion.getProposedValue());
+        assertEquals("https://example.org", suggestion.getSourceValue());
+    }
+
+    @Test
+    void shouldRejectCorrectionWithoutVillageId() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        null,
+                        "englishName",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithBlankFieldName() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "   ",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithBlankProposedValue() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "englishName",
+                        "   ",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectUnsupportedCorrectionField() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "status",
+                        "PUBLISHED",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithoutSourceType() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "englishName",
+                        "Corrected Name",
+                        null,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithoutSourceValue() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "englishName",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "   ",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionNameLongerThan100Characters() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "englishName",
+                        "A".repeat(101),
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldAcceptCorrectionNameWithExactly100Characters() {
+        String name = "A".repeat(100);
+
+        VisitorSuggestion suggestion = createCorrection(
+                UUID.randomUUID(),
+                "englishName",
+                name,
+                SuggestionSourceType.URL,
+                "https://example.org",
+                null,
+                null
+        );
+
+        assertEquals(name, suggestion.getProposedValue());
+    }
+
+    @Test
+    void shouldRejectCorrectionSourceTitleLongerThan100Characters() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "englishName",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        "A".repeat(101),
+                        null
+                )
+        );
+    }
+    @Test
+    void shouldRejectCorrectionLatitudeOutOfRange() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "latitude",
+                        "200",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionLongitudeOutOfRange() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "longitude",
+                        "-190",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionNonNumericElevation() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "elevationMeters",
+                        "abc",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionNegativeLandArea() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        UUID.randomUUID(),
+                        "landAreaDunams",
+                        "-10",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
     }
 }

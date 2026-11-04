@@ -1,3 +1,4 @@
+
 package ps.qaryati.api.security.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -136,6 +137,12 @@ public class SecurityConfiguration
                             .requestMatchers(
                                     HttpMethod.POST,
                                     "/api/v1/contribution/visitor-suggestions/new-village"
+                            ).permitAll()
+
+                            // Allow anonymous visitors to suggest village corrections
+                            .requestMatchers(
+                                    HttpMethod.POST,
+                                    "/api/v1/contribution/visitor-suggestions/correction"
                             ).permitAll()
 
                             // Admin endpoints
