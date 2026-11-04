@@ -2,7 +2,8 @@
 package ps.qaryati.api.contribution.visitorsuggestion.domain;
 
 import org.junit.jupiter.api.Test;
-
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -661,6 +662,72 @@ class VisitorSuggestionTest {
                         UUID.randomUUID(),
                         "landAreaDunams",
                         "-10",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+    @ParameterizedTest
+    @CsvSource({
+            "latitude, -90",
+            "latitude, 90",
+            "longitude, -180",
+            "longitude, 180",
+            "elevationMeters, -999999.99",
+            "elevationMeters, 999999.99",
+            "landAreaDunams, 0.01",
+            "landAreaDunams, 999999999999.99"
+    })
+    void shouldAcceptValidNumericCorrectionBoundaries(
+            String fieldName,
+            String proposedValue
+    ) {
+        UUID villageId = UUID.randomUUID();
+
+        VisitorSuggestion suggestion = createCorrection(
+                villageId,
+                fieldName,
+                proposedValue,
+                SuggestionSourceType.URL,
+                "https://example.org",
+                null,
+                null
+        );
+
+        assertEquals(fieldName, suggestion.getFieldName());
+        assertEquals(proposedValue, suggestion.getProposedValue());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "latitude, -90.000001",
+            "latitude, 90.000001",
+            "latitude, 31.1234567",
+            "longitude, -180.000001",
+            "longitude, 180.000001",
+            "longitude, 35.1234567",
+            "elevationMeters, 1.123",
+            "elevationMeters, 1000000",
+            "elevationMeters, -1000000",
+            "landAreaDunams, 0",
+            "landAreaDunams, -1",
+            "landAreaDunams, 1.123",
+            "landAreaDunams, 1000000000000"
+    })
+    void shouldRejectInvalidNumericCorrectionBoundaries(
+            String fieldName,
+            String proposedValue
+    ) {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> createCorrection(
+                        villageId,
+                        fieldName,
+                        proposedValue,
                         SuggestionSourceType.URL,
                         "https://example.org",
                         null,
