@@ -29,7 +29,8 @@ class DraftExceptionTest
             assertEquals(original.getStatus(), restored.getStatus());
             assertEquals(original.getViolations(), restored.getViolations());
             assertEquals(1, restored.getViolations().size());
-            assertThrows(UnsupportedOperationException.class, () -> restored.getViolations().clear());
+            var violations = restored.getViolations();
+            assertThrows(UnsupportedOperationException.class, violations::clear);
         }
     }
 }

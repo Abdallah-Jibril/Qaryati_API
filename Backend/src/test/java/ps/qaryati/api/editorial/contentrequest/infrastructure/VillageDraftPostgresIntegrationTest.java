@@ -253,13 +253,15 @@ class VillageDraftPostgresIntegrationTest
     @Test void rejectsOwnershipCrossVillageAndNonDraftAndAllowsIndependentEditors()
     {
         var first = create("[]");
-        assertEquals(404, assertThrows(DraftException.class, () -> queries.get(other, first.requestId())).getStatus().value());
-        assertEquals(404, assertThrows(DraftException.class, () -> save(other, first.requestId(), 0L, "[]")).getStatus().value());
+        UUID requestId = first.requestId();
+        assertEquals(404, assertThrows(DraftException.class, () -> queries.get(other, requestId)).getStatus().value());
+        assertEquals(404, assertThrows(DraftException.class, () -> save(other, requestId, 0L, "[]")).getStatus().value());
         var independent = save(other, null, null, "[]");
         assertNotEquals(first.requestId(), independent.requestId());
         var wrongTarget = update(first, "[]");
+        String wrongTargetChanges = "[" + change(TargetType.VILLAGE, UUID.randomUUID(), "englishName", "\"Wrong\"") + "]";
         assertEquals(400, assertThrows(DraftException.class, () -> update(wrongTarget,
-                "[" + change(TargetType.VILLAGE, UUID.randomUUID(), "englishName", "\"Wrong\"") + "]")).getStatus().value());
+                wrongTargetChanges)).getStatus().value());
         jdbc.update("update village_content_requests set status='CLOSED',closed_at=now() where id=?", first.requestId());
         assertEquals(409, assertThrows(DraftException.class, () -> update(wrongTarget, "[]")).getStatus().value());
     }
@@ -276,8 +278,9 @@ class VillageDraftPostgresIntegrationTest
     {
         var first = create("[]");
         long audits = count("audit_logs", first.requestId());
-        assertThrows(DraftException.class, () -> update(first, "[" + field("englishName", "\"Valid\"") + "," +
-                field("historicalOverview", "null") + "]"));
+        String invalidChanges = "[" + field("englishName", "\"Valid\"") + "," +
+                field("historicalOverview", "null") + "]";
+        assertThrows(DraftException.class, () -> update(first, invalidChanges));
         assertEquals(0, queries.get(owner, first.requestId()).version());
         assertEquals(0, count("content_changes", first.requestId()));
         assertEquals(audits, count("audit_logs", first.requestId()));
@@ -290,7 +293,8 @@ class VillageDraftPostgresIntegrationTest
         try
         {
             doThrow(new IllegalStateException("simulated audit failure")).when(audit).insert(any());
-            var failure = assertThrows(RuntimeException.class, () -> update(first, "[" + field("englishName", "\"Valid\"") + "]"));
+            String validChanges = "[" + field("englishName", "\"Valid\"") + "]";
+            var failure = assertThrows(RuntimeException.class, () -> update(first, validChanges));
             assertTrue(failure.getMessage().contains("simulated audit failure"));
         }
         finally { reset(audit); }
@@ -324,8 +328,9 @@ class VillageDraftPostgresIntegrationTest
         var first = create("[]");
         String field = field("englishName", "\"New\"");
         assertEquals(400, assertThrows(DraftException.class, () -> update(first, "[" + field + "," + field + "]")).getStatus().value());
+        String duplicateCitations = "[" + withRefs(field, refs(source1, source1)) + "]";
         assertEquals(400, assertThrows(DraftException.class, () -> update(first,
-                "[" + withRefs(field, refs(source1, source1)) + "]")).getStatus().value());
+                duplicateCitations)).getStatus().value());
         assertEquals(0, queries.get(owner, first.requestId()).version());
     }
 

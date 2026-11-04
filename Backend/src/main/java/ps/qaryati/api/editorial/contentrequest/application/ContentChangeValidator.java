@@ -109,7 +109,7 @@ public class ContentChangeValidator
     private static boolean validUuid(String value)
     {
         try { return UUID.fromString(value).toString().equalsIgnoreCase(value); }
-        catch (IllegalArgumentException ex) { return false; }
+        catch (IllegalArgumentException _) { return false; }
     }
     private static boolean inRange(JsonNode value, Rule rule)
     {
@@ -136,7 +136,8 @@ public class ContentChangeValidator
     }
     private static void ordered(ObjectNode content, String from, String to, String path, List<FieldViolation> errors)
     {
-        JsonNode first = content.get(from), last = content.get(to);
+        JsonNode first = content.get(from);
+        JsonNode last = content.get(to);
         if (first != null && last != null && first.isIntegralNumber() && last.isIntegralNumber()
                 && first.decimalValue().compareTo(last.decimalValue()) > 0)
             error(errors, path, from + " must not exceed " + to + ".");

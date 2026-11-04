@@ -127,23 +127,26 @@ class VillageDraftServiceTest
     @Test void rejectsStaleVersion()
     {
         when(requests.claimVersion(request, owner, 0)).thenReturn(0);
+        var input = payload("[]", false);
         assertEquals(409, assertThrows(DraftException.class, () ->
-                service.save(owner, village, payload("[]", false), "test")).getStatus().value());
+                service.save(owner, village, input, "test")).getStatus().value());
         verifyNoInteractions(audit);
     }
 
     @Test void rejectsDuplicateDraft()
     {
         when(requests.existsByAssignedEditorIdAndVillageIdAndStatus(owner, village, "DRAFT")).thenReturn(true);
+        var input = payload("[]", true);
         assertEquals(409, assertThrows(DraftException.class, () ->
-                service.save(owner, village, payload("[]", true), "test")).getStatus().value());
+                service.save(owner, village, input, "test")).getStatus().value());
         verify(requests, never()).saveAndFlush(any());
     }
 
     @Test void rejectsDuplicateChanges()
     {
+        var input = payload("[" + update("\"One\"") + "," + update("\"Two\"") + "]", false);
         assertEquals(400, assertThrows(DraftException.class, () -> service.save(owner, village,
-                payload("[" + update("\"One\"") + "," + update("\"Two\"") + "]", false), "test")).getStatus().value());
+                input, "test")).getStatus().value());
         verify(changes, never()).save(any());
     }
 
@@ -169,8 +172,10 @@ class VillageDraftServiceTest
 
     @Test void hidesOtherOwnersDraft()
     {
+        UUID otherOwner = UUID.randomUUID();
+        UUID changeId = UUID.randomUUID();
         assertEquals(404, assertThrows(DraftException.class, () -> service.remove(
-                UUID.randomUUID(), request, UUID.randomUUID(), 0, "test")).getStatus().value());
+                otherOwner, request, changeId, 0, "test")).getStatus().value());
         verifyNoInteractions(audit);
     }
 
@@ -179,22 +184,25 @@ class VillageDraftServiceTest
     void rejectsNonDraftMutation(String status)
     {
         ReflectionTestUtils.setField(root, "status", status);
+        var input = payload("[]", false);
         assertEquals(409, assertThrows(DraftException.class, () -> service.save(
-                owner, village, payload("[]", false), "test")).getStatus().value());
+                owner, village, input, "test")).getStatus().value());
         verify(requests, never()).claimVersion(any(), any(), anyLong());
     }
 
     @Test void requiresRequestAndVersionTogether()
     {
+        var input = new SaveVillageDraftRequest(request, null, List.of());
         assertEquals(400, assertThrows(DraftException.class, () -> service.save(owner, village,
-                new SaveVillageDraftRequest(request, null, List.of()), "test")).getStatus().value());
+                input, "test")).getStatus().value());
     }
 
     @Test void validatesAllChangesBeforeApplyingAny()
     {
+        var input = payload("[" + update("null") + ",{\"targetType\":\"VILLAGE\",\"targetId\":\"" +
+                        village + "\",\"fieldName\":\"englishName\",\"newValue\":\" \"}]", false);
         var ex = assertThrows(DraftException.class, () -> service.save(owner, village,
-                payload("[" + update("null") + ",{\"targetType\":\"VILLAGE\",\"targetId\":\"" +
-                        village + "\",\"fieldName\":\"englishName\",\"newValue\":\" \"}]", false), "test"));
+                input, "test"));
         assertEquals(2, ex.getViolations().size());
         verify(changes, never()).save(any());
     }
@@ -203,7 +211,8 @@ class VillageDraftServiceTest
     {
         doThrow(new IllegalStateException("audit failure")).when(audit)
                 .write(any(), any(), any(), any());
-        assertThrows(IllegalStateException.class, () -> service.save(owner, village, payload("[]", false), "test"));
+        var input = payload("[]", false);
+        assertThrows(IllegalStateException.class, () -> service.save(owner, village, input, "test"));
     }
 
     @Test void validatesComposedYearPairAcrossChangesBeforePersistence()
@@ -212,9 +221,10 @@ class VillageDraftServiceTest
         when(targets.read(TargetType.HISTORICAL_EVENT, child, village))
                 .thenReturn(json.createObjectNode().put("startYear", 1800).put("endYear", 2000));
         String prefix = "{\"targetType\":\"HISTORICAL_EVENT\",\"targetId\":\"" + child + "\",\"fieldName\":\"";
+        var input = payload("[" + prefix + "startYear\",\"newValue\":1900}," + prefix +
+                        "endYear\",\"newValue\":1850}]", false);
         var ex = assertThrows(DraftException.class, () -> service.save(owner, village,
-                payload("[" + prefix + "startYear\",\"newValue\":1900}," + prefix +
-                        "endYear\",\"newValue\":1850}]", false), "test"));
+                input, "test"));
         assertEquals("changes[HISTORICAL_EVENT:" + child + "]", ex.getViolations().getFirst().field());
         verify(targets, times(1)).read(TargetType.HISTORICAL_EVENT, child, village);
         verify(changes, never()).save(any());
@@ -225,8 +235,9 @@ class VillageDraftServiceTest
     {
         String ref = "{\"unknown\":true,\"sourceId\":\"bad\"}";
         String change = update("\"New\"").replace("}", ",\"citations\":[" + ref + ",42]}");
+        var input = payload("[" + change + "]", false);
         var ex = assertThrows(DraftException.class, () -> service.save(owner, village,
-                payload("[" + change + "]", false), "test"));
+                input, "test"));
         assertEquals(List.of("changes[0].citations[0].unknown", "changes[0].citations[0].sourceId",
                 "changes[0].citations[1]"), ex.getViolations().stream().map(v -> v.field()).toList());
         verify(changes, never()).save(any());
@@ -238,8 +249,9 @@ class VillageDraftServiceTest
         String missingValue = update("\"New\"").replace(",\"newValue\":\"New\"", "");
         String addition = "{\"operation\":\"ADD\",\"targetType\":\"POPULATION_RECORD\",\"targetId\":\"" +
                 UUID.randomUUID() + "\",\"newValue\":42}";
+        var input = payload("[" + missingValue + "," + addition + "]", false);
         var ex = assertThrows(DraftException.class, () -> service.save(owner, village,
-                payload("[" + missingValue + "," + addition + "]", false), "test"));
+                input, "test"));
         assertEquals(List.of("changes[0].newValue", "changes[1].newValue"),
                 ex.getViolations().stream().map(v -> v.field()).toList());
         verify(changes, never()).save(any());
@@ -249,8 +261,9 @@ class VillageDraftServiceTest
     {
         String ref = "{\"sourceId\":\"" + UUID.randomUUID() + "\"}";
         String change = update("\"New\"").replace("}", ",\"citations\":[" + ref + "," + ref + "]}");
+        var input = payload("[" + change + "]", false);
         var ex = assertThrows(DraftException.class, () -> service.save(
-                owner, village, payload("[" + change + "]", false), "test"));
+                owner, village, input, "test"));
         assertTrue(ex.getViolations().stream().anyMatch(v -> v.message().contains("Duplicate")));
         assertTrue(ex.getViolations().stream().anyMatch(v -> v.message().contains("Source not found")));
     }

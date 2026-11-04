@@ -237,7 +237,7 @@ public class VillageDraftService
         {
             return state.baselines.computeIfAbsent(target, t -> targets.read(t.type(), t.id(), state.villageId));
         }
-        catch (DraftException ex)
+        catch (DraftException _)
         {
             ContentChangeValidator.error(state.errors, path + ".targetId", "Target does not belong to this village.");
             return null;
@@ -317,7 +317,7 @@ public class VillageDraftService
             if (!targets.governorateExists(UUID.fromString(value.asText())))
                 ContentChangeValidator.error(errors, path + NEW_VALUE_PATH, "Governorate not found.");
         }
-        catch (IllegalArgumentException ignored) { /* Type/format error is collected by the value validator. */ }
+        catch (IllegalArgumentException _) { /* Type/format error is collected by the value validator. */ }
     }
 
     private List<SourceCitationRequest> parseCitations(JsonNode node, String path, List<FieldViolation> errors)
@@ -336,16 +336,18 @@ public class VillageDraftService
             { ContentChangeValidator.error(errors, at, "Expected a citation object."); continue; }
             validateCitationFields(item, at, errors);
             UUID source = citationSource(item, at, errors);
-            if (source == null) continue;
-            String page = ContentChangeValidator.optionalText(item.get("pageNumber"), at + ".pageNumber", errors);
-            String section = ContentChangeValidator.optionalText(item.get("sectionName"), at + ".sectionName", errors);
-            String note = ContentChangeValidator.optionalText(item.get("referenceNote"), at + ".referenceNote", errors);
-            SourceCitationRequest citation = new SourceCitationRequest(source, page, section, note);
-            for (var violation : beanValidator.validate(citation))
-                ContentChangeValidator.error(errors, at + "." + violation.getPropertyPath(), violation.getMessage());
-            if (!seen.add(List.of(source, Objects.requireNonNullElse(page, ""), Objects.requireNonNullElse(section, ""))))
-                ContentChangeValidator.error(errors, at, "Duplicate source reference.");
-            result.add(citation);
+            if (source != null)
+            {
+                String page = ContentChangeValidator.optionalText(item.get("pageNumber"), at + ".pageNumber", errors);
+                String section = ContentChangeValidator.optionalText(item.get("sectionName"), at + ".sectionName", errors);
+                String note = ContentChangeValidator.optionalText(item.get("referenceNote"), at + ".referenceNote", errors);
+                SourceCitationRequest citation = new SourceCitationRequest(source, page, section, note);
+                for (var violation : beanValidator.validate(citation))
+                    ContentChangeValidator.error(errors, at + "." + violation.getPropertyPath(), violation.getMessage());
+                if (!seen.add(List.of(source, Objects.requireNonNullElse(page, ""), Objects.requireNonNullElse(section, ""))))
+                    ContentChangeValidator.error(errors, at, "Duplicate source reference.");
+                result.add(citation);
+            }
         }
         return result;
     }
@@ -368,7 +370,7 @@ public class VillageDraftService
             if (!source.toString().equalsIgnoreCase(id.asText())) throw new IllegalArgumentException();
             return source;
         }
-        catch (IllegalArgumentException ex)
+        catch (IllegalArgumentException _)
         {
             ContentChangeValidator.error(errors, path + ".sourceId", "A valid source UUID is required.");
             return null;

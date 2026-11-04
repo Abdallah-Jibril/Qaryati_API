@@ -63,7 +63,7 @@ public class EditorVillageDraftController
             if (subject == null) throw new IllegalArgumentException("Missing subject.");
             return UUID.fromString(subject);
         }
-        catch (IllegalArgumentException ex)
+        catch (IllegalArgumentException _)
         {
             throw new DraftException(HttpStatus.UNAUTHORIZED, "QRY-EDT-INVALID-IDENTITY", "Invalid authenticated identity.");
         }
