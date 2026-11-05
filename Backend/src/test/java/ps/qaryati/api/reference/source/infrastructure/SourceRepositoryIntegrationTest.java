@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import ps.qaryati.api.PostgresIntegrationTest;
 import ps.qaryati.api.reference.source.domain.AuthorityType;
 import ps.qaryati.api.reference.source.domain.Source;
 import ps.qaryati.api.reference.source.domain.SourceDetails;
@@ -19,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest
 @Transactional
-class SourceRepositoryIntegrationTest
+class SourceRepositoryIntegrationTest extends PostgresIntegrationTest
 {
     @Autowired
     private SourceRepository sourceRepository;

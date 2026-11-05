@@ -14,6 +14,8 @@ import java.util.UUID;
 
 public interface VillageRepository extends Repository<Village, UUID> {
 
+    Optional<Village> findById(UUID id);
+
     // =========================================================
     // 1. List All Published Villages
     // =========================================================

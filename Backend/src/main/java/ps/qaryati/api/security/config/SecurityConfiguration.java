@@ -141,7 +141,11 @@ public class SecurityConfiguration
                             // Admin endpoints
                             .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 
+                            // Editor endpoints
+                            .requestMatchers("/api/v1/editor/**").hasRole("EDITOR")
+
                             // All remaining endpoints require authentication
+
                             .anyRequest().authenticated()
                     )
                     .oauth2ResourceServer(resourceServer -> resourceServer

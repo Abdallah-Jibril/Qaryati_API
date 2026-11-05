@@ -1,0 +1,71 @@
+package ps.qaryati.api.audit.domain;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import java.time.Instant;
+import java.util.UUID;
+
+/** Independent of BaseEntity: audit_logs has no updated_at column. */
+@Entity
+@Table(name = "audit_logs")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class AuditLog
+{
+    @Id
+    private UUID id;
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+    @Column(name = "occurred_at", nullable = false)
+    private Instant occurredAt;
+    @Column(name = "actor_user_id")
+    private UUID actorUserId;
+    @Column(name = "actor_type", nullable = false, length = 30)
+    private String actorType;
+    @Column(name = "actor_role", length = 20)
+    private String actorRole;
+    @Column(name = "village_id")
+    private UUID villageId;
+    @Column(name = "request_id")
+    private UUID requestId;
+    @Column(nullable = false, length = 60)
+    private String action;
+    @Column(nullable = false, length = 10)
+    private String outcome;
+    @Column(name = "entity_type", nullable = false, length = 40)
+    private String entityType;
+    @Column(name = "entity_id")
+    private UUID entityId;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "before_data", columnDefinition = "jsonb")
+    private String beforeData;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "after_data", columnDefinition = "jsonb")
+    private String afterData;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String metadata;
+    @Column(name = "correlation_id", nullable = false, length = 100)
+    private String correlationId;
+
+    public AuditLog(AuditContext context, AuditEvent event, String before, String after, String metadata)
+    {
+        id = UUID.randomUUID();
+        createdAt = occurredAt = Instant.now();
+        actorUserId = context.editor();
+        actorType = "STAFF_USER";
+        actorRole = "EDITOR";
+        villageId = context.village();
+        requestId = context.request();
+        this.action = event.action();
+        outcome = "SUCCESS";
+        this.entityType = event.entityType();
+        this.entityId = event.entityId();
+        beforeData = before;
+        afterData = after;
+        this.metadata = metadata;
+        correlationId = context.correlation();
+    }
+}

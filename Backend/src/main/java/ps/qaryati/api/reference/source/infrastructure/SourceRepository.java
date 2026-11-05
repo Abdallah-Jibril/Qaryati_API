@@ -16,6 +16,8 @@ public interface SourceRepository extends Repository<Source, UUID>
 
     Optional<Source> findById(UUID id);
 
+    List<Source> findAllById(Iterable<UUID> ids);
+
     List<Source> findAllByType(SourceType type);
 
     List<Source> findAllByTypeAndIdNot(SourceType type, UUID id);
