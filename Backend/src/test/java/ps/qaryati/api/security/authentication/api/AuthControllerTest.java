@@ -2,6 +2,8 @@ package ps.qaryati.api.security.authentication.api;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -75,12 +77,26 @@ class AuthControllerTest
                         "test-request-123"
                 ))
                 .andExpect(jsonPath("$.accessToken").value("access-token"))
+                .andExpect(jsonPath("$._links.staffUsers.href").value("/api/v1/admin/users"))
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andExpect(jsonPath("$.expiresIn").value(28_800));
 
         verify(authenticationService).login(any(LoginRequest.class));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = StaffRole.class, names = {"EDITOR", "REVISOR"})
+    void nonAdminDoesNotReceiveAdminLinks(StaffRole role) throws Exception
+    {
+        when(authenticationService.login(any(LoginRequest.class)))
+                .thenReturn(new LoginResponse("access-token", role, 300));
+
+        mockMvc.perform(loginRequest())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.staffUsers").doesNotExist())
+                .andExpect(jsonPath("$._links.governorates.href")
+                        .value("/api/v1/geography/governorates"));
+    }
     @Test
     void shouldReturnValidationProblemForInvalidRequest() throws Exception
     {
