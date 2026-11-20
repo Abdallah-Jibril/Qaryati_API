@@ -3,6 +3,8 @@ package ps.qaryati.api.contribution.visitorsuggestion.api;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -269,59 +271,21 @@ class VisitorSuggestionControllerTest {
     // Numeric Validation Tests
     // =====================================================
 
-    @Test
-    void shouldRejectCorrectionWithInvalidLatitude()
-            throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "latitude, 200",
+            "longitude, -190",
+            "elevationMeters, abc",
+            "landAreaDunams, -10",
+            "elevationMeters, 1000000",
+            "landAreaDunams, 1000000000000"
+    })
+    void shouldRejectCorrectionWithInvalidNumericValue(
+            String fieldName,
+            String proposedValue
+    ) throws Exception {
 
-        String requestBody = correctionRequest("latitude", "200");
-
-        mockMvc.perform(
-                        post(CORRECTION_ENDPOINT)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(requestBody)
-                )
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(suggestionService);
-    }
-
-    @Test
-    void shouldRejectCorrectionWithInvalidLongitude()
-            throws Exception {
-
-        String requestBody = correctionRequest("longitude", "-190");
-
-        mockMvc.perform(
-                        post(CORRECTION_ENDPOINT)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(requestBody)
-                )
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(suggestionService);
-    }
-
-    @Test
-    void shouldRejectCorrectionWithNonNumericElevation()
-            throws Exception {
-
-        String requestBody = correctionRequest("elevationMeters", "abc");
-
-        mockMvc.perform(
-                        post(CORRECTION_ENDPOINT)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(requestBody)
-                )
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(suggestionService);
-    }
-
-    @Test
-    void shouldRejectCorrectionWithNegativeLandArea()
-            throws Exception {
-
-        String requestBody = correctionRequest("landAreaDunams", "-10");
+        String requestBody = correctionRequest(fieldName, proposedValue);
 
         mockMvc.perform(
                         post(CORRECTION_ENDPOINT)
@@ -395,43 +359,5 @@ class VisitorSuggestionControllerTest {
                         any(VillageCorrectionSuggestionRequest.class),
                         anyString()
                 );
-    }
-
-    @Test
-    void shouldRejectElevationAboveMaximum()
-            throws Exception {
-
-        String requestBody = correctionRequest(
-                "elevationMeters",
-                "1000000"
-        );
-
-        mockMvc.perform(
-                        post(CORRECTION_ENDPOINT)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(requestBody)
-                )
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(suggestionService);
-    }
-
-    @Test
-    void shouldRejectLandAreaAboveMaximum()
-            throws Exception {
-
-        String requestBody = correctionRequest(
-                "landAreaDunams",
-                "1000000000000"
-        );
-
-        mockMvc.perform(
-                        post(CORRECTION_ENDPOINT)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(requestBody)
-                )
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(suggestionService);
     }
 }

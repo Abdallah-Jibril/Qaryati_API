@@ -22,6 +22,11 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class VisitorSuggestion extends BaseEntity {
 
+    private static final String LATITUDE_FIELD = "latitude";
+    private static final String LONGITUDE_FIELD = "longitude";
+    private static final String ELEVATION_METERS_FIELD = "elevationMeters";
+    private static final String LAND_AREA_DUNAMS_FIELD = "landAreaDunams";
+
     @Column(name = "governorate_id")
     private UUID governorateId;
 
@@ -222,10 +227,10 @@ public class VisitorSuggestion extends BaseEntity {
                 "englishName",
                 "nameOrigin",
                 "locationDescription",
-                "elevationMeters",
-                "landAreaDunams",
-                "latitude",
-                "longitude"
+                ELEVATION_METERS_FIELD,
+                LAND_AREA_DUNAMS_FIELD,
+                LATITUDE_FIELD,
+                LONGITUDE_FIELD
         );
 
         if (!allowedFields.contains(normalizedField)) {
@@ -307,10 +312,10 @@ public class VisitorSuggestion extends BaseEntity {
             String proposedValue
     ) {
         if (!Set.of(
-                "latitude",
-                "longitude",
-                "elevationMeters",
-                "landAreaDunams"
+                LATITUDE_FIELD,
+                LONGITUDE_FIELD,
+                ELEVATION_METERS_FIELD,
+                LAND_AREA_DUNAMS_FIELD
         ).contains(fieldName)) {
             return;
         }
@@ -329,23 +334,23 @@ public class VisitorSuggestion extends BaseEntity {
         BigDecimal normalized = number.stripTrailingZeros();
 
         boolean valid = switch (fieldName) {
-            case "latitude" ->
+            case LATITUDE_FIELD ->
                     normalized.compareTo(BigDecimal.valueOf(-90)) >= 0
                             && normalized.compareTo(BigDecimal.valueOf(90)) <= 0
                             && normalized.scale() <= 6;
 
-            case "longitude" ->
+            case LONGITUDE_FIELD ->
                     normalized.compareTo(BigDecimal.valueOf(-180)) >= 0
                             && normalized.compareTo(BigDecimal.valueOf(180)) <= 0
                             && normalized.scale() <= 6;
 
-            case "elevationMeters" ->
+            case ELEVATION_METERS_FIELD ->
                     normalized.scale() <= 2
                             && normalized.abs().compareTo(
                             new BigDecimal("999999.99")
                     ) <= 0;
 
-            case "landAreaDunams" ->
+            case LAND_AREA_DUNAMS_FIELD ->
                     normalized.compareTo(BigDecimal.ZERO) > 0
                             && normalized.scale() <= 2
                             && normalized.compareTo(

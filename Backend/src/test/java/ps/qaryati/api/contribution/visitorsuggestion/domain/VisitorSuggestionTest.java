@@ -1,4 +1,3 @@
-
 package ps.qaryati.api.contribution.visitorsuggestion.domain;
 
 import org.junit.jupiter.api.Test;
@@ -491,9 +490,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionWithBlankFieldName() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "   ",
                         "Corrected Name",
                         SuggestionSourceType.URL,
@@ -506,9 +507,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionWithBlankProposedValue() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "englishName",
                         "   ",
                         SuggestionSourceType.URL,
@@ -521,9 +524,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectUnsupportedCorrectionField() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "status",
                         "PUBLISHED",
                         SuggestionSourceType.URL,
@@ -536,9 +541,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionWithoutSourceType() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "englishName",
                         "Corrected Name",
                         null,
@@ -551,9 +558,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionWithoutSourceValue() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "englishName",
                         "Corrected Name",
                         SuggestionSourceType.URL,
@@ -566,9 +575,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionNameLongerThan100Characters() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "englishName",
                         "A".repeat(101),
                         SuggestionSourceType.URL,
@@ -598,9 +609,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionSourceTitleLongerThan100Characters() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "englishName",
                         "Corrected Name",
                         SuggestionSourceType.URL,
@@ -612,9 +625,11 @@ class VisitorSuggestionTest {
     }
     @Test
     void shouldRejectCorrectionLatitudeOutOfRange() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "latitude",
                         "200",
                         SuggestionSourceType.URL,
@@ -627,9 +642,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionLongitudeOutOfRange() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "longitude",
                         "-190",
                         SuggestionSourceType.URL,
@@ -642,9 +659,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionNonNumericElevation() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "elevationMeters",
                         "abc",
                         SuggestionSourceType.URL,
@@ -657,9 +676,11 @@ class VisitorSuggestionTest {
 
     @Test
     void shouldRejectCorrectionNegativeLandArea() {
+        UUID villageId = UUID.randomUUID();
+
         assertThrows(IllegalArgumentException.class, () ->
                 createCorrection(
-                        UUID.randomUUID(),
+                        villageId,
                         "landAreaDunams",
                         "-10",
                         SuggestionSourceType.URL,
@@ -736,3 +757,4 @@ class VisitorSuggestionTest {
         );
     }
 }
+
