@@ -72,8 +72,9 @@ class PasswordResetRequestServiceTest
     void rejectsAnotherCodeDuringTwoMinuteCooldownEvenIfPreviousCodeWasRevoked()
     {
         PasswordResetCode code = codeCreatedSecondsAgo(30);
-        code.revoke(Instant.now());
-        assertThrows(IllegalStateException.class, () -> code.revoke(Instant.now()));
+        Instant now = Instant.now();
+        code.revoke(now);
+        assertThrows(IllegalStateException.class, () -> code.revoke(now));
         when(users.findByEmail("editor@example.com")).thenReturn(Optional.of(user));
         when(codes.findFirstByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(code));
         service.requestPasswordReset("editor@example.com");
