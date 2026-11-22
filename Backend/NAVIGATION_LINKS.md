@@ -4,6 +4,7 @@ Successful responses from the staff authentication and administration endpoints 
 
 - `GET /api/v1/geography/governorates`: each governorate includes `villages`, a link to the published village list filtered by its ID. The response remains an array, including when it is empty.
 - `POST /api/v1/auth/login`: an admin receives a `staffUsers` link; editors and revisors receive a `governorates` link. The credentials and token are never included in link URLs.
+- `POST /api/v1/auth/password-reset/request`: `confirm` points to the code confirmation endpoint using `POST`. The response is generic and must not be cached.
 - `POST /api/v1/auth/password-reset/confirm`: `login` points to the login endpoint using `POST`.
 - `GET /api/v1/admin/users`: `_links.self` preserves the current filters and pagination. `prev` and `next` appear when those pages are available; each user's `self` points to their details.
 - `GET /api/v1/admin/users/{userId}` and `POST /api/v1/admin/users`: `self` points to that user's details and `staffUsers` points to the staff list. The create response retains its existing `Location` header.

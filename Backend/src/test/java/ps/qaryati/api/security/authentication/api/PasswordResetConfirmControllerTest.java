@@ -10,6 +10,7 @@ import ps.qaryati.api.security.authentication.application.AuthenticationService;
 import ps.qaryati.api.security.authentication.application.InvalidPasswordResetCodeException;
 import ps.qaryati.api.security.authentication.application.PasswordConfirmationMismatchException;
 import ps.qaryati.api.security.authentication.application.PasswordResetConfirmService;
+import ps.qaryati.api.security.authentication.application.PasswordResetRequestService;
 import ps.qaryati.api.security.authentication.application.PasswordTooLongException;
 import ps.qaryati.api.shared.error.GlobalExceptionHandler;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
@@ -28,7 +29,8 @@ class PasswordResetConfirmControllerTest
     @BeforeEach
     void setUp()
     {
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(mock(AuthenticationService.class), service))
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(mock(AuthenticationService.class), service,
+                        mock(PasswordResetRequestService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).addFilters(new CorrelationIdFilter()).build();
     }
 

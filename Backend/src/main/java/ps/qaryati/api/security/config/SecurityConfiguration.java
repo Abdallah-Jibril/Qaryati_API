@@ -124,6 +124,7 @@ public class SecurityConfiguration
                             .requestMatchers(
                                     HttpMethod.POST,
                                     "/api/v1/auth/login",
+                                    "/api/v1/auth/password-reset/request",
                                     "/api/v1/auth/password-reset/confirm"
                             ).permitAll()
 

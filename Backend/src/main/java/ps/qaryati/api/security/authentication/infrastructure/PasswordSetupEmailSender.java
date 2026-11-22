@@ -54,7 +54,7 @@ public class PasswordSetupEmailSender
 
             helper.setFrom(senderEmail);
             helper.setTo(recipientEmail);
-            helper.setSubject("Qaryati | Set up your password");
+            helper.setSubject("Qaryati | Set or reset your password");
             helper.setText(buildEmailContent(code), true);
 
             mailSender.send(message);
@@ -85,11 +85,10 @@ public class PasswordSetupEmailSender
                             Connecting Palestinian villages and their stories
                         </p>
 
-                        <h2>Set up your password</h2>
+                        <h2>Set or reset your password</h2>
 
                         <p>
-                            Your staff account has been created. Use the verification
-                            code below to set your password:
+                            Use the verification code below to set or reset your password:
                         </p>
 
                         <p style="font-size: 32px; font-weight: bold;
