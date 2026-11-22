@@ -1,3 +1,4 @@
+
 package ps.qaryati.api.contribution.visitorsuggestion.domain;
 
 import jakarta.persistence.Column;
@@ -12,6 +13,7 @@ import ps.qaryati.api.shared.domain.BaseEntity;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 @Getter
@@ -19,6 +21,11 @@ import java.util.UUID;
 @Table(name = "visitor_suggestions")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class VisitorSuggestion extends BaseEntity {
+
+    private static final String LATITUDE_FIELD = "latitude";
+    private static final String LONGITUDE_FIELD = "longitude";
+    private static final String ELEVATION_METERS_FIELD = "elevationMeters";
+    private static final String LAND_AREA_DUNAMS_FIELD = "landAreaDunams";
 
     @Column(name = "governorate_id")
     private UUID governorateId;
@@ -188,5 +195,175 @@ public class VisitorSuggestion extends BaseEntity {
         suggestion.reviewedAt = null;
 
         return suggestion;
+    }
+
+    /**
+     * Creates a correction suggestion for an existing village.
+     * Does not modify the original village.
+     * Every correction starts with SUBMITTED status.
+     */
+    public static VisitorSuggestion createCorrection(
+            UUID villageId,
+            String fieldName,
+            String proposedValue,
+            SuggestionSourceType sourceType,
+            String sourceValue,
+            String sourceTitle,
+            String explanation
+    ) {
+
+        if (villageId == null) {
+            throw new IllegalArgumentException("Village is required");
+        }
+
+        if (fieldName == null || fieldName.isBlank()) {
+            throw new IllegalArgumentException("Field name is required");
+        }
+
+        String normalizedField = fieldName.trim();
+
+        Set<String> allowedFields = Set.of(
+                "arabicName",
+                "englishName",
+                "nameOrigin",
+                "locationDescription",
+                ELEVATION_METERS_FIELD,
+                LAND_AREA_DUNAMS_FIELD,
+                LATITUDE_FIELD,
+                LONGITUDE_FIELD
+        );
+
+        if (!allowedFields.contains(normalizedField)) {
+            throw new IllegalArgumentException(
+                    "Unsupported correction field"
+            );
+        }
+
+        if (proposedValue == null || proposedValue.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Proposed value is required"
+            );
+        }
+
+        String normalizedValue = proposedValue.trim();
+
+        // Validate numeric correction fields
+        validateCorrectionNumericValue(normalizedField, normalizedValue);
+
+        if (("arabicName".equals(normalizedField)
+                || "englishName".equals(normalizedField))
+                && normalizedValue.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Village name must not exceed 100 characters"
+            );
+        }
+
+        if (sourceType == null) {
+            throw new IllegalArgumentException("Source type is required");
+        }
+
+        if (sourceValue == null || sourceValue.isBlank()) {
+            throw new IllegalArgumentException("Source value is required");
+        }
+
+        if (sourceTitle != null && sourceTitle.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Source title must not exceed 100 characters"
+            );
+        }
+
+        // Create correction suggestion
+        VisitorSuggestion suggestion = new VisitorSuggestion();
+
+        suggestion.governorateId = null;
+        suggestion.villageId = villageId;
+
+        suggestion.type = SuggestionType.CORRECTION;
+        suggestion.status = SuggestionStatus.SUBMITTED;
+
+        suggestion.fieldName = normalizedField;
+        suggestion.proposedValue = normalizedValue;
+
+        suggestion.sourceType = sourceType;
+        suggestion.sourceValue = sourceValue.trim();
+        suggestion.sourceTitle = sourceTitle;
+
+        suggestion.suggestedArabicName = null;
+        suggestion.suggestedEnglishName = null;
+        suggestion.locationDescription = null;
+        suggestion.latitude = null;
+        suggestion.longitude = null;
+
+        suggestion.explanation = explanation;
+        suggestion.rejectionReason = null;
+
+        suggestion.submittedAt = Instant.now();
+        suggestion.reviewedAt = null;
+
+        return suggestion;
+    }
+
+    /**
+     * Validates numeric values proposed in village corrections.
+     * Text correction fields are validated separately.
+     */
+    private static void validateCorrectionNumericValue(
+            String fieldName,
+            String proposedValue
+    ) {
+        if (!Set.of(
+                LATITUDE_FIELD,
+                LONGITUDE_FIELD,
+                ELEVATION_METERS_FIELD,
+                LAND_AREA_DUNAMS_FIELD
+        ).contains(fieldName)) {
+            return;
+        }
+
+        final BigDecimal number;
+
+        try {
+            number = new BigDecimal(proposedValue);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(
+                    "Proposed value must be numeric",
+                    exception
+            );
+        }
+
+        BigDecimal normalized = number.stripTrailingZeros();
+
+        boolean valid = switch (fieldName) {
+            case LATITUDE_FIELD ->
+                    normalized.compareTo(BigDecimal.valueOf(-90)) >= 0
+                            && normalized.compareTo(BigDecimal.valueOf(90)) <= 0
+                            && normalized.scale() <= 6;
+
+            case LONGITUDE_FIELD ->
+                    normalized.compareTo(BigDecimal.valueOf(-180)) >= 0
+                            && normalized.compareTo(BigDecimal.valueOf(180)) <= 0
+                            && normalized.scale() <= 6;
+
+            case ELEVATION_METERS_FIELD ->
+                    normalized.scale() <= 2
+                            && normalized.abs().compareTo(
+                            new BigDecimal("999999.99")
+                    ) <= 0;
+
+            case LAND_AREA_DUNAMS_FIELD ->
+                    normalized.compareTo(BigDecimal.ZERO) > 0
+                            && normalized.scale() <= 2
+                            && normalized.compareTo(
+                            new BigDecimal("999999999999.99")
+                    ) <= 0;
+
+            default -> true;
+        };
+
+        if (!valid) {
+            throw new IllegalArgumentException(
+                    "Invalid numeric correction value for " + fieldName
+            );
+        }
     }
 }

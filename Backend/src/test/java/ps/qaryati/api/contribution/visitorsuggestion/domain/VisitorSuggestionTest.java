@@ -1,7 +1,8 @@
 package ps.qaryati.api.contribution.visitorsuggestion.domain;
 
 import org.junit.jupiter.api.Test;
-
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -51,6 +52,10 @@ class VisitorSuggestionTest {
                 longitude
         );
     }
+
+    // =====================================================
+    // New Village Suggestion Tests
+    // =====================================================
 
     @Test
     void shouldCreateNewVillageSuggestionSuccessfully() {
@@ -394,4 +399,362 @@ class VisitorSuggestionTest {
 
         assertEquals(title, suggestion.getSourceTitle());
     }
+
+    // =====================================================
+    // Village Correction Suggestion Tests
+    // =====================================================
+
+    private VisitorSuggestion createCorrection(
+            UUID villageId,
+            String fieldName,
+            String proposedValue,
+            SuggestionSourceType sourceType,
+            String sourceValue,
+            String sourceTitle,
+            String explanation
+    ) {
+        return VisitorSuggestion.createCorrection(
+                villageId,
+                fieldName,
+                proposedValue,
+                sourceType,
+                sourceValue,
+                sourceTitle,
+                explanation
+        );
+    }
+
+    @Test
+    void shouldCreateCorrectionSuccessfully() {
+        UUID villageId = UUID.randomUUID();
+
+        VisitorSuggestion suggestion = createCorrection(
+                villageId,
+                "englishName",
+                "Corrected Village Name",
+                SuggestionSourceType.URL,
+                "https://example.org",
+                "Test Source",
+                "Correcting village name"
+        );
+
+        assertAll(
+                () -> assertEquals(villageId, suggestion.getVillageId()),
+                () -> assertEquals(SuggestionType.CORRECTION, suggestion.getType()),
+                () -> assertEquals(SuggestionStatus.SUBMITTED, suggestion.getStatus()),
+                () -> assertEquals("englishName", suggestion.getFieldName()),
+                () -> assertEquals("Corrected Village Name", suggestion.getProposedValue()),
+                () -> assertEquals(SuggestionSourceType.URL, suggestion.getSourceType()),
+                () -> assertEquals("https://example.org", suggestion.getSourceValue()),
+                () -> assertEquals("Test Source", suggestion.getSourceTitle()),
+                () -> assertEquals("Correcting village name", suggestion.getExplanation()),
+                () -> assertNotNull(suggestion.getSubmittedAt()),
+                () -> assertNull(suggestion.getGovernorateId()),
+                () -> assertNull(suggestion.getSuggestedArabicName()),
+                () -> assertNull(suggestion.getSuggestedEnglishName()),
+                () -> assertNull(suggestion.getReviewedAt())
+        );
+    }
+
+    @Test
+    void shouldTrimCorrectionFields() {
+        VisitorSuggestion suggestion = createCorrection(
+                UUID.randomUUID(),
+                "  englishName  ",
+                "  Corrected Name  ",
+                SuggestionSourceType.URL,
+                "  https://example.org  ",
+                "Test Source",
+                "Explanation"
+        );
+
+        assertEquals("englishName", suggestion.getFieldName());
+        assertEquals("Corrected Name", suggestion.getProposedValue());
+        assertEquals("https://example.org", suggestion.getSourceValue());
+    }
+
+    @Test
+    void shouldRejectCorrectionWithoutVillageId() {
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        null,
+                        "englishName",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithBlankFieldName() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "   ",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithBlankProposedValue() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "englishName",
+                        "   ",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectUnsupportedCorrectionField() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "status",
+                        "PUBLISHED",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithoutSourceType() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "englishName",
+                        "Corrected Name",
+                        null,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionWithoutSourceValue() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "englishName",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "   ",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionNameLongerThan100Characters() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "englishName",
+                        "A".repeat(101),
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldAcceptCorrectionNameWithExactly100Characters() {
+        String name = "A".repeat(100);
+
+        VisitorSuggestion suggestion = createCorrection(
+                UUID.randomUUID(),
+                "englishName",
+                name,
+                SuggestionSourceType.URL,
+                "https://example.org",
+                null,
+                null
+        );
+
+        assertEquals(name, suggestion.getProposedValue());
+    }
+
+    @Test
+    void shouldRejectCorrectionSourceTitleLongerThan100Characters() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "englishName",
+                        "Corrected Name",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        "A".repeat(101),
+                        null
+                )
+        );
+    }
+    @Test
+    void shouldRejectCorrectionLatitudeOutOfRange() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "latitude",
+                        "200",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionLongitudeOutOfRange() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "longitude",
+                        "-190",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionNonNumericElevation() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "elevationMeters",
+                        "abc",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectCorrectionNegativeLandArea() {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                createCorrection(
+                        villageId,
+                        "landAreaDunams",
+                        "-10",
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
+    @ParameterizedTest
+    @CsvSource({
+            "latitude, -90",
+            "latitude, 90",
+            "longitude, -180",
+            "longitude, 180",
+            "elevationMeters, -999999.99",
+            "elevationMeters, 999999.99",
+            "landAreaDunams, 0.01",
+            "landAreaDunams, 999999999999.99"
+    })
+    void shouldAcceptValidNumericCorrectionBoundaries(
+            String fieldName,
+            String proposedValue
+    ) {
+        UUID villageId = UUID.randomUUID();
+
+        VisitorSuggestion suggestion = createCorrection(
+                villageId,
+                fieldName,
+                proposedValue,
+                SuggestionSourceType.URL,
+                "https://example.org",
+                null,
+                null
+        );
+
+        assertEquals(fieldName, suggestion.getFieldName());
+        assertEquals(proposedValue, suggestion.getProposedValue());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "latitude, -90.000001",
+            "latitude, 90.000001",
+            "latitude, 31.1234567",
+            "longitude, -180.000001",
+            "longitude, 180.000001",
+            "longitude, 35.1234567",
+            "elevationMeters, 1.123",
+            "elevationMeters, 1000000",
+            "elevationMeters, -1000000",
+            "landAreaDunams, 0",
+            "landAreaDunams, -1",
+            "landAreaDunams, 1.123",
+            "landAreaDunams, 1000000000000"
+    })
+    void shouldRejectInvalidNumericCorrectionBoundaries(
+            String fieldName,
+            String proposedValue
+    ) {
+        UUID villageId = UUID.randomUUID();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> createCorrection(
+                        villageId,
+                        fieldName,
+                        proposedValue,
+                        SuggestionSourceType.URL,
+                        "https://example.org",
+                        null,
+                        null
+                )
+        );
+    }
 }
+
