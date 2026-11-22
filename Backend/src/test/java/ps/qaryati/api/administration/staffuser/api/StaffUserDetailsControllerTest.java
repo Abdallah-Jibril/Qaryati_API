@@ -53,6 +53,8 @@ class StaffUserDetailsControllerTest
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$._links.self.href").value("/api/v1/admin/users/" + id))
+                .andExpect(jsonPath("$._links.staffUsers.href").value("/api/v1/admin/users"))
                 .andExpect(jsonPath("$.email").value("editor@example.com"))
                 .andExpect(jsonPath("$.role").value("EDITOR"))
                 .andExpect(jsonPath("$.locked").value(false))

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
 import ps.qaryati.api.administration.staffuser.api.dto.CreateStaffUserRequest;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserCreatedResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserDetailsResponse;
@@ -19,8 +20,11 @@ import ps.qaryati.api.administration.staffuser.api.dto.StaffUserPageResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSearchRequest;
 import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
+import ps.qaryati.api.shared.web.ApiLink;
 
 import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -50,7 +54,7 @@ public class StaffUserController
         StaffUserPageResponse response =
                 staffUserQueryService.searchStaffUsers(request);
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(response.withLinks(pageLinks(request, response)));
     }
 
     @GetMapping("/{userId}")
@@ -78,5 +82,46 @@ public class StaffUserController
         URI location = URI.create("/api/v1/admin/users/" + response.id());
 
         return ResponseEntity.created(location).body(response);
+    }
+
+    private Map<String, ApiLink> pageLinks(StaffUserSearchRequest request, StaffUserPageResponse response)
+    {
+        Map<String, ApiLink> links = new LinkedHashMap<>();
+        links.put("self", pageLink(request, response.page()));
+        if (response.page() > 0)
+        {
+            links.put("prev", pageLink(request, response.page() - 1));
+        }
+        if (response.page() < response.totalPages() - 1)
+        {
+            links.put("next", pageLink(request, response.page() + 1));
+        }
+        return links;
+    }
+
+    private ApiLink pageLink(StaffUserSearchRequest request, int page)
+    {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/v1/admin/users")
+                .queryParam("page", page)
+                .queryParam("size", request.size());
+        if (request.role() != null)
+        {
+            builder.queryParam("role", request.role());
+        }
+        if (request.status() != null)
+        {
+            builder.queryParam("status", request.status());
+        }
+        String href;
+        if (request.search() == null)
+        {
+            href = builder.build().encode().toUriString();
+        }
+        else
+        {
+            href = builder.queryParam("search", "{search}")
+                    .encode().buildAndExpand(request.search()).toUriString();
+        }
+        return new ApiLink(href, "GET");
     }
 }

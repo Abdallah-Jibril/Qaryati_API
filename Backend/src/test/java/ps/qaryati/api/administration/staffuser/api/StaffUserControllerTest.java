@@ -4,6 +4,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
@@ -28,6 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -88,6 +92,10 @@ class StaffUserControllerTest
                         "admin-list-test"
                 ))
                 .andExpect(jsonPath("$.content[0].id").value(id.toString()))
+                .andExpect(jsonPath("$.content[0]._links.self.href").value(ENDPOINT + "/" + id))
+                .andExpect(jsonPath("$._links.self.href").value(ENDPOINT + "?page=1&size=2&role=EDITOR&status=ACTIVE&search=ahmad"))
+                .andExpect(jsonPath("$._links.prev.href").value(ENDPOINT + "?page=0&size=2&role=EDITOR&status=ACTIVE&search=ahmad"))
+                .andExpect(jsonPath("$._links.next.href").value(ENDPOINT + "?page=2&size=2&role=EDITOR&status=ACTIVE&search=ahmad"))
                 .andExpect(jsonPath("$.content[0].fullName").value("Ahmad Khalil"))
                 .andExpect(jsonPath("$.content[0].role").value("EDITOR"))
                 .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
@@ -124,9 +132,29 @@ class StaffUserControllerTest
                 .andExpect(jsonPath("$.size").value(20))
                 .andExpect(jsonPath("$.totalElements").value(0))
                 .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$._links.self.href").value(ENDPOINT + "?page=0&size=20"))
+                .andExpect(jsonPath("$._links.prev").doesNotExist())
+                .andExpect(jsonPath("$._links.next").doesNotExist())
                 .andExpect(header().exists(CorrelationIdFilter.HEADER_NAME));
     }
 
+    @Test
+    void pageLinksEncodeSearchAndStopAtLastPage() throws Exception
+    {
+        when(staffUserQueryService.searchStaffUsers(any(StaffUserSearchRequest.class)))
+                .thenReturn(new StaffUserPageResponse(List.of(), 1, 2, 4, 2));
+
+        mockMvc.perform(get(ENDPOINT)
+                        .param("search", "A+B & C")
+                        .param("page", "1")
+                        .param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.self.href")
+                        .value(ENDPOINT + "?page=1&size=2&search=A%2BB%20%26%20C"))
+                .andExpect(jsonPath("$._links.prev.href")
+                        .value(ENDPOINT + "?page=0&size=2&search=A%2BB%20%26%20C"))
+                .andExpect(jsonPath("$._links.next").doesNotExist());
+    }
     @Test
     void shouldReturnBadRequestWhenPageSizeExceedsMaximum() throws Exception
     {
@@ -148,6 +176,39 @@ class StaffUserControllerTest
     }
 
     @Test
+    void createResponseSerializesNavigationAndLocation() throws Exception
+    {
+        UUID adminId = UUID.randomUUID();
+        UUID staffId = UUID.randomUUID();
+        StaffUserCommandService commands = mock(StaffUserCommandService.class);
+        CreateStaffUserRequest request = new CreateStaffUserRequest(
+                "Example Editor", "editor@example.com", StaffRole.EDITOR
+        );
+        when(commands.createStaffUser(adminId, request)).thenReturn(new StaffUserCreatedResponse(
+                staffId, "Example Editor", "editor@example.com", StaffRole.EDITOR, AccountStatus.ACTIVE
+        ));
+        Jwt jwt = Jwt.withTokenValue("test").header("alg", "HS256").subject(adminId.toString()).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new StaffUserController(staffUserQueryService, commands))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+        try
+        {
+            mvc.perform(post(ENDPOINT).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"fullName":"Example Editor","email":"editor@example.com","role":"EDITOR"}
+                    """))
+                    .andExpect(status().isCreated())
+                    .andExpect(header().string("Location", ENDPOINT + "/" + staffId))
+                    .andExpect(jsonPath("$._links.self.href").value(ENDPOINT + "/" + staffId))
+                    .andExpect(jsonPath("$._links.staffUsers.href").value(ENDPOINT))
+                    .andExpect(jsonPath("$._links.self.method").value("GET"));
+        }
+        finally
+        {
+            SecurityContextHolder.clearContext();
+        }
+    }
+    @Test
     void createStaffReturnsCreatedLocationAndPassesAdminId()
     {
         UUID adminId = UUID.randomUUID();
@@ -163,6 +224,8 @@ class StaffUserControllerTest
         assertEquals(201, response.getStatusCode().value());
         assertEquals("/api/v1/admin/users/" + staffId, response.getHeaders().getLocation().toString());
         assertEquals(created, response.getBody());
+        assertEquals("/api/v1/admin/users/" + staffId, created.links().get("self").href());
+        assertEquals("/api/v1/admin/users", created.links().get("staffUsers").href());
         verify(commands).createStaffUser(adminId, request);
     }
 }

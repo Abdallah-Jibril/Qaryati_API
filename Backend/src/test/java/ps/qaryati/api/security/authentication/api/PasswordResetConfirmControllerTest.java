@@ -37,7 +37,9 @@ class PasswordResetConfirmControllerTest
     {
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Password has been set successfully."));
+                .andExpect(jsonPath("$.message").value("Password has been set successfully."))
+                .andExpect(jsonPath("$._links.login.href").value("/api/v1/auth/login"))
+                .andExpect(jsonPath("$._links.login.method").value("POST"));
         verify(service).confirmPasswordReset(any());
     }
 
