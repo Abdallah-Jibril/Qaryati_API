@@ -26,6 +26,8 @@ public class AuditLog
     private String actorType;
     @Column(name = "actor_role", length = 20)
     private String actorRole;
+    @Column(name = "subject_user_id")
+    private UUID subjectUserId;
     @Column(name = "village_id")
     private UUID villageId;
     @Column(name = "request_id")
@@ -54,9 +56,10 @@ public class AuditLog
     {
         id = UUID.randomUUID();
         createdAt = occurredAt = Instant.now();
-        actorUserId = context.editor();
+        actorUserId = context.actorUserId();
         actorType = "STAFF_USER";
-        actorRole = "EDITOR";
+        actorRole = context.actorRole().name();
+        subjectUserId = context.subjectUserId();
         villageId = context.village();
         requestId = context.request();
         this.action = event.action();

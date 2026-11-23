@@ -1,6 +1,21 @@
 package ps.qaryati.api.audit.domain;
 
+import ps.qaryati.api.security.authentication.domain.StaffRole;
+
 import java.util.UUID;
 
-/** Identity and request context shared by events within an editor transaction. */
-public record AuditContext(UUID editor, UUID village, UUID request, String correlation) {}
+/** Identity and request context shared by staff audit events. */
+public record AuditContext(
+        UUID actorUserId,
+        StaffRole actorRole,
+        UUID subjectUserId,
+        UUID village,
+        UUID request,
+        String correlation
+)
+{
+    public AuditContext(UUID editorId, UUID village, UUID request, String correlation)
+    {
+        this(editorId, StaffRole.EDITOR, null, village, request, correlation);
+    }
+}
