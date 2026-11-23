@@ -14,6 +14,7 @@ import ps.qaryati.api.security.authentication.application.AccountNotActiveExcept
 import ps.qaryati.api.security.authentication.application.AuthenticationService;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
 import ps.qaryati.api.security.authentication.application.PasswordResetConfirmService;
+import ps.qaryati.api.security.authentication.application.PasswordResetRequestService;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
 import ps.qaryati.api.shared.error.GlobalExceptionHandler;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
@@ -44,7 +45,8 @@ class AuthControllerTest
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new AuthController(
                         authenticationService,
-                        mock(PasswordResetConfirmService.class)
+                        mock(PasswordResetConfirmService.class),
+                        mock(PasswordResetRequestService.class)
                 ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
