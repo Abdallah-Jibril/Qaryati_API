@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.administration.staffuser.application.StaffAccountNotLockedException;
 import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusConflictException;
 import ps.qaryati.api.administration.staffuser.application.StaffEmailAlreadyExistsException;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
@@ -340,6 +341,22 @@ public class GlobalExceptionHandler
                 STAFF_EMAIL_ALREADY_EXISTS_TYPE,
                 "A staff account with the provided email address already exists.",
                 "QRY-ADMIN-002",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(StaffAccountNotLockedException.class)
+    public ResponseEntity<QaryatiProblem> handleStaffAccountNotLocked(
+            StaffAccountNotLockedException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.CONFLICT,
+                URI.create("https://api.qaryati.ps/problems/staff-account-not-locked"),
+                "The staff account is not locked.",
+                "QRY-ADMIN-006",
                 exception,
                 request
         );

@@ -161,7 +161,11 @@ public class StaffUser extends BaseEntity
         this.passwordSet = true;
         this.passwordChangedAt = now;
         this.tokenVersion++;
+        clearSecurityLock();
+    }
 
+    public void clearSecurityLock()
+    {
         this.accountLocked = false;
         this.lockedAt = null;
         this.failedLoginAttempts = 0;
