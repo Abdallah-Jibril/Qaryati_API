@@ -1,5 +1,6 @@
 package ps.qaryati.api.security.authentication.api;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.CacheControl;
@@ -18,6 +19,7 @@ import ps.qaryati.api.security.authentication.api.dto.RequestPasswordResetReques
 import ps.qaryati.api.security.authentication.application.AuthenticationService;
 import ps.qaryati.api.security.authentication.application.PasswordResetConfirmService;
 import ps.qaryati.api.security.authentication.application.PasswordResetRequestService;
+import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 @RestController
 @RequestMapping(
@@ -46,10 +48,12 @@ public class AuthController
             consumes = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<LoginResponse> login(
-            @Valid @RequestBody LoginRequest loginRequest
+            @Valid @RequestBody LoginRequest loginRequest, HttpServletRequest servletRequest
     )
     {
-        LoginResponse loginResponse = authenticationService.login(loginRequest);
+        LoginResponse loginResponse = authenticationService.login(
+                loginRequest, CorrelationIdFilter.getCorrelationId(servletRequest)
+        );
 
         return ResponseEntity.ok(loginResponse);
     }
