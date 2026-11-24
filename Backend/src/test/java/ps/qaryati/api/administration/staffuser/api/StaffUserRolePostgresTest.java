@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -218,7 +218,7 @@ class StaffUserRolePostgresTest extends PostgresIntegrationTest
     @Test
     void requiresAuthentication() throws Exception
     {
-        mvc.perform(put(ENDPOINT, adminId).contentType(MediaType.APPLICATION_JSON).content(REVISOR_BODY))
+        mvc.perform(patch(ENDPOINT, adminId).contentType(MediaType.APPLICATION_JSON).content(REVISOR_BODY))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath(ERROR_CODE).value("QRY-AUTH-004"));
     }
@@ -245,7 +245,7 @@ class StaffUserRolePostgresTest extends PostgresIntegrationTest
     @Test
     void distinguishesMalformedIdsFromUnknownStaffAccounts() throws Exception
     {
-        mvc.perform(put(ENDPOINT, "not-a-uuid").header(HttpHeaders.AUTHORIZATION, adminToken)
+        mvc.perform(patch(ENDPOINT, "not-a-uuid").header(HttpHeaders.AUTHORIZATION, adminToken)
                         .contentType(MediaType.APPLICATION_JSON).content(REVISOR_BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath(ERROR_CODE).value(VALIDATION_ERROR));
@@ -257,7 +257,7 @@ class StaffUserRolePostgresTest extends PostgresIntegrationTest
     @Test
     void rejectsUnsupportedContentTypes() throws Exception
     {
-        mvc.perform(put(ENDPOINT, adminId).header(HttpHeaders.AUTHORIZATION, adminToken)
+        mvc.perform(patch(ENDPOINT, adminId).header(HttpHeaders.AUTHORIZATION, adminToken)
                         .contentType(MediaType.TEXT_PLAIN).content(REVISOR_BODY))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath(ERROR_CODE).value(VALIDATION_ERROR));
@@ -279,7 +279,7 @@ class StaffUserRolePostgresTest extends PostgresIntegrationTest
 
     private ResultActions performUpdate(UUID userId, String body, String token) throws Exception
     {
-        return mvc.perform(put(ENDPOINT, userId)
+        return mvc.perform(patch(ENDPOINT, userId)
                 .header(HttpHeaders.AUTHORIZATION, token)
                 .header(CorrelationIdFilter.HEADER_NAME, CORRELATION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
