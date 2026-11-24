@@ -136,6 +136,19 @@ public class StaffUser extends BaseEntity
         return accountLocked;
     }
 
+    public boolean changeAccountStatus(AccountStatus status)
+    {
+        Objects.requireNonNull(status, "status must not be null");
+        if (accountStatus == status)
+        {
+            return false;
+        }
+
+        accountStatus = status;
+        tokenVersion++;
+        return true;
+    }
+
     public void setNewPassword(String encodedPassword, Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);

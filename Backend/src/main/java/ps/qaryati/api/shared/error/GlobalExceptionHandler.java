@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusConflictException;
 import ps.qaryati.api.administration.staffuser.application.StaffEmailAlreadyExistsException;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
 import ps.qaryati.api.editorial.contentrequest.application.DraftException;
@@ -106,6 +108,22 @@ public class GlobalExceptionHandler
 
     public static final String VALIDATION_ERROR_CODE = "QRY-VAL-001";
     private static final String VALIDATION_ERROR_DETAIL = "Request validation failed.";
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<QaryatiProblem> handleUnsupportedContentType(
+            HttpMediaTypeNotSupportedException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                VALIDATION_ERROR_TYPE,
+                "The request Content-Type is not supported by this endpoint.",
+                VALIDATION_ERROR_CODE,
+                exception,
+                request
+        );
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<QaryatiProblem> handleValidationException(
@@ -322,6 +340,22 @@ public class GlobalExceptionHandler
                 STAFF_EMAIL_ALREADY_EXISTS_TYPE,
                 "A staff account with the provided email address already exists.",
                 "QRY-ADMIN-002",
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(StaffAccountStatusConflictException.class)
+    public ResponseEntity<QaryatiProblem> handleStaffAccountStatusConflict(
+            StaffAccountStatusConflictException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.CONFLICT,
+                URI.create("https://api.qaryati.ps/problems/staff-account-status-conflict"),
+                "Status changes for administrator accounts are not allowed through this endpoint.",
+                "QRY-ADMIN-003",
                 exception,
                 request
         );

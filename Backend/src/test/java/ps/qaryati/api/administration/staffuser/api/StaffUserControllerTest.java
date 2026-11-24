@@ -15,6 +15,7 @@ import ps.qaryati.api.administration.staffuser.api.dto.CreateStaffUserRequest;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserCreatedResponse;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSearchRequest;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSummaryResponse;
+import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
@@ -44,6 +45,11 @@ class StaffUserControllerTest
     private StaffUserQueryService staffUserQueryService;
     private MockMvc mockMvc;
 
+    private StaffUserController controller(StaffUserCommandService commands)
+    {
+        return new StaffUserController(staffUserQueryService, commands, mock(StaffAccountStatusService.class));
+    }
+
     @BeforeEach
     void setUp()
     {
@@ -52,7 +58,7 @@ class StaffUserControllerTest
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new StaffUserController(staffUserQueryService, commandService))
+                .standaloneSetup(controller(commandService))
                 .setValidator(validator)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
@@ -188,7 +194,7 @@ class StaffUserControllerTest
                 staffId, "Example Editor", "editor@example.com", StaffRole.EDITOR, AccountStatus.ACTIVE
         ));
         Jwt jwt = Jwt.withTokenValue("test").header("alg", "HS256").subject(adminId.toString()).build();
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new StaffUserController(staffUserQueryService, commands))
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(commands))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
@@ -219,7 +225,7 @@ class StaffUserControllerTest
         Jwt admin = Jwt.withTokenValue("test").header("alg", "HS256").subject(adminId.toString()).build();
         when(commands.createStaffUser(adminId, request)).thenReturn(created);
 
-        var response = new StaffUserController(staffUserQueryService, commands).createStaffUser(request, admin);
+        var response = controller(commands).createStaffUser(request, admin);
 
         assertEquals(201, response.getStatusCode().value());
         assertEquals("/api/v1/admin/users/" + staffId, response.getHeaders().getLocation().toString());
