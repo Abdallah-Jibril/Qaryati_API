@@ -23,6 +23,10 @@ import java.util.List;
 public class SecurityProblemHandler
         implements AuthenticationEntryPoint, AccessDeniedHandler
 {
+    static final String ACCESS_DENIED_TYPE = "https://api.qaryati.ps/problems/admin-access-required";
+    static final String ACCESS_DENIED_DETAIL = "You do not have permission to access this resource.";
+    static final String ACCESS_DENIED_CODE = "QRY-AUTH-005";
+
     private final ObjectMapper objectMapper;
 
     public SecurityProblemHandler(ObjectMapper objectMapper)
@@ -60,9 +64,9 @@ public class SecurityProblemHandler
                 request,
                 response,
                 HttpStatus.FORBIDDEN,
-                "https://api.qaryati.ps/problems/admin-access-required",
-                "You do not have permission to access this resource.",
-                "QRY-AUTH-005"
+                ACCESS_DENIED_TYPE,
+                ACCESS_DENIED_DETAIL,
+                ACCESS_DENIED_CODE
         );
     }
 
