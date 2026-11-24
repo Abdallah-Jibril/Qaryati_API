@@ -12,3 +12,5 @@ Successful responses from the staff authentication and administration endpoints 
 - `PATCH /api/v1/admin/users/{userId}/status`: `self` points to the updated account details and `staffUsers` points to the staff list. The response includes `Cache-Control: no-store`.
 
 This is a project-specific JSON representation using `_links`, not a HAL media type. Consumers should update their response schemas to allow these links. Error responses remain unchanged.
+
+For `GET /api/v1/admin/alerts`, page links preserve the current filters. Each alert links to the affected staff account. An unresolved account-lock alert also includes `unlock` while the account is locked.

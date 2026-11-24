@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import ps.qaryati.api.administration.alert.application.SystemAlertService;
 import ps.qaryati.api.security.authentication.api.dto.LoginRequest;
 import ps.qaryati.api.security.authentication.api.dto.LoginResponse;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
@@ -30,6 +31,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AuthenticationServiceTest
 {
+    private static final String CORRELATION_ID = "staff-login-test";
+
     @Mock
     private StaffUserRepository staffUserRepository;
 
@@ -39,6 +42,9 @@ class AuthenticationServiceTest
     @Mock
     private JwtTokenService jwtTokenService;
 
+    @Mock
+    private SystemAlertService alerts;
+
     private AuthenticationService authenticationService;
 
     @BeforeEach
@@ -47,7 +53,8 @@ class AuthenticationServiceTest
         authenticationService = new AuthenticationService(
                 staffUserRepository,
                 passwordEncoder,
-                jwtTokenService
+                jwtTokenService,
+                alerts
         );
     }
 
@@ -60,7 +67,7 @@ class AuthenticationServiceTest
         when(staffUserRepository.findByEmail("admin@qaryati.ps"))
                 .thenReturn(Optional.of(staffUser));
 
-        assertThrows(InvalidCredentialsException.class, () -> authenticationService.login(request));
+        assertThrows(InvalidCredentialsException.class, () -> authenticationService.login(request, CORRELATION_ID));
         verifyNoInteractions(passwordEncoder, jwtTokenService);
     }
 
@@ -78,7 +85,7 @@ class AuthenticationServiceTest
         when(jwtTokenService.generateAccessToken(staffUser))
                 .thenReturn("access-token");
 
-        LoginResponse result = authenticationService.login(loginRequest());
+        LoginResponse result = authenticationService.login(loginRequest(), CORRELATION_ID);
 
         assertAll(
                 () -> assertEquals("access-token", result.accessToken()),
@@ -102,7 +109,7 @@ class AuthenticationServiceTest
 
         assertThrows(
                 InvalidCredentialsException.class,
-                () -> authenticationService.login(loginRequest)
+                () -> authenticationService.login(loginRequest, CORRELATION_ID)
         );
 
         verifyNoInteractions(passwordEncoder, jwtTokenService);
@@ -122,13 +129,13 @@ class AuthenticationServiceTest
 
         assertThrows(
                 InvalidCredentialsException.class,
-                () -> authenticationService.login(loginRequest)
+                () -> authenticationService.login(loginRequest, CORRELATION_ID)
         );
 
         assertEquals(1, staffUser.getFailedLoginAttempts());
 
         verify(staffUserRepository).save(staffUser);
-        verifyNoInteractions(jwtTokenService);
+        verifyNoInteractions(jwtTokenService, alerts);
     }
 
     @Test
@@ -150,7 +157,7 @@ class AuthenticationServiceTest
 
         assertThrows(
                 AccountLockedException.class,
-                () -> authenticationService.login(loginRequest)
+                () -> authenticationService.login(loginRequest, CORRELATION_ID)
         );
 
         assertAll(
@@ -160,6 +167,7 @@ class AuthenticationServiceTest
         );
 
         verify(staffUserRepository).save(staffUser);
+        verify(alerts).recordAccountLock(staffUser, CORRELATION_ID);
         verifyNoInteractions(jwtTokenService);
     }
 
@@ -179,10 +187,10 @@ class AuthenticationServiceTest
 
         assertThrows(
                 AccountLockedException.class,
-                () -> authenticationService.login(loginRequest)
+                () -> authenticationService.login(loginRequest, CORRELATION_ID)
         );
 
-        verifyNoInteractions(passwordEncoder, jwtTokenService);
+        verifyNoInteractions(passwordEncoder, jwtTokenService, alerts);
     }
 
     @Test
@@ -201,7 +209,7 @@ class AuthenticationServiceTest
 
         assertThrows(
                 AccountNotActiveException.class,
-                () -> authenticationService.login(loginRequest)
+                () -> authenticationService.login(loginRequest, CORRELATION_ID)
         );
 
         verifyNoInteractions(passwordEncoder, jwtTokenService);

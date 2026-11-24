@@ -1,0 +1,94 @@
+package ps.qaryati.api.administration.alert.application;
+
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import ps.qaryati.api.administration.alert.api.dto.SystemAlertPageResponse;
+import ps.qaryati.api.administration.alert.api.dto.SystemAlertSearchRequest;
+import ps.qaryati.api.administration.alert.domain.SystemAlert;
+import ps.qaryati.api.administration.alert.infrastructure.SystemAlertRepository;
+import ps.qaryati.api.audit.application.AuditLogWriter;
+import ps.qaryati.api.audit.domain.AuditContext;
+import ps.qaryati.api.audit.domain.AuditEvent;
+import ps.qaryati.api.security.authentication.domain.StaffUser;
+import ps.qaryati.api.shared.web.ApiLink;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class SystemAlertService
+{
+    private final SystemAlertRepository alerts;
+    private final AuditLogWriter audit;
+
+    public SystemAlertService(SystemAlertRepository alerts, AuditLogWriter audit)
+    {
+        this.alerts = alerts;
+        this.audit = audit;
+    }
+
+    public Page<SystemAlertPageResponse.Item> list(SystemAlertSearchRequest request)
+    {
+        PageRequest page = PageRequest.of(request.page(), request.size(), Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        return alerts.findAll(matching(request), page).map(this::toItem);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordAccountLock(StaffUser user, String correlationId)
+    {
+        alerts.save(SystemAlert.accountLocked(user));
+        audit.write(
+                AuditContext.system(user.getId(), correlationId),
+                new AuditEvent("STAFF_ACCOUNT_LOCKED", "STAFF_USER", user.getId(), "ACCOUNT_LOCKED"),
+                Map.of("locked", false),
+                Map.of("locked", true, "failedLoginAttempts", user.getFailedLoginAttempts())
+        );
+    }
+
+    private Specification<SystemAlert> matching(SystemAlertSearchRequest request)
+    {
+        return (root, query, criteria) ->
+        {
+            List<Predicate> filters = new ArrayList<>();
+            if (request.type() != null)
+            {
+                filters.add(criteria.equal(root.get("type"), request.type()));
+            }
+            if (request.status() != null)
+            {
+                filters.add(criteria.equal(root.get("status"), request.status()));
+            }
+            if (request.userId() != null)
+            {
+                filters.add(criteria.equal(root.get("target").get("id"), request.userId()));
+            }
+            return criteria.and(filters.toArray(Predicate[]::new));
+        };
+    }
+
+    private SystemAlertPageResponse.Item toItem(SystemAlert alert)
+    {
+        StaffUser target = alert.getTarget();
+        String staffUserPath = "/api/v1/admin/users/" + target.getId();
+        Map<String, ApiLink> links = new LinkedHashMap<>();
+        links.put("staffUser", new ApiLink(staffUserPath, "GET"));
+        if (alert.getType() == SystemAlert.Type.ACCOUNT_LOCKED
+                && alert.getStatus() != SystemAlert.Status.CLOSED
+                && target.isLocked())
+        {
+            links.put("unlock", new ApiLink(staffUserPath + "/unlock", "PATCH"));
+        }
+        return new SystemAlertPageResponse.Item(
+                alert.getId(), target.getId(), alert.getType(), alert.getStatus(),
+                alert.getSeverity(), alert.getTriggerCount(), alert.getCreatedAt(), links
+        );
+    }
+}
