@@ -10,22 +10,30 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import ps.qaryati.api.administration.alert.api.dto.SystemAlertPageResponse;
 import ps.qaryati.api.administration.alert.api.dto.SystemAlertSearchRequest;
+import ps.qaryati.api.administration.alert.api.dto.SystemAlertStatusResponse;
+import ps.qaryati.api.administration.alert.api.dto.UpdateSystemAlertStatusRequest;
 import ps.qaryati.api.administration.alert.domain.SystemAlert;
 import ps.qaryati.api.administration.alert.infrastructure.SystemAlertRepository;
 import ps.qaryati.api.audit.application.AuditLogWriter;
 import ps.qaryati.api.audit.domain.AuditContext;
 import ps.qaryati.api.audit.domain.AuditEvent;
+import ps.qaryati.api.security.authentication.domain.StaffRole;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
 import ps.qaryati.api.shared.web.ApiLink;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class SystemAlertService
 {
+    public static final String ALERTS_PATH = "/api/v1/admin/alerts";
+    private static final String STATUS_FIELD = "status";
+
     private final SystemAlertRepository alerts;
     private final AuditLogWriter audit;
 
@@ -39,6 +47,35 @@ public class SystemAlertService
     {
         PageRequest page = PageRequest.of(request.page(), request.size(), Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         return alerts.findAll(matching(request), page).map(this::toItem);
+    }
+
+    @Transactional
+    public SystemAlertStatusResponse updateStatus(UUID adminId, UUID alertId, UpdateSystemAlertStatusRequest request,
+                                                 String correlationId)
+    {
+        SystemAlert alert = alerts.findLockedById(alertId).orElseThrow(SystemAlertNotFoundException::new);
+        SystemAlert.Status previous = alert.getStatus();
+        alert.updateStatus(request.status(), adminId, Instant.now(), request.resolutionAction(), request.resolutionNote());
+
+        UUID userId = alert.getTarget().getId();
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put(STATUS_FIELD, alert.getStatus());
+        boolean closed = alert.getStatus() == SystemAlert.Status.CLOSED;
+        if (closed)
+        {
+            after.put("resolutionAction", alert.getResolutionAction());
+            after.put("resolutionNote", alert.getResolutionNote());
+        }
+        String action = closed ? "SYSTEM_ALERT_CLOSED" : "SYSTEM_ALERT_REVIEWED";
+        audit.write(new AuditContext(adminId, StaffRole.ADMIN, userId, null, null, correlationId),
+                new AuditEvent(action, "SYSTEM_ALERT", alertId, action),
+                Map.of(STATUS_FIELD, previous), after);
+
+        Map<String, ApiLink> links = itemLinks(alert);
+        links.put("alerts", new ApiLink(ALERTS_PATH + "?userId=" + userId, "GET"));
+        return new SystemAlertStatusResponse(alertId, userId, previous, alert.getStatus(),
+                alert.getReviewedByAdminId(), alert.getReviewedAt(), alert.getClosedAt(),
+                alert.getResolutionAction(), alert.getResolutionNote(), links);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -64,7 +101,7 @@ public class SystemAlertService
             }
             if (request.status() != null)
             {
-                filters.add(criteria.equal(root.get("status"), request.status()));
+                filters.add(criteria.equal(root.get(STATUS_FIELD), request.status()));
             }
             if (request.userId() != null)
             {
@@ -76,19 +113,26 @@ public class SystemAlertService
 
     private SystemAlertPageResponse.Item toItem(SystemAlert alert)
     {
+        return new SystemAlertPageResponse.Item(
+                alert.getId(), alert.getTarget().getId(), alert.getType(), alert.getStatus(),
+                alert.getSeverity(), alert.getTriggerCount(), alert.getCreatedAt(), itemLinks(alert)
+        );
+    }
+
+    private Map<String, ApiLink> itemLinks(SystemAlert alert)
+    {
         StaffUser target = alert.getTarget();
         String staffUserPath = "/api/v1/admin/users/" + target.getId();
         Map<String, ApiLink> links = new LinkedHashMap<>();
         links.put("staffUser", new ApiLink(staffUserPath, "GET"));
-        if (alert.getType() == SystemAlert.Type.ACCOUNT_LOCKED
-                && alert.getStatus() != SystemAlert.Status.CLOSED
-                && target.isLocked())
+        if (alert.getStatus() != SystemAlert.Status.CLOSED)
         {
-            links.put("unlock", new ApiLink(staffUserPath + "/unlock", "PATCH"));
+            links.put("updateStatus", new ApiLink(ALERTS_PATH + "/" + alert.getId() + "/status", "PATCH"));
+            if (alert.getType() == SystemAlert.Type.ACCOUNT_LOCKED && target.isLocked())
+            {
+                links.put("unlock", new ApiLink(staffUserPath + "/unlock", "PATCH"));
+            }
         }
-        return new SystemAlertPageResponse.Item(
-                alert.getId(), target.getId(), alert.getType(), alert.getStatus(),
-                alert.getSeverity(), alert.getTriggerCount(), alert.getCreatedAt(), links
-        );
+        return links;
     }
 }
