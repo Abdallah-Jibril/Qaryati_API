@@ -37,7 +37,8 @@ public record NewVillageSuggestionsResponse(
             String explanation,
             Instant submittedAt,
             Instant reviewedAt,
-            String rejectionReason
+            String rejectionReason,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("_links") Map<String, ApiLink> links
     )
     {
     }

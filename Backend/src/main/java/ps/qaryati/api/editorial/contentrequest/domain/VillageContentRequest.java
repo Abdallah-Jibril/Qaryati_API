@@ -15,6 +15,8 @@ public class VillageContentRequest extends BaseEntity
 {
     @Column(name = "village_id", nullable = false)
     private UUID villageId;
+    @Column(name = "origin_suggestion_id")
+    private UUID originSuggestionId;
     @Column(name = "assigned_editor_id")
     private UUID assignedEditorId;
     @Column(name = "created_by_staff_id")
@@ -39,5 +41,19 @@ public class VillageContentRequest extends BaseEntity
         this.type = "UPDATE_VILLAGE";
         this.status = "DRAFT";
         this.title = "Village information draft";
+    }
+
+    public static VillageContentRequest assignedNewVillage(UUID villageId, UUID suggestionId, UUID adminId,
+                                                           UUID editorId, String title)
+    {
+        VillageContentRequest request = new VillageContentRequest();
+        request.villageId = villageId;
+        request.originSuggestionId = suggestionId;
+        request.createdByStaffId = adminId;
+        request.assignedEditorId = editorId;
+        request.type = "NEW_VILLAGE";
+        request.status = "DRAFT";
+        request.title = title;
+        return request;
     }
 }
