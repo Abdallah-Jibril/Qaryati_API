@@ -24,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusConflictException;
 import ps.qaryati.api.administration.staffuser.application.StaffEmailAlreadyExistsException;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
+import ps.qaryati.api.administration.villagesuggestion.application.NewVillageSuggestionReviewException;
 import ps.qaryati.api.editorial.contentrequest.application.DraftException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
@@ -359,6 +360,15 @@ public class GlobalExceptionHandler
                 exception,
                 request
         );
+    }
+
+    @ExceptionHandler(NewVillageSuggestionReviewException.class)
+    public ResponseEntity<QaryatiProblem> handleNewVillageSuggestionReview(
+            NewVillageSuggestionReviewException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(),
+                URI.create("https://api.qaryati.ps/problems/new-village-suggestion-review"),
+                exception.getMessage(), exception.getErrorCode(), exception, request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
