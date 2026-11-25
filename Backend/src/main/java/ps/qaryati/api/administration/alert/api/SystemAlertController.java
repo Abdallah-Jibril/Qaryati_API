@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 import ps.qaryati.api.administration.alert.api.dto.SystemAlertPageResponse;
 import ps.qaryati.api.administration.alert.api.dto.SystemAlertSearchRequest;
@@ -29,12 +30,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static ps.qaryati.api.administration.alert.application.SystemAlertService.ALERTS_PATH;
-
 @RestController
-@RequestMapping(value = ALERTS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = "/api/v1/admin/alerts", produces = MediaType.APPLICATION_JSON_VALUE)
 public class SystemAlertController
 {
+    private static final String ALERTS_PATH = MvcUriComponentsBuilder
+            .fromController(UriComponentsBuilder.newInstance(), SystemAlertController.class)
+            .build().toUriString();
+
     private final SystemAlertService alerts;
 
     public SystemAlertController(SystemAlertService alerts)
@@ -51,14 +54,14 @@ public class SystemAlertController
     )
     {
         SystemAlertStatusResponse response = alerts.updateStatus(UUID.fromString(jwt.getSubject()), alertId, request,
-                CorrelationIdFilter.getCorrelationId(servletRequest));
+                CorrelationIdFilter.getCorrelationId(servletRequest), ALERTS_PATH);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 
     @GetMapping
     public ResponseEntity<SystemAlertPageResponse> list(@Valid @ModelAttribute SystemAlertSearchRequest request)
     {
-        Page<SystemAlertPageResponse.Item> page = alerts.list(request);
+        Page<SystemAlertPageResponse.Item> page = alerts.list(request, ALERTS_PATH);
         Map<String, ApiLink> links = new LinkedHashMap<>();
         links.put("self", pageLink(request, page.getNumber()));
         if (page.hasPrevious())

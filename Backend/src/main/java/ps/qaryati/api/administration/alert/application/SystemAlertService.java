@@ -31,7 +31,6 @@ import java.util.UUID;
 @Service
 public class SystemAlertService
 {
-    public static final String ALERTS_PATH = "/api/v1/admin/alerts";
     private static final String STATUS_FIELD = "status";
 
     private final SystemAlertRepository alerts;
@@ -43,15 +42,15 @@ public class SystemAlertService
         this.audit = audit;
     }
 
-    public Page<SystemAlertPageResponse.Item> list(SystemAlertSearchRequest request)
+    public Page<SystemAlertPageResponse.Item> list(SystemAlertSearchRequest request, String alertsPath)
     {
         PageRequest page = PageRequest.of(request.page(), request.size(), Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        return alerts.findAll(matching(request), page).map(this::toItem);
+        return alerts.findAll(matching(request), page).map(alert -> toItem(alert, alertsPath));
     }
 
     @Transactional
     public SystemAlertStatusResponse updateStatus(UUID adminId, UUID alertId, UpdateSystemAlertStatusRequest request,
-                                                 String correlationId)
+                                                 String correlationId, String alertsPath)
     {
         SystemAlert alert = alerts.findLockedById(alertId).orElseThrow(SystemAlertNotFoundException::new);
         SystemAlert.Status previous = alert.getStatus();
@@ -71,8 +70,8 @@ public class SystemAlertService
                 new AuditEvent(action, "SYSTEM_ALERT", alertId, action),
                 Map.of(STATUS_FIELD, previous), after);
 
-        Map<String, ApiLink> links = itemLinks(alert);
-        links.put("alerts", new ApiLink(ALERTS_PATH + "?userId=" + userId, "GET"));
+        Map<String, ApiLink> links = itemLinks(alert, alertsPath);
+        links.put("alerts", new ApiLink(alertsPath + "?userId=" + userId, "GET"));
         return new SystemAlertStatusResponse(alertId, userId, previous, alert.getStatus(),
                 alert.getReviewedByAdminId(), alert.getReviewedAt(), alert.getClosedAt(),
                 alert.getResolutionAction(), alert.getResolutionNote(), links);
@@ -111,15 +110,15 @@ public class SystemAlertService
         };
     }
 
-    private SystemAlertPageResponse.Item toItem(SystemAlert alert)
+    private SystemAlertPageResponse.Item toItem(SystemAlert alert, String alertsPath)
     {
         return new SystemAlertPageResponse.Item(
                 alert.getId(), alert.getTarget().getId(), alert.getType(), alert.getStatus(),
-                alert.getSeverity(), alert.getTriggerCount(), alert.getCreatedAt(), itemLinks(alert)
+                alert.getSeverity(), alert.getTriggerCount(), alert.getCreatedAt(), itemLinks(alert, alertsPath)
         );
     }
 
-    private Map<String, ApiLink> itemLinks(SystemAlert alert)
+    private Map<String, ApiLink> itemLinks(SystemAlert alert, String alertsPath)
     {
         StaffUser target = alert.getTarget();
         String staffUserPath = "/api/v1/admin/users/" + target.getId();
@@ -127,7 +126,7 @@ public class SystemAlertService
         links.put("staffUser", new ApiLink(staffUserPath, "GET"));
         if (alert.getStatus() != SystemAlert.Status.CLOSED)
         {
-            links.put("updateStatus", new ApiLink(ALERTS_PATH + "/" + alert.getId() + "/status", "PATCH"));
+            links.put("updateStatus", new ApiLink(alertsPath + "/" + alert.getId() + "/status", "PATCH"));
             if (alert.getType() == SystemAlert.Type.ACCOUNT_LOCKED && target.isLocked())
             {
                 links.put("unlock", new ApiLink(staffUserPath + "/unlock", "PATCH"));
