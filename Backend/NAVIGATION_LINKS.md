@@ -11,3 +11,41 @@ Successful responses from the staff authentication and administration endpoints 
 - `PATCH /api/v1/admin/users/{userId}/status`: `self` points to the updated account details and `staffUsers` points to the staff list. The response includes `Cache-Control: no-store`.
 
 This is a project-specific JSON representation using `_links`, not a HAL media type. Consumers should update their response schemas to allow these links. Error responses remain unchanged.
+
+## EDT-04: edit village information and attach sources
+
+EDT-04 uses the shared `ps.qaryati.api.shared.web.ApiLink` representation. Existing
+response fields, JSON types, status codes, authorization and error responses are
+preserved. Service DTOs and audit snapshots do not contain navigation metadata.
+
+| Endpoint | Successful response navigation |
+|---|---|
+| `PATCH /api/v1/editor/villages/{villageId}` | Draft links and per-change links; existing 201/Location on creation or 200 on update |
+| `GET /api/v1/editor/drafts` | Collection `self`, applicable `prev`/`next`, and draft links on each summary |
+| `GET /api/v1/editor/drafts/{requestId}` | Draft links and per-change links; 200 |
+| `DELETE /api/v1/editor/drafts/{requestId}/changes/{changeId}?expectedVersion={version}` | Updated draft and remaining change links; 200 |
+
+| Relation | Method | Availability and destination |
+|---|---|---|
+| Draft `self` | GET | Owned `DRAFT` of type `UPDATE_VILLAGE`; `/api/v1/editor/drafts/{requestId}` |
+| `drafts` | GET | Same eligibility; `/api/v1/editor/drafts` |
+| `village` | GET | Same eligibility and published village; existing `/api/v1/geography/villages/{villageId}` |
+| `update` | PATCH | Same eligibility, published village, matching returned/database version, and no applied changes; `/api/v1/editor/villages/{villageId}` |
+| Change `removeChange` | DELETE | Same eligibility, published village, matching version, and this change is not applied; includes requestId, changeId and current expectedVersion |
+| Collection `self`, `prev`, `next` | GET | Preserve `villageId`, `size` and the appropriate `page`; omit unavailable neighbors and pages beyond 10000 |
+
+Eligibility is read in one batched query per nonempty response, scoped to the
+authenticated owner. Empty pages need no eligibility query. Archived villages
+retain private read links only. Missing eligibility yields an empty `_links`.
+Links include the servlet context path and remain relative to the origin.
+
+PATCH retains `requestId` and `expectedVersion` in its JSON body. DELETE retains
+`expectedVersion` in its query string. Successful updates/removals refresh the
+version in every remaining `removeChange` link. Removed changes and their links
+disappear; other proposals and citations remain. A stale version still returns
+409 (`QRY-EDT-STALE-VERSION`). Links are snapshots; clients must handle later
+ownership/workflow/version changes and reload `self` before retrying.
+
+No submission, review, withdrawal, resubmission or whole-draft deletion links are
+introduced. See [EDT04_API_TESTING.md](EDT04_API_TESTING.md) for exact Apidog
+requests, bodies, expected responses and safe isolated test instructions.

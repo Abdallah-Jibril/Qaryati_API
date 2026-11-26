@@ -6,6 +6,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -26,6 +29,10 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Verifies EDT-04 against the migrated, isolated PostgreSQL database. */
 @Testcontainers
@@ -58,9 +65,11 @@ class VillageDraftPostgresIntegrationTest
     @MockitoBean PasswordSetupEmailSender passwordSetupEmailSender;
     @Autowired VillageDraftService commands;
     @Autowired VillageDraftQueryService queries;
+    @Autowired DraftLinkPolicy linkPolicy;
     @Autowired VillageQueryService publicQueries;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
+    @Autowired WebApplicationContext webContext;
     @MockitoSpyBean AuditLogRepository audit;
     private UUID owner, other, village, governorate, source1, source2;
 
@@ -121,6 +130,99 @@ class VillageDraftPostgresIntegrationTest
     { return change.substring(0, change.length() - 1) + ",\"citations\":" + citations + "}"; }
     private long count(String table, UUID request)
     { return jdbc.queryForObject("select count(*) from " + table + " where request_id = ?", Long.class, request); }
+
+    @Test void hypermediaFollowsRealRemovalAndPreservesAuditCitationsAndPublishedData() throws Exception
+    {
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext)
+                .apply(springSecurity()).build();
+        var auth = jwt()
+                .jwt(jwt -> jwt.subject(owner.toString()).claim("role", "EDITOR"))
+                .authorities(new SimpleGrantedAuthority("ROLE_EDITOR"));
+        String publicBefore = json.writeValueAsString(publicQueries.getPublishedVillageById(village));
+        String creationBody = "{\"changes\":[" + withRefs(field("historicalOverview", "\"Proposal\""), refs(source1)) + "," +
+                field("englishName", "\"Temporary\"") + "]}";
+        String created = mvc.perform(patch("/api/v1/editor/villages/" + village).with(auth)
+                        .contentType("application/json").content(creationBody))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        var creation = json.readTree(created);
+        assertEquals("PATCH", creation.path("_links").path("update").path("method").asText());
+        assertEquals(2, creation.path("changes").size());
+        assertTrue(creation.path("changes").get(0).path("_links").path("removeChange").path("href").asText()
+                .endsWith("expectedVersion=0"));
+        UUID requestId = UUID.fromString(creation.path("requestId").asText());
+        String updateBody = "{\"requestId\":\"" + requestId + "\",\"expectedVersion\":0,\"changes\":[" +
+                field("englishName", "\"Temporary revised\"") + "]}";
+        String updated = mvc.perform(patch(creation.path("_links").path("update").path("href").asText()).with(auth)
+                        .contentType("application/json").content(updateBody))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var update = json.readTree(updated);
+        assertEquals(1, update.path("version").asLong());
+        assertTrue(update.path("changes").get(0).path("_links").path("removeChange").path("href").asText()
+                .endsWith("expectedVersion=1"));
+        var root = queries.get(owner, requestId);
+        String base = "/api/v1/editor/drafts/" + root.requestId();
+        var retrieved = mvc.perform(get(base).with(auth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var body = json.readTree(retrieved);
+        assertEquals(base, body.path("_links").path("self").path("href").asText());
+        var temporary = body.path("changes").get(1);
+        String href = temporary.path("_links").path("removeChange").path("href").asText();
+        assertTrue(href.endsWith("?expectedVersion=" + root.version()));
+        String removed = mvc.perform(delete(href).with(auth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var after = json.readTree(removed);
+        assertEquals(root.version() + 1, after.path("version").asLong());
+        assertEquals(1, after.path("changes").size());
+        assertEquals(1, after.path("changes").get(0).path("citations").size());
+        assertFalse(removed.contains(temporary.path("changeId").asText()));
+        String remainingHref = after.path("changes").get(0).path("_links").path("removeChange").path("href").asText();
+        assertTrue(remainingHref.endsWith("?expectedVersion=" + (root.version() + 1)));
+        mvc.perform(delete(remainingHref
+                        .replace("expectedVersion=" + (root.version() + 1), "expectedVersion=" + root.version())).with(auth))
+                .andExpect(status().isConflict());
+        String empty = mvc.perform(delete(remainingHref).with(auth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(json.readTree(empty).path("changes").isEmpty());
+        assertEquals("DRAFT", queries.get(owner, root.requestId()).status());
+        assertEquals(publicBefore, json.writeValueAsString(publicQueries.getPublishedVillageById(village)));
+        assertTrue(count("audit_logs", root.requestId()) > 0);
+        String snapshots = jdbc.queryForObject("select string_agg(after_data::text, '') from audit_logs where request_id=?",
+                String.class, root.requestId());
+        assertFalse(snapshots.contains("_links"));
+        jdbc.update("update villages set status='ARCHIVED' where id=?", village);
+        String archived = mvc.perform(get(base).with(auth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(json.readTree(archived).path("_links").has("update"));
+        assertFalse(json.readTree(archived).path("_links").has("village"));
+        var otherAuth = jwt()
+                .jwt(jwt -> jwt.subject(other.toString()).claim("role", "EDITOR"))
+                .authorities(new SimpleGrantedAuthority("ROLE_EDITOR"));
+        mvc.perform(get(base).with(otherAuth))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test void linkEligibilityQueryScopesOwnerStatusVersionAndAppliedChanges()
+    {
+        var draft = create("[" + field("englishName", "\"Proposal\"") + "]");
+        var ids = List.of(draft.requestId());
+        assertTrue(linkPolicy.load(other, ids).isEmpty());
+        var available = linkPolicy.load(owner, ids).get(draft.requestId());
+        assertTrue(available.updatable(village, draft.version()));
+        assertFalse(available.editable(village, draft.version() + 1));
+        UUID changeId = draft.changes().getFirst().changeId();
+        jdbc.update("update content_changes set applied_at=now() where id=?", changeId);
+        available = linkPolicy.load(owner, ids).get(draft.requestId());
+        assertEquals(Set.of(changeId), available.appliedChanges());
+        assertFalse(available.updatable(village, draft.version()));
+        jdbc.update("update villages set status='ARCHIVED' where id=?", village);
+        assertFalse(linkPolicy.load(owner, ids).get(draft.requestId()).published());
+        jdbc.update("update village_content_requests set status='CLOSED',closed_at=now() where id=?", draft.requestId());
+        assertTrue(linkPolicy.load(owner, ids).isEmpty());
+    }
 
     @Test void createsResumesAndRetainsPublishedSnapshot()
     {
