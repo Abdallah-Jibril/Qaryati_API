@@ -17,4 +17,4 @@ This is a project-specific JSON representation using `_links`, not a HAL media t
 
 For `GET /api/v1/admin/alerts`, page links preserve the current filters. Each alert links to the affected staff account. An unresolved account-lock alert also includes `unlock` while the account is locked.
 
-For `GET /api/v1/audit-logs`, `self`, `prev`, and `next` preserve the audit filters. The API limits rows and pagination totals to the caller's audit scope.
+For `GET /api/v1/audit-logs`, `self`, `prev`, and `next` preserve the audit filters. The `export` link downloads the matching Excel workbook within the caller's audit scope. The workbook response's `Link` header points back to the filtered JSON listing.

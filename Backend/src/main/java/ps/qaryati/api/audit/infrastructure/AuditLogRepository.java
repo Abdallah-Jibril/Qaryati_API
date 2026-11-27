@@ -27,6 +27,12 @@ public class AuditLogRepository
 
     public Page<AuditLogEntry> findNewest(Specification<AuditLog> filters, Pageable pageable)
     {
+        List<AuditLogEntry> content = findNewest(filters, Math.toIntExact(pageable.getOffset()), pageable.getPageSize());
+        return PageableExecutionUtils.getPage(content, pageable, () -> count(filters));
+    }
+
+    public List<AuditLogEntry> findNewest(Specification<AuditLog> filters, int offset, int limit)
+    {
         var criteria = entityManager.getCriteriaBuilder();
         var query = criteria.createQuery(AuditLogEntry.class);
         var log = query.from(AuditLog.class);
@@ -37,11 +43,10 @@ public class AuditLogRepository
         )).where(filters.toPredicate(log, query, criteria))
                 .orderBy(criteria.desc(log.get(OCCURRED_AT)), criteria.desc(log.get(ID)));
 
-        List<AuditLogEntry> content = entityManager.createQuery(query)
-                .setFirstResult(Math.toIntExact(pageable.getOffset()))
-                .setMaxResults(pageable.getPageSize())
+        return entityManager.createQuery(query)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
                 .getResultList();
-        return PageableExecutionUtils.getPage(content, pageable, () -> count(filters));
     }
 
     private long count(Specification<AuditLog> filters)

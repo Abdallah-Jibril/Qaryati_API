@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -30,6 +31,7 @@ import ps.qaryati.api.administration.staffuser.application.StaffEmailAlreadyExis
 import ps.qaryati.api.administration.staffuser.application.StaffRoleChangeConflictException;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
 import ps.qaryati.api.administration.villagesuggestion.application.NewVillageSuggestionReviewException;
+import ps.qaryati.api.audit.application.AuditLogExportTooLargeException;
 import ps.qaryati.api.editorial.contentrequest.application.DraftException;
 import ps.qaryati.api.administration.village.application.VillageAdministrativeStatusException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
@@ -551,6 +553,21 @@ public class GlobalExceptionHandler
         return handleUnexpectedException(exception, request);
     }
 
+    @ExceptionHandler(AuditLogExportTooLargeException.class)
+    public ResponseEntity<QaryatiProblem> handleAuditLogExportTooLarge(
+            AuditLogExportTooLargeException exception, HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.CONTENT_TOO_LARGE,
+                URI.create("https://api.qaryati.ps/problems/audit-export-too-large"),
+                exception.getMessage(),
+                "QRY-AUD-001",
+                exception,
+                request
+        );
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<QaryatiProblem> handleUnexpectedException(
             Exception exception,
@@ -623,6 +640,7 @@ public class GlobalExceptionHandler
 
         return ResponseEntity
                 .status(status)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(problem);
     }
 }
