@@ -9,6 +9,7 @@ import ps.qaryati.api.administration.staffuser.api.dto.StaffUserDetailsResponse;
 import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
+import ps.qaryati.api.administration.staffuser.application.StaffUserProfileService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
@@ -36,7 +37,8 @@ class StaffUserDetailsControllerTest
         service = mock(StaffUserQueryService.class);
         StaffUserCommandService commandService = mock(StaffUserCommandService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new StaffUserController(
-                        service, commandService, mock(StaffAccountStatusService.class)
+                        service, commandService, mock(StaffAccountStatusService.class),
+                        mock(StaffUserProfileService.class)
                 ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())

@@ -136,6 +136,18 @@ public class StaffUser extends BaseEntity
         return accountLocked;
     }
 
+    public void updateProfile(String fullName, String email)
+    {
+        if (fullName != null)
+        {
+            this.fullName = requireText(fullName, "fullName", 70);
+        }
+        if (email != null)
+        {
+            this.email = normalizeEmail(email);
+        }
+    }
+
     public boolean changeAccountStatus(AccountStatus status)
     {
         Objects.requireNonNull(status, "status must not be null");
@@ -147,6 +159,12 @@ public class StaffUser extends BaseEntity
         accountStatus = status;
         tokenVersion++;
         return true;
+    }
+
+    public void changeRole(StaffRole role)
+    {
+        this.role = Objects.requireNonNull(role, "role must not be null");
+        this.tokenVersion++;
     }
 
     public void setNewPassword(String encodedPassword, Instant now)
