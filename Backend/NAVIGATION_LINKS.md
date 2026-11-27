@@ -8,6 +8,7 @@ Successful responses from the staff authentication and administration endpoints 
 - `POST /api/v1/auth/password-reset/confirm`: `login` points to the login endpoint using `POST`.
 - `GET /api/v1/admin/users`: `_links.self` preserves the current filters and pagination. `prev` and `next` appear when those pages are available; each user's `self` points to their details.
 - `GET /api/v1/admin/users/{userId}` and `POST /api/v1/admin/users`: `self` points to that user's details and `staffUsers` points to the staff list. The create response retains its existing `Location` header.
+- `PATCH /api/v1/admin/users/{userId}`: `self` points to the updated user's details and `staffUsers` points to the staff list. The response includes `Cache-Control: no-store`.
 - `PATCH /api/v1/admin/users/{userId}/status`: `self` points to the updated account details and `staffUsers` points to the staff list. The response includes `Cache-Control: no-store`.
 
 This is a project-specific JSON representation using `_links`, not a HAL media type. Consumers should update their response schemas to allow these links. Error responses remain unchanged.
