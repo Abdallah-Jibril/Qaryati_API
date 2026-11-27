@@ -2,7 +2,7 @@ package ps.qaryati.api.audit.application;
 
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -21,6 +21,8 @@ import java.util.UUID;
 @Service
 public class AuditLogQueryService
 {
+    public static final int MAX_EXPORT_ROWS = 10000;
+
     private final AuditLogRepository auditLogs;
 
     public AuditLogQueryService(AuditLogRepository auditLogs)
@@ -29,10 +31,22 @@ public class AuditLogQueryService
     }
 
     @Transactional(readOnly = true)
-    public Page<AuditLogEntry> list(UUID userId, StaffRole callerRole, AuditLogSearchRequest request)
+    public Page<AuditLogEntry> list(UUID userId, StaffRole callerRole, AuditLogSearchRequest request, Pageable pageable)
     {
         UUID actorId = permittedActor(userId, callerRole, request);
-        return auditLogs.findNewest(filters(request, actorId), PageRequest.of(request.page(), request.size()));
+        return auditLogs.findNewest(filters(request, actorId), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditLogEntry> export(UUID userId, StaffRole callerRole, AuditLogSearchRequest request)
+    {
+        UUID actorId = permittedActor(userId, callerRole, request);
+        List<AuditLogEntry> entries = auditLogs.findNewest(filters(request, actorId), 0, MAX_EXPORT_ROWS + 1);
+        if (entries.size() > MAX_EXPORT_ROWS)
+        {
+            throw new AuditLogExportTooLargeException(MAX_EXPORT_ROWS);
+        }
+        return entries;
     }
 
     private UUID permittedActor(UUID userId, StaffRole callerRole, AuditLogSearchRequest request)
