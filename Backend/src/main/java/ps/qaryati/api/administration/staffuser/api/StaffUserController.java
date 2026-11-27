@@ -87,13 +87,15 @@ public class StaffUserController
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StaffUserCreatedResponse> createStaffUser(
             @Valid @RequestBody CreateStaffUserRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            HttpServletRequest servletRequest
     )
     {
         UUID adminId = UUID.fromString(jwt.getSubject());
 
-        StaffUserCreatedResponse response =
-                staffUserCommandService.createStaffUser(adminId, request);
+        StaffUserCreatedResponse response = staffUserCommandService.createStaffUser(
+                adminId, request, CorrelationIdFilter.getCorrelationId(servletRequest)
+        );
 
         URI location = URI.create("/api/v1/admin/users/" + response.id());
 

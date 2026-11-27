@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import ps.qaryati.api.audit.application.AuditLogWriter;
 import ps.qaryati.api.security.authentication.api.dto.ConfirmPasswordResetRequest;
 import ps.qaryati.api.security.authentication.domain.PasswordResetCode;
 import ps.qaryati.api.security.authentication.domain.PasswordResetCodeStatus;
@@ -24,10 +25,13 @@ import static org.mockito.Mockito.*;
 
 class PasswordResetConfirmServiceTest
 {
+    private static final String CORRELATION_ID = "confirm-reset-test";
+
     private final StaffUserRepository users = mock(StaffUserRepository.class);
     private final PasswordResetCodeRepository codes = mock(PasswordResetCodeRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final PasswordResetConfirmService service = new PasswordResetConfirmService(users, codes, encoder);
+    private final PasswordResetConfirmService service =
+            new PasswordResetConfirmService(users, codes, encoder, mock(AuditLogWriter.class));
     private final UUID userId = UUID.randomUUID();
     private StaffUser user;
     private PasswordResetCode code;
@@ -61,7 +65,7 @@ class PasswordResetConfirmServiceTest
         when(encoder.matches("012345", "code-hash")).thenReturn(true);
         when(encoder.encode("Password1!")).thenReturn("new-hash");
 
-        service.confirmPasswordReset(request("012345", "Password1!", "Password1!"));
+        service.confirmPasswordReset(request("012345", "Password1!", "Password1!"), CORRELATION_ID);
 
         assertEquals("new-hash", user.getPasswordHash());
         assertTrue(user.isPasswordSet());
@@ -87,7 +91,7 @@ class PasswordResetConfirmServiceTest
         when(encoder.matches("012345", "code-hash")).thenReturn(true);
         when(encoder.encode("Password1!")).thenReturn("new-hash");
 
-        service.confirmPasswordReset(request("012345", "Password1!", "Password1!"));
+        service.confirmPasswordReset(request("012345", "Password1!", "Password1!"), CORRELATION_ID);
 
         assertTrue(staff.isPasswordSet());
         assertEquals(role, staff.getRole());
@@ -101,7 +105,7 @@ class PasswordResetConfirmServiceTest
         ConfirmPasswordResetRequest invalid = request("999999", "Password1!", "Password1!");
         for (int i = 0; i < 5; i++)
         {
-            assertThrows(InvalidPasswordResetCodeException.class, () -> service.confirmPasswordReset(invalid));
+            assertThrows(InvalidPasswordResetCodeException.class, () -> service.confirmPasswordReset(invalid, CORRELATION_ID));
         }
         assertEquals(5, code.getFailedVerificationAttempts());
         assertEquals(PasswordResetCodeStatus.REVOKED, code.getStatus());
@@ -115,9 +119,9 @@ class PasswordResetConfirmServiceTest
         PasswordResetCode expired = new PasswordResetCode(userId, "hash", Instant.now().minusSeconds(1));
         when(codes.findByUserIdAndStatus(userId, PasswordResetCodeStatus.ACTIVE)).thenReturn(Optional.of(expired));
         ConfirmPasswordResetRequest input = request("012345", "Password1!", "Password1!");
-        assertThrows(InvalidPasswordResetCodeException.class, () -> service.confirmPasswordReset(input));
+        assertThrows(InvalidPasswordResetCodeException.class, () -> service.confirmPasswordReset(input, CORRELATION_ID));
         when(users.findByEmail("editor@example.com")).thenReturn(Optional.empty());
-        assertThrows(InvalidPasswordResetCodeException.class, () -> service.confirmPasswordReset(input));
+        assertThrows(InvalidPasswordResetCodeException.class, () -> service.confirmPasswordReset(input, CORRELATION_ID));
         verifyNoInteractions(encoder);
     }
 
@@ -127,8 +131,8 @@ class PasswordResetConfirmServiceTest
         ConfirmPasswordResetRequest mismatch = request("012345", "Password1!", "Password2!");
         String longPassword = "A1!" + "é".repeat(35);
         ConfirmPasswordResetRequest overlong = request("012345", longPassword, longPassword);
-        assertThrows(PasswordConfirmationMismatchException.class, () -> service.confirmPasswordReset(mismatch));
-        assertThrows(PasswordTooLongException.class, () -> service.confirmPasswordReset(overlong));
+        assertThrows(PasswordConfirmationMismatchException.class, () -> service.confirmPasswordReset(mismatch, CORRELATION_ID));
+        assertThrows(PasswordTooLongException.class, () -> service.confirmPasswordReset(overlong, CORRELATION_ID));
         verifyNoInteractions(users, codes, encoder);
     }
 }

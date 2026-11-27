@@ -63,10 +63,10 @@ public class AuthController
             consumes = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<PasswordResetConfirmedResponse> confirmPasswordReset(
-            @Valid @RequestBody ConfirmPasswordResetRequest request
+            @Valid @RequestBody ConfirmPasswordResetRequest request, HttpServletRequest servletRequest
     )
     {
-        passwordResetConfirmService.confirmPasswordReset(request);
+        passwordResetConfirmService.confirmPasswordReset(request, CorrelationIdFilter.getCorrelationId(servletRequest));
 
         return ResponseEntity.ok(
                 new PasswordResetConfirmedResponse(
@@ -80,10 +80,10 @@ public class AuthController
             consumes = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<PasswordResetRequestedResponse> requestPasswordReset(
-            @Valid @RequestBody RequestPasswordResetRequest request
+            @Valid @RequestBody RequestPasswordResetRequest request, HttpServletRequest servletRequest
     )
     {
-        passwordResetRequestService.requestPasswordReset(request.email());
+        passwordResetRequestService.requestPasswordReset(request.email(), CorrelationIdFilter.getCorrelationId(servletRequest));
 
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .cacheControl(CacheControl.noStore())
