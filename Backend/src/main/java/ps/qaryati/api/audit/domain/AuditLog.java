@@ -75,4 +75,14 @@ public class AuditLog
         this.metadata = metadata;
         correlationId = context.correlation();
     }
+
+    public String getAction()
+    {
+        return action;
+    }
+
+    public String getBeforeData()
+    {
+        return beforeData;
+    }
 }

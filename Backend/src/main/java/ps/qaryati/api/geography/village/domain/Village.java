@@ -37,6 +37,13 @@ public class Village extends BaseEntity
     @Column(name = "status", nullable = false, length = 30)
     private String status;
 
+    public enum AdministrativeStatus { DRAFT, PUBLISHED, ARCHIVED }
+
+    public void updateAdministrativeStatus(AdministrativeStatus administrativeStatus)
+    {
+        status = administrativeStatus.name();
+    }
+
     @Column(name = "name_origin", columnDefinition = "TEXT")
     private String nameOrigin;
 

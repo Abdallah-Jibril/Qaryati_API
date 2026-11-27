@@ -31,6 +31,7 @@ import ps.qaryati.api.administration.staffuser.application.StaffRoleChangeConfli
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
 import ps.qaryati.api.administration.villagesuggestion.application.NewVillageSuggestionReviewException;
 import ps.qaryati.api.editorial.contentrequest.application.DraftException;
+import ps.qaryati.api.administration.village.application.VillageAdministrativeStatusException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
@@ -467,6 +468,15 @@ public class GlobalExceptionHandler
         }
 
         return handleUnexpectedException(exception, request);
+    }
+
+    @ExceptionHandler(VillageAdministrativeStatusException.class)
+    public ResponseEntity<QaryatiProblem> handleVillageAdministrativeStatus(
+            VillageAdministrativeStatusException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(),
+                URI.create("https://api.qaryati.ps/problems/village-administrative-status"),
+                exception.getMessage(), exception.getErrorCode(), exception, request);
     }
 
     @ExceptionHandler(SourceNotFoundException.class)
