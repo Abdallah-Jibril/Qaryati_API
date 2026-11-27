@@ -84,6 +84,19 @@ public class VisitorSuggestion extends BaseEntity {
     @Column(name = "reviewed_at")
     private Instant reviewedAt;
 
+    public void accept(Instant now)
+    {
+        status = SuggestionStatus.ACCEPTED;
+        reviewedAt = now;
+    }
+
+    public void reject(String reason, Instant now)
+    {
+        status = SuggestionStatus.REJECTED;
+        rejectionReason = reason;
+        reviewedAt = now;
+    }
+
     /**
      * Creates a new village suggestion.
      * Every new suggestion starts with SUBMITTED status.

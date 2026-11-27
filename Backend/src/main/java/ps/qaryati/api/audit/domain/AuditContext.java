@@ -18,4 +18,9 @@ public record AuditContext(
     {
         this(editorId, StaffRole.EDITOR, null, village, request, correlation);
     }
+
+    public static AuditContext system(UUID subjectUserId, String correlation)
+    {
+        return new AuditContext(null, null, subjectUserId, null, null, correlation);
+    }
 }

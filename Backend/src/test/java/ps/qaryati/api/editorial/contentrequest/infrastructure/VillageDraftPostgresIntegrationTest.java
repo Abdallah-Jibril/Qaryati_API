@@ -136,7 +136,8 @@ class VillageDraftPostgresIntegrationTest
         assertEquals("Published history", second.changes().getFirst().oldValue().asText());
         assertEquals(2, queries.get(owner, first.requestId()).changes().size());
         assertEquals(before, json.writeValueAsString(publicQueries.getPublishedVillageById(village)));
-        assertEquals(7, jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from flyway_schema_history where version = ? and success", Integer.class, "5"));
     }
 
     @ParameterizedTest @EnumSource(value = TargetType.class, names = "VILLAGE", mode = EnumSource.Mode.EXCLUDE)

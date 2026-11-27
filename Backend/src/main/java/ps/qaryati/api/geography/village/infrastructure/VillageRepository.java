@@ -18,6 +18,12 @@ public interface VillageRepository extends Repository<Village, UUID> {
 
     Optional<Village> findById(UUID id);
 
+    Village save(Village village);
+
+    boolean existsByGovernorateIdAndArabicNameIgnoreCase(UUID governorateId, String arabicName);
+
+    boolean existsByGovernorateIdAndEnglishNameIgnoreCase(UUID governorateId, String englishName);
+
     // =========================================================
     // 1. List All Published Villages
     // =========================================================

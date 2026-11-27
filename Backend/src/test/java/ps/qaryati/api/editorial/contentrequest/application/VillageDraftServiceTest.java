@@ -3,6 +3,7 @@ package ps.qaryati.api.editorial.contentrequest.application;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 import ps.qaryati.api.audit.application.AuditLogWriter;
 import ps.qaryati.api.audit.domain.AuditContext;
@@ -12,6 +13,9 @@ import ps.qaryati.api.editorial.contentrequest.domain.*;
 import ps.qaryati.api.editorial.contentrequest.infrastructure.*;
 import ps.qaryati.api.reference.source.domain.*;
 import ps.qaryati.api.reference.source.infrastructure.*;
+import ps.qaryati.api.security.authentication.domain.StaffRole;
+import ps.qaryati.api.security.authentication.domain.StaffUser;
+import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository;
 import tools.jackson.databind.json.JsonMapper;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,6 +32,7 @@ class VillageDraftServiceTest
     private final SourceRepository sources = mock(SourceRepository.class);
     private final VillageTargetReader targets = mock(VillageTargetReader.class);
     private final AuditLogWriter audit = mock(AuditLogWriter.class);
+    private final StaffUserRepository staffUsers = mock(StaffUserRepository.class);
     private final VillageContentRequest root = new VillageContentRequest(village, owner);
     private final List<ContentChange> rows = new ArrayList<>();
     private VillageDraftService service;
@@ -37,7 +42,9 @@ class VillageDraftServiceTest
         ReflectionTestUtils.setField(root, "id", request);
         var validator = new ContentChangeValidator();
         service = new VillageDraftService(requests, changes, citations, sources, targets, validator,
-                Validation.buildDefaultValidatorFactory().getValidator(), new VillageDraftMapper(json), json, audit);
+                Validation.buildDefaultValidatorFactory().getValidator(), new VillageDraftMapper(json), json, audit, staffUsers);
+        when(staffUsers.findLockedById(owner)).thenReturn(Optional.of(
+                new StaffUser(owner, "Test Editor", "editor@example.test", "unused-hash", StaffRole.EDITOR)));
         when(requests.findByIdAndAssignedEditorId(request, owner)).thenReturn(Optional.of(root));
         when(requests.saveAndFlush(any())).thenReturn(root);
         when(requests.claimVersion(request, owner, 0)).thenAnswer(call ->
@@ -98,6 +105,15 @@ class VillageDraftServiceTest
         assertEquals("\"Second\"", old.getNewValue());
         assertEquals(1, result.draft().version());
         verify(changes, never()).save(any());
+    }
+
+    @Test void rejectsDraftCreationAfterTheEditorsRoleChanges()
+    {
+        when(staffUsers.findLockedById(owner)).thenReturn(Optional.of(
+                new StaffUser(owner, "Test Revisor", "revisor@example.test", "unused-hash", StaffRole.REVISOR)));
+        var input = payload("[]", true);
+        assertThrows(AccessDeniedException.class, () -> service.save(owner, village, input, "test"));
+        verify(requests, never()).saveAndFlush(any());
     }
 
     @Test void preservesOmittedChanges()

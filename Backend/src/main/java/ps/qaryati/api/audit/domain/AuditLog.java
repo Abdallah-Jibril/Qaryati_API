@@ -32,6 +32,8 @@ public class AuditLog
     private UUID villageId;
     @Column(name = "request_id")
     private UUID requestId;
+    @Column(name = "suggestion_id")
+    private UUID suggestionId;
     @Column(nullable = false, length = 60)
     private String action;
     @Column(nullable = false, length = 10)
@@ -57,8 +59,9 @@ public class AuditLog
         id = UUID.randomUUID();
         createdAt = occurredAt = Instant.now();
         actorUserId = context.actorUserId();
-        actorType = "STAFF_USER";
-        actorRole = context.actorRole().name();
+        boolean systemActor = actorUserId == null;
+        actorType = systemActor ? "SYSTEM" : "STAFF_USER";
+        actorRole = systemActor ? null : context.actorRole().name();
         subjectUserId = context.subjectUserId();
         villageId = context.village();
         requestId = context.request();
@@ -66,6 +69,7 @@ public class AuditLog
         outcome = "SUCCESS";
         this.entityType = event.entityType();
         this.entityId = event.entityId();
+        suggestionId = "VISITOR_SUGGESTION".equals(entityType) ? entityId : null;
         beforeData = before;
         afterData = after;
         this.metadata = metadata;
