@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.administration.alert.application.SystemAlertNotFoundException;
+import ps.qaryati.api.administration.alert.domain.SystemAlertStatusConflictException;
+import ps.qaryati.api.administration.staffuser.application.StaffAccountNotLockedException;
 import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusConflictException;
 import ps.qaryati.api.administration.staffuser.application.StaffEmailAlreadyExistsException;
 import ps.qaryati.api.administration.staffuser.application.StaffRoleChangeConflictException;
@@ -362,6 +365,22 @@ public class GlobalExceptionHandler
         );
     }
 
+    @ExceptionHandler(StaffAccountNotLockedException.class)
+    public ResponseEntity<QaryatiProblem> handleStaffAccountNotLocked(
+            StaffAccountNotLockedException exception,
+            HttpServletRequest request
+    )
+    {
+        return createProblem(
+                HttpStatus.CONFLICT,
+                URI.create("https://api.qaryati.ps/problems/staff-account-not-locked"),
+                "The staff account is not locked.",
+                "QRY-ADMIN-006",
+                exception,
+                request
+        );
+    }
+
     @ExceptionHandler(StaffAccountStatusConflictException.class)
     public ResponseEntity<QaryatiProblem> handleStaffAccountStatusConflict(
             StaffAccountStatusConflictException exception,
@@ -391,6 +410,26 @@ public class GlobalExceptionHandler
                 exception,
                 request
         );
+    }
+
+    @ExceptionHandler(SystemAlertNotFoundException.class)
+    public ResponseEntity<QaryatiProblem> handleSystemAlertNotFound(
+            SystemAlertNotFoundException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.NOT_FOUND,
+                URI.create("https://api.qaryati.ps/problems/system-alert-not-found"),
+                "No system alert exists with the provided alert ID.",
+                "QRY-ALERT-001", exception, request);
+    }
+
+    @ExceptionHandler(SystemAlertStatusConflictException.class)
+    public ResponseEntity<QaryatiProblem> handleSystemAlertStatusConflict(
+            SystemAlertStatusConflictException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.CONFLICT,
+                URI.create("https://api.qaryati.ps/problems/system-alert-status-conflict"),
+                "The requested status transition is not allowed for this alert.",
+                "QRY-ALERT-002", exception, request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
