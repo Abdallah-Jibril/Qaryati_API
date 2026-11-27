@@ -161,6 +161,12 @@ public class StaffUser extends BaseEntity
         return true;
     }
 
+    public void changeRole(StaffRole role)
+    {
+        this.role = Objects.requireNonNull(role, "role must not be null");
+        this.tokenVersion++;
+    }
+
     public void setNewPassword(String encodedPassword, Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);
