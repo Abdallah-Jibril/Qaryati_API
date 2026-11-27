@@ -12,6 +12,7 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
     VillageContentRequest saveAndFlush(VillageContentRequest request);
     Optional<VillageContentRequest> findByIdAndAssignedEditorId(UUID id, UUID editorId);
     boolean existsByAssignedEditorIdAndVillageIdAndStatus(UUID editorId, UUID villageId, String status);
+    boolean existsByAssignedEditorIdAndStatusIn(UUID editorId, Collection<String> statuses);
 
     @Query("""
             select r from VillageContentRequest r

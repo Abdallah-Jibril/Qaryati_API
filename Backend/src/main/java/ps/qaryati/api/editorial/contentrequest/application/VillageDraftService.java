@@ -2,6 +2,7 @@ package ps.qaryati.api.editorial.contentrequest.application;
 
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ps.qaryati.api.audit.application.AuditLogWriter;
@@ -12,6 +13,9 @@ import ps.qaryati.api.editorial.contentrequest.domain.*;
 import ps.qaryati.api.editorial.contentrequest.infrastructure.*;
 import ps.qaryati.api.reference.source.domain.SourceCitation;
 import ps.qaryati.api.reference.source.infrastructure.*;
+import ps.qaryati.api.security.authentication.domain.StaffRole;
+import ps.qaryati.api.security.authentication.domain.StaffUser;
+import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository;
 import ps.qaryati.api.shared.error.FieldViolation;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.ObjectNode;
@@ -36,6 +40,7 @@ public class VillageDraftService
     private final VillageDraftMapper responses;
     private final ObjectMapper json;
     private final AuditLogWriter audit;
+    private final StaffUserRepository staffUsers;
 
     private record Target(TargetType type, UUID id) {}
     private record Key(Target target, String field) {}
@@ -55,6 +60,11 @@ public class VillageDraftService
         VillageDraftSummaryResponse previous = null;
         if (created)
         {
+            // Use the same account lock as role changes before assigning new work.
+            staffUsers.findLockedById(owner)
+                    .filter(StaffUser::isActive)
+                    .filter(user -> user.getRole() == StaffRole.EDITOR)
+                    .orElseThrow(() -> new AccessDeniedException("An active editor is required."));
             targets.requireEditableVillage(villageId);
             if (requests.existsByAssignedEditorIdAndVillageIdAndStatus(owner, villageId, "DRAFT"))
                 throw DraftException.conflict("QRY-EDT-DRAFT-EXISTS");

@@ -59,8 +59,9 @@ public class AuditLog
         id = UUID.randomUUID();
         createdAt = occurredAt = Instant.now();
         actorUserId = context.actorUserId();
-        actorType = "STAFF_USER";
-        actorRole = context.actorRole().name();
+        boolean systemActor = actorUserId == null;
+        actorType = systemActor ? "SYSTEM" : "STAFF_USER";
+        actorRole = systemActor ? null : context.actorRole().name();
         subjectUserId = context.subjectUserId();
         villageId = context.village();
         requestId = context.request();
