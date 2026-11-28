@@ -27,7 +27,10 @@ import java.util.*;
 public class VillageDraftService
 {
     private static final String EXPECTED_VERSION = "expectedVersion";
+    private static final String NON_NEGATIVE_VERSION = "Version must be non-negative.";
     private static final String CONTENT_REQUEST_UPDATED = "CONTENT_REQUEST_UPDATED";
+    private static final String VILLAGE_CONTENT_REQUEST = "VILLAGE_CONTENT_REQUEST";
+    private static final String CHANGE_APPLIED = "QRY-EDT-CHANGE-APPLIED";
     private static final String NEW_VALUE_PATH = ".newValue";
 
     private final VillageContentRequestRepository requests;
@@ -54,7 +57,7 @@ public class VillageDraftService
         if ((input.requestId() == null) != (input.expectedVersion() == null))
             throw DraftException.invalid(EXPECTED_VERSION, "requestId and expectedVersion must be supplied together.");
         if (input.expectedVersion() != null && input.expectedVersion() < 0)
-            throw DraftException.invalid(EXPECTED_VERSION, "Version must be non-negative.");
+            throw DraftException.invalid(EXPECTED_VERSION, NON_NEGATIVE_VERSION);
         boolean created = input.requestId() == null;
         VillageContentRequest root;
         VillageDraftSummaryResponse previous = null;
@@ -89,14 +92,14 @@ public class VillageDraftService
         citations.flush();
         audit.write(new AuditContext(owner, villageId, root.getId(), correlation),
                 new AuditEvent(created ? "CONTENT_REQUEST_CREATED" : CONTENT_REQUEST_UPDATED,
-                        "VILLAGE_CONTENT_REQUEST", root.getId(), created ? "DRAFT_CREATED" : "DRAFT_UPDATED"),
+                        VILLAGE_CONTENT_REQUEST, root.getId(), created ? "DRAFT_CREATED" : "DRAFT_UPDATED"),
                 before, responses.draft(root, current, refs));
         return new SaveResult(created, responses.draft(root, current, refs));
     }
 
     public VillageDraftResponse remove(UUID owner, UUID requestId, UUID changeId, long version, String correlation)
     {
-        if (version < 0) throw DraftException.invalid(EXPECTED_VERSION, "Version must be non-negative.");
+        if (version < 0) throw DraftException.invalid(EXPECTED_VERSION, NON_NEGATIVE_VERSION);
         VillageContentRequest root = owned(owner, requestId);
         VillageDraftQueryService.requireDraft(root);
         targets.requireEditableVillage(root.getVillageId());
@@ -106,7 +109,7 @@ public class VillageDraftService
         List<ContentChange> current = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
         ContentChange change = current.stream().filter(c -> changeId.equals(c.getId())).findFirst()
                 .orElseThrow(DraftException::notFound);
-        if (change.getAppliedAt() != null) throw DraftException.conflict("QRY-EDT-CHANGE-APPLIED");
+        if (change.getAppliedAt() != null) throw DraftException.conflict(CHANGE_APPLIED);
         List<SourceCitation> refs = loadCitations(current);
         var before = snapshot(previous, current, refs);
         cancel(owner, root, change, current, refs, "CHANGE_REMOVED", correlation);
@@ -114,9 +117,38 @@ public class VillageDraftService
         citations.flush();
         var after = responses.draft(root, current, refs);
         audit.write(new AuditContext(owner, root.getVillageId(), requestId, correlation),
-                new AuditEvent(CONTENT_REQUEST_UPDATED, "VILLAGE_CONTENT_REQUEST", requestId, "DRAFT_UPDATED"),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, "DRAFT_UPDATED"),
                 before, after);
         return after;
+    }
+
+    public void deleteDraft(UUID owner, UUID requestId, long version, String correlation)
+    {
+        if (version < 0) throw DraftException.invalid(EXPECTED_VERSION, NON_NEGATIVE_VERSION);
+        // EDT-05 specifies 403 for another editor; EDT-04 intentionally keeps its 404 policy.
+        VillageContentRequest root = requests.findById(requestId).orElseThrow(DraftException::notFound);
+        if (!owner.equals(root.getAssignedEditorId()))
+            throw new DraftException(org.springframework.http.HttpStatus.FORBIDDEN,
+                    "QRY-EDT-FORBIDDEN", "Editor does not own this draft.");
+        VillageDraftQueryService.requireDraft(root);
+        if (!owner.equals(root.getCreatedByStaffId()))
+            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
+        if (root.getCurrentReviewCycle() != 0 || requests.hasReviewHistory(requestId))
+            throw DraftException.conflict("QRY-EDT-REVIEW-HISTORY");
+        var previous = responses.summary(root);
+        claim(owner, requestId, version);
+        root = owned(owner, requestId);
+        var current = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
+        if (current.stream().anyMatch(c -> c.getAppliedAt() != null))
+            throw DraftException.conflict(CHANGE_APPLIED);
+        var before = snapshot(previous, current, loadCitations(current));
+        // The deleted request cannot remain an FK target. entity_id retains its UUID.
+        audit.write(new AuditContext(owner, StaffRole.EDITOR,
+                        null, root.getVillageId(), null, correlation),
+                new AuditEvent("CONTENT_REQUEST_DELETED", VILLAGE_CONTENT_REQUEST, requestId, "DRAFT_DELETED"),
+                before, null);
+        if (requests.deleteClaimed(requestId, owner, root.getVersion()) != 1)
+            throw DraftException.conflict("QRY-EDT-STALE-VERSION");
     }
 
     private VillageContentRequest owned(UUID owner, UUID id)
@@ -157,7 +189,7 @@ public class VillageDraftService
             this.current = current;
             for (ContentChange change : current)
             {
-                if (change.getAppliedAt() != null) throw DraftException.conflict("QRY-EDT-CHANGE-APPLIED");
+                if (change.getAppliedAt() != null) throw DraftException.conflict(CHANGE_APPLIED);
                 existing.put(key(change), change);
             }
         }

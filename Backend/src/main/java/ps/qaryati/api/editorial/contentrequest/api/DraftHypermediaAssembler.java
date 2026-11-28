@@ -80,6 +80,9 @@ public class DraftHypermediaAssembler
         if (access.updatable(villageId, version))
             link(links, "update", path("/api/v1/editor/villages/{id}")
                     .buildAndExpand(villageId).toUriString(), "PATCH");
+        if (access.deletable(version))
+            link(links, "delete", path(DRAFTS + "/{id}")
+                    .queryParam("expectedVersion", version).buildAndExpand(requestId).toUriString(), "DELETE");
         return links;
     }
 

@@ -41,6 +41,7 @@ preserved. Service DTOs and audit snapshots do not contain navigation metadata.
 | `drafts` | GET | Same eligibility; `/api/v1/editor/drafts` |
 | `village` | GET | Same eligibility and published village; existing `/api/v1/geography/villages/{villageId}` |
 | `update` | PATCH | Same eligibility, published village, matching returned/database version, and no applied changes; `/api/v1/editor/villages/{villageId}` |
+| Draft `delete` | DELETE | Owned and editor-created, never-submitted `DRAFT` of type `UPDATE_VILLAGE`, zero review-cycle counter, no review-cycle rows or applied changes, matching returned/database version; includes current `expectedVersion` |
 | Change `removeChange` | DELETE | Same eligibility, published village, matching version, and this change is not applied; includes requestId, changeId and current expectedVersion |
 | Collection `self`, `prev`, `next` | GET | Preserve `villageId`, `size` and the appropriate `page`; omit unavailable neighbors and pages beyond 10000 |
 
@@ -56,6 +57,9 @@ disappear; other proposals and citations remain. A stale version still returns
 409 (`QRY-EDT-STALE-VERSION`). Links are snapshots; clients must handle later
 ownership/workflow/version changes and reload `self` before retrying.
 
-No submission, review, withdrawal, resubmission or whole-draft deletion links are
-introduced. See [EDT04_API_TESTING.md](EDT04_API_TESTING.md) for exact Apidog
+No submission, review, withdrawal or resubmission links are introduced. See [EDT04_API_TESTING.md](EDT04_API_TESTING.md) for exact Apidog
 requests, bodies, expected responses and safe isolated test instructions.
+
+## EDT-05: delete draft
+
+`DELETE /api/v1/editor/drafts/{requestId}?expectedVersion={version}` returns HTTP 204 with no body. The integrated draft assembler adds `delete` to eligible detail and list items and refreshes its version after saves and change removals. The service independently enforces ownership, never-submitted status, optimistic locking and audit preservation. See [EDT05_API_TESTING.md](EDT05_API_TESTING.md).
