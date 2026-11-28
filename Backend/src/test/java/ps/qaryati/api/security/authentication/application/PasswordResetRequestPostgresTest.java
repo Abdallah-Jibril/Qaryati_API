@@ -24,6 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 class PasswordResetRequestPostgresTest extends PostgresIntegrationTest
 {
+    private static final String CORRELATION_ID = "reset-request-integration";
+
     @Autowired private PasswordResetRequestService service;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private WebApplicationContext context;
@@ -49,7 +51,7 @@ class PasswordResetRequestPostgresTest extends PostgresIntegrationTest
                 values (?, ?, 'old-hash', 'ACTIVE', now() - interval '3 minutes', now() + interval '17 minutes')
                 """, UUID.randomUUID(), userId);
 
-        service.requestPasswordReset(email);
+        service.requestPasswordReset(email, CORRELATION_ID);
 
         assertEquals(1, countCodes("ACTIVE"));
         assertEquals(1, countCodes("REVOKED"));
@@ -66,8 +68,8 @@ class PasswordResetRequestPostgresTest extends PostgresIntegrationTest
         try (var executor = Executors.newFixedThreadPool(2))
         {
             CountDownLatch start = new CountDownLatch(1);
-            var first = executor.submit(() -> { start.await(); service.requestPasswordReset(email); return null; });
-            var second = executor.submit(() -> { start.await(); service.requestPasswordReset(email); return null; });
+            var first = executor.submit(() -> { start.await(); service.requestPasswordReset(email, CORRELATION_ID); return null; });
+            var second = executor.submit(() -> { start.await(); service.requestPasswordReset(email, CORRELATION_ID); return null; });
             start.countDown();
             first.get(30, TimeUnit.SECONDS);
             second.get(30, TimeUnit.SECONDS);
@@ -77,6 +79,9 @@ class PasswordResetRequestPostgresTest extends PostgresIntegrationTest
         assertEquals(0, countCodes("REVOKED"));
         assertEquals(1, jdbc.queryForObject("select count(*) from password_reset_codes where user_id = ?",
                 Integer.class, userId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from audit_logs where action = 'PASSWORD_RESET_REQUESTED' and subject_user_id = ?
+                """, Integer.class, userId));
     }
 
     @Test

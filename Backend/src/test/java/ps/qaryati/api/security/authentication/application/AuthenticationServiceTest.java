@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import ps.qaryati.api.administration.alert.application.SystemAlertService;
+import ps.qaryati.api.audit.application.AuditLogWriter;
 import ps.qaryati.api.security.authentication.api.dto.LoginRequest;
 import ps.qaryati.api.security.authentication.api.dto.LoginResponse;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
@@ -44,6 +45,8 @@ class AuthenticationServiceTest
 
     @Mock
     private SystemAlertService alerts;
+    @Mock
+    private AuditLogWriter audit;
 
     private AuthenticationService authenticationService;
 
@@ -54,7 +57,8 @@ class AuthenticationServiceTest
                 staffUserRepository,
                 passwordEncoder,
                 jwtTokenService,
-                alerts
+                alerts,
+                audit
         );
     }
 

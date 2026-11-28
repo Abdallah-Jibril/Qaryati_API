@@ -3,6 +3,9 @@ package ps.qaryati.api.security.authentication.application;
 import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import ps.qaryati.api.audit.application.AuditLogWriter;
+import ps.qaryati.api.audit.domain.AuditContext;
+import ps.qaryati.api.audit.domain.AuditEvent;
 import ps.qaryati.api.security.authentication.domain.PasswordResetCode;
 import ps.qaryati.api.security.authentication.domain.PasswordResetCodeStatus;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
@@ -23,22 +26,25 @@ public class PasswordResetRequestService
     private final PasswordResetCodeRepository resetCodeRepository;
     private final PasswordSetupService passwordSetupService;
     private final PasswordEncoder passwordEncoder;
+    private final AuditLogWriter audit;
 
     public PasswordResetRequestService(
             StaffUserRepository staffUserRepository,
             PasswordResetCodeRepository resetCodeRepository,
             PasswordSetupService passwordSetupService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            AuditLogWriter audit
     )
     {
         this.staffUserRepository = staffUserRepository;
         this.resetCodeRepository = resetCodeRepository;
         this.passwordSetupService = passwordSetupService;
         this.passwordEncoder = passwordEncoder;
+        this.audit = audit;
     }
 
     @Transactional
-    public void requestPasswordReset(String email)
+    public void requestPasswordReset(String email, String correlationId)
     {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         Optional<StaffUser> staffUser = staffUserRepository.findByEmail(normalizedEmail);
@@ -72,6 +78,9 @@ public class PasswordResetRequestService
         }
 
         passwordSetupService.scheduleInitialPasswordSetup(user.getId());
+        audit.write(AuditContext.system(user.getId(), correlationId),
+                new AuditEvent("PASSWORD_RESET_REQUESTED", "STAFF_USER", user.getId(), "RESET_CODE_SCHEDULED"),
+                null, null);
     }
 
     private void performDummyHash()
