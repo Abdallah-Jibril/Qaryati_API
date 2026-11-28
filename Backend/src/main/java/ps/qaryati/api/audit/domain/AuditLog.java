@@ -66,7 +66,7 @@ public class AuditLog
         villageId = context.village();
         requestId = context.request();
         this.action = event.action();
-        outcome = "SUCCESS";
+        outcome = event.outcome().name();
         this.entityType = event.entityType();
         this.entityId = event.entityId();
         suggestionId = "VISITOR_SUGGESTION".equals(entityType) ? entityId : null;

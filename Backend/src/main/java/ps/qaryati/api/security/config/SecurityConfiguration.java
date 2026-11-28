@@ -155,6 +155,9 @@ public class SecurityConfiguration
                             // Revisor endpoints
                             .requestMatchers("/api/v1/revisor/**").hasRole("REVISOR")
 
+                            // Audit logs are shared by staff roles.
+                            .requestMatchers("/api/v1/audit-logs/**").hasAnyRole("ADMIN", "EDITOR", "REVISOR")
+
                             // All remaining endpoints require authentication
 
                             .anyRequest().authenticated()
