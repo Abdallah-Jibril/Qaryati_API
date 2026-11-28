@@ -40,6 +40,7 @@ import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentAuthorizationException;
 import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentNotFoundException;
 import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentStateException;
+import ps.qaryati.api.review.reviewcycle.application.ReviewCycleException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
@@ -56,6 +57,15 @@ import java.util.UUID;
 @RestControllerAdvice
 public class GlobalExceptionHandler
 {
+    @ExceptionHandler(ReviewCycleException.class)
+    public ResponseEntity<QaryatiProblem> handleReviewCycle(
+            ReviewCycleException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(),
+                URI.create("https://api.qaryati.ps/problems/review-cycle"),
+                exception.getMessage(), exception.getCode(), exception, request);
+    }
+
     private static final URI CITATION_ASSESSMENT_TYPE =
             URI.create("https://api.qaryati.ps/problems/citation-assessment");
 
