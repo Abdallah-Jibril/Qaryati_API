@@ -3,6 +3,8 @@
 Successful responses from the staff authentication and administration endpoints include a `_links` object. Each link has a relative `href` and the HTTP `method` used to follow it. These additions preserve the existing response fields and status codes. Links do not replace authorization: protected endpoints still require the correct access token and role.
 
 - `GET /api/v1/geography/governorates`: each governorate includes `villages`, a link to the published village list filtered by its ID. The response remains an array, including when it is empty.
+- `GET /api/v1/geography/villages/{id}` includes `self` and, when coordinates are available, `nearby` centered on that village by ID.
+- `GET /api/v1/geography/villages/nearby` accepts either `villageId` or both `latitude` and `longitude`. A village-centered search excludes the selected village. `self`, `prev`, and `next` preserve the selected search center, radius, and page size. Each result links to its published village details. The response includes `Cache-Control: no-store`.
 - `POST /api/v1/auth/login`: an admin receives a `staffUsers` link; editors and revisors receive a `governorates` link. The credentials and token are never included in link URLs.
 - `POST /api/v1/auth/password-reset/request`: `confirm` points to the code confirmation endpoint using `POST`. The response is generic and must not be cached.
 - `POST /api/v1/auth/password-reset/confirm`: `login` points to the login endpoint using `POST`.
