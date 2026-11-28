@@ -1,0 +1,331 @@
+openapi: 3.0.3
+info:
+  title: Qaryati Revisor Review Queue API
+  version: 1.0.0
+  description: OpenAPI contract for retrieving the authenticated Revisor's assigned review queue.
+paths:
+  /api/v1/revisor/review-requests:
+    get:
+      tags:
+        - Revisor Review Queue
+      summary: Retrieve assigned review requests
+      description: >-
+        Returns the current IN_REVIEW cycles for PENDING_REVIEW requests assigned to the
+        authenticated Revisor. Results are ordered by submission time and then deterministically
+        by review-cycle ID in the selected direction.
+      operationId: getRevisorReviewQueue
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 10000
+            default: 0
+          example: 0
+        - name: size
+          in: query
+          description: Number of review requests per page.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+        - name: sort
+          in: query
+          description: Submission-time ordering applied to the queue.
+          required: false
+          schema:
+            $ref: '#/components/schemas/ReviewQueueSort'
+          example: NEWEST
+      responses:
+        '200':
+          $ref: '#/components/responses/ReviewQueueRetrieved'
+        '400':
+          $ref: '#/components/responses/InvalidReviewQueueParameters'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/RevisorAccessRequired'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Qaryati Bearer access token for a staff user with the REVISOR role.
+  schemas:
+    ReviewQueueSort:
+      type: string
+      enum:
+        - NEWEST
+        - OLDEST
+      default: NEWEST
+    ReviewQueueItemResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - reviewCycleId
+        - cycleNumber
+        - villageId
+        - villageArabicName
+        - villageEnglishName
+        - requestType
+        - title
+        - submittedAt
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        reviewCycleId:
+          type: string
+          format: uuid
+        cycleNumber:
+          type: integer
+          format: int32
+        villageId:
+          type: string
+          format: uuid
+        villageArabicName:
+          type: string
+        villageEnglishName:
+          type: string
+        requestType:
+          type: string
+        title:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+      example:
+        requestId: 2d40d27a-b78f-4ccb-9e20-e5899b535641
+        reviewCycleId: 16634387-658e-453d-b519-bd5c117a029f
+        cycleNumber: 1
+        villageId: a232210d-88fa-4973-9ad6-920ad7a3021e
+        villageArabicName: بيت دجن
+        villageEnglishName: Bayt Dajan
+        requestType: UPDATE_VILLAGE
+        title: Update village history
+        submittedAt: '2026-11-28T12:30:00Z'
+    ReviewQueuePageResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+        - sort
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewQueueItemResponse'
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Zero-based page index returned by the request.
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int32
+          minimum: 0
+        sort:
+          $ref: '#/components/schemas/ReviewQueueSort'
+    FieldViolation:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+        - code
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+        code:
+          type: string
+    QaryatiProblem:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - errorCode
+        - timestamp
+        - correlationId
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errorCode:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+        fieldErrors:
+          type: array
+          description: Present only when validation supplies field-level violations.
+          items:
+            $ref: '#/components/schemas/FieldViolation'
+  responses:
+    ReviewQueueRetrieved:
+      description: Review queue retrieved successfully.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReviewQueuePageResponse'
+          example:
+            content:
+              - requestId: 2d40d27a-b78f-4ccb-9e20-e5899b535641
+                reviewCycleId: 16634387-658e-453d-b519-bd5c117a029f
+                cycleNumber: 1
+                villageId: a232210d-88fa-4973-9ad6-920ad7a3021e
+                villageArabicName: بيت دجن
+                villageEnglishName: Bayt Dajan
+                requestType: UPDATE_VILLAGE
+                title: Update village history
+                submittedAt: '2026-11-28T12:30:00Z'
+            page: 0
+            size: 20
+            totalElements: 1
+            totalPages: 1
+            sort: NEWEST
+    InvalidReviewQueueParameters:
+      description: One or more review queue query parameters are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          examples:
+            constraintViolation:
+              summary: Pagination constraint violation
+              value:
+                type: https://api.qaryati.ps/problems/validation-error
+                title: Bad Request
+                status: 400
+                detail: Request validation failed.
+                instance: /api/v1/revisor/review-requests
+                errorCode: QRY-VAL-001
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+                fieldErrors:
+                  - field: queue.page
+                    message: must be greater than or equal to 0
+                    code: Min
+            invalidSort:
+              summary: Unsupported sort value
+              value:
+                type: https://api.qaryati.ps/problems/validation-error
+                title: Bad Request
+                status: 400
+                detail: The provided parameter has an invalid value.
+                instance: /api/v1/revisor/review-requests
+                errorCode: QRY-VAL-001
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    AuthenticationRequired:
+      description: A valid Bearer access token is required.
+      headers:
+        WWW-Authenticate:
+          description: Authentication scheme required by the endpoint.
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/authentication-required
+            title: Unauthorized
+            status: 401
+            detail: A valid Bearer access token is required.
+            instance: /api/v1/revisor/review-requests
+            errorCode: QRY-AUTH-004
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    RevisorAccessRequired:
+      description: The authenticated staff user does not have the REVISOR role.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/admin-access-required
+            title: Forbidden
+            status: 403
+            detail: You do not have permission to access this resource.
+            instance: /api/v1/revisor/review-requests
+            errorCode: QRY-AUTH-005
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    InternalServerError:
+      description: An unexpected internal error occurred.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/internal-server-error
+            title: Internal Server Error
+            status: 500
+            detail: An unexpected error occurred while processing the request.
+            instance: /api/v1/revisor/review-requests
+            errorCode: QRY-SYS-001
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    ServiceUnavailable:
+      description: Database access or transaction creation is temporarily unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/service-unavailable
+            title: Service Unavailable
+            status: 503
+            detail: The requested service is temporarily unavailable.
+            instance: /api/v1/revisor/review-requests
+            errorCode: QRY-SVC-001
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
