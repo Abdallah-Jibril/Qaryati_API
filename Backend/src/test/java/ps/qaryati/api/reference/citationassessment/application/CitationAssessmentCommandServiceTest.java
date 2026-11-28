@@ -2,6 +2,10 @@ package ps.qaryati.api.reference.citationassessment.application;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import ps.qaryati.api.audit.application.AuditLogWriter;
 import ps.qaryati.api.reference.citationassessment.api.dto.AssessCitationRequest;
 import ps.qaryati.api.reference.citationassessment.api.dto.CitationAssessmentDetailResponse;
@@ -75,9 +79,23 @@ class CitationAssessmentCommandServiceTest
                 () -> service.assess(revisor, citationId, request, "correlation")).getCode());
     }
 
-    @Test void rejectionRequiresMeaningfulNote()
+    @ParameterizedTest
+    @NullSource
+    @EnumSource(value = EvidenceStatus.class, names = "PENDING")
+    void onlyAcceptanceAndRejectionAreValidDecisions(EvidenceStatus decision)
     {
-        AssessCitationRequest request = new AssessCitationRequest(EvidenceStatus.REJECTED, " ");
+        AssessCitationRequest request = new AssessCitationRequest(decision, null);
+        assertEquals("QRY-REF-004", assertThrows(CitationAssessmentStateException.class,
+                () -> service.assess(revisor, citationId, request, "correlation")).getCode());
+        verifyNoInteractions(citations, audit);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = " ")
+    void rejectionRequiresMeaningfulNote(String note)
+    {
+        AssessCitationRequest request = new AssessCitationRequest(EvidenceStatus.REJECTED, note);
         assertEquals("QRY-REF-005", assertThrows(CitationAssessmentStateException.class,
                 () -> service.assess(revisor, citationId, request, "correlation")).getCode());
         verifyNoInteractions(citations);

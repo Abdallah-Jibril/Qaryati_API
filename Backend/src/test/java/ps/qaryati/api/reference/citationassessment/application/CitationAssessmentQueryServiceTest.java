@@ -45,4 +45,15 @@ class CitationAssessmentQueryServiceTest
                 new CitationAssessmentContext(UUID.randomUUID(), UUID.randomUUID(), "PENDING_REVIEW", UUID.randomUUID())));
         assertThrows(CitationAssessmentAuthorizationException.class, () -> service.get(revisor, citation));
     }
+
+    @Test void assignedRevisorCannotReadAssessmentForAClosedRequest()
+    {
+        when(repository.findContext(citation)).thenReturn(Optional.of(
+                new CitationAssessmentContext(UUID.randomUUID(), UUID.randomUUID(), "CLOSED", revisor)));
+
+        CitationAssessmentStateException exception = assertThrows(CitationAssessmentStateException.class,
+                () -> service.get(revisor, citation));
+        assertEquals("QRY-REF-006", exception.getCode());
+        verify(repository, never()).findAssignedById(revisor, citation);
+    }
 }

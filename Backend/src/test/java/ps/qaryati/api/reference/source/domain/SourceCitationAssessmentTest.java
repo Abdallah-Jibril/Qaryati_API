@@ -1,6 +1,9 @@
 package ps.qaryati.api.reference.source.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import java.time.Instant;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,6 +53,26 @@ class SourceCitationAssessmentTest
         assertAll(() -> assertEquals(EvidenceStatus.PENDING, citation.getEvidenceStatus()),
                 () -> assertNull(citation.getAssessedBy()), () -> assertNull(citation.getAssessmentNote()),
                 () -> assertNull(citation.getAssessedAt()));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @EnumSource(value = EvidenceStatus.class, names = "PENDING")
+    void incompleteDecisionLeavesCitationPending(EvidenceStatus decision)
+    {
+        SourceCitation citation = citation();
+
+        assertThrows(IllegalArgumentException.class, () -> citation.assess(decision, revisor, null, now));
+        assertEquals(EvidenceStatus.PENDING, citation.getEvidenceStatus());
+    }
+
+    @Test void assessmentRequiresBothReviewerAndTime()
+    {
+        SourceCitation citation = citation();
+
+        assertThrows(IllegalArgumentException.class, () -> citation.assess(EvidenceStatus.ACCEPTED, null, null, now));
+        assertThrows(IllegalArgumentException.class, () -> citation.assess(EvidenceStatus.ACCEPTED, revisor, null, null));
+        assertEquals(EvidenceStatus.PENDING, citation.getEvidenceStatus());
     }
 
     private static SourceCitation citation()

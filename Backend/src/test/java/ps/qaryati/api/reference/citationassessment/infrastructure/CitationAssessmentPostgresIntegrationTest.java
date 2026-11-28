@@ -5,6 +5,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import ps.qaryati.api.PostgresIntegrationTest;
 import ps.qaryati.api.reference.citationassessment.api.dto.AssessCitationRequest;
 import ps.qaryati.api.reference.citationassessment.application.*;
@@ -12,13 +16,21 @@ import ps.qaryati.api.reference.source.domain.EvidenceStatus;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 class CitationAssessmentPostgresIntegrationTest extends PostgresIntegrationTest
 {
+    private static final String CITATIONS_PATH = "/api/v1/revisor/source-citations";
+
     @Autowired JdbcTemplate jdbc;
     @Autowired CitationAssessmentQueryRepository queries;
     @Autowired CitationAssessmentCommandService commands;
+    @Autowired WebApplicationContext webContext;
     private UUID revisor, otherRevisor, citation, request;
 
     @BeforeEach void seed()
@@ -77,6 +89,33 @@ class CitationAssessmentPostgresIntegrationTest extends PostgresIntegrationTest
                 () -> assertEquals("It does not support the value.", row.get("assessment_note")),
                 () -> assertEquals("REVISOR", jdbc.queryForObject(
                         "select actor_role from audit_logs where entity_id=?", String.class, citation)));
+    }
+
+    @Test void assignedRevisorCanReadTheQueueAndAnAddedRecordsCitation() throws Exception
+    {
+        jdbc.update("""
+                update content_changes
+                set operation = 'ADD', target_type = 'HISTORICAL_EVENT', target_record_id = null,
+                    field_name = null, old_value = null, new_value = '{"title":"Recorded event"}'::jsonb
+                where request_id = ?
+                """, request);
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        var identity = jwt().jwt(token -> token.subject(revisor.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_REVISOR"));
+
+        mvc.perform(get(CITATIONS_PATH).with(identity))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].citationId").value(citation.toString()))
+                .andExpect(jsonPath("$.content[0].evidenceStatus").value("PENDING"))
+                .andExpect(jsonPath("$.content[0].source.type").value("BOOK"));
+
+        mvc.perform(get(CITATIONS_PATH + "/{citationId}", citation).with(identity))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.citationId").value(citation.toString()))
+                .andExpect(jsonPath("$.operation").value("ADD"))
+                .andExpect(jsonPath("$.oldValue").isEmpty())
+                .andExpect(jsonPath("$.newValue.title").value("Recorded event"));
     }
 
     @Test void databaseLifecycleConstraintRejectsIncompleteAssessment()

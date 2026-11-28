@@ -1,6 +1,8 @@
 package ps.qaryati.api.reference.citationassessment.api;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockServletContext;
@@ -22,6 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -180,6 +183,28 @@ class CitationAssessmentControllerTest
                         .header("Authorization", bearer("REVISOR")).contentType("application/json")
                         .content("{\"evidenceStatus\":\"REJECTED\",\"assessmentNote\":\"   \"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"evidenceStatus\":\"REJECTED\"}"})
+    void incompleteAssessmentBodyIsRejectedBeforeReachingService(String body) throws Exception
+    {
+        mvc.perform(put("/api/v1/revisor/source-citations/{citationId}/assessment", citation)
+                        .header("Authorization", bearer("REVISOR")).contentType("application/json")
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        verifyNoInteractions(commands);
+    }
+
+    @Test void withoutStaffSubjectTheControllerDoesNotQueryCitations()
+    {
+        CitationAssessmentController controller = context.getBean(CitationAssessmentController.class);
+        Jwt withoutSubject = mock(Jwt.class);
+
+        assertThrows(CitationAssessmentAuthorizationException.class, () -> controller.get(null, citation));
+        assertThrows(CitationAssessmentAuthorizationException.class, () -> controller.get(withoutSubject, citation));
+        verifyNoInteractions(queries);
     }
 
     private String bearer(String role)
