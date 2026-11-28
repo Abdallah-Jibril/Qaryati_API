@@ -17,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.geography.infrastructure.PublicGeographyRevisionRepository;
+import ps.qaryati.api.geography.infrastructure.PublicGeographyRevisionRepository.PublishedVillageRevision;
 import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.domain.Village;
@@ -40,6 +42,9 @@ class VillageQueryServiceTest {
 
     @Mock
     private VillageNameRepository villageNames;
+
+    @Mock
+    private PublicGeographyRevisionRepository revisions;
 
     @InjectMocks
     private VillageQueryService villageQueryService;
@@ -162,6 +167,8 @@ class VillageQueryServiceTest {
 
         UUID villageId = village.getId();
 
+        when(revisions.findPublishedVillageRevision(villageId))
+                .thenReturn(Optional.of(new PublishedVillageRevision(villageId, "current village revision")));
         when(villageRepository.findByIdAndStatus(villageId, "PUBLISHED"))
                 .thenReturn(Optional.of(village));
 
@@ -186,6 +193,8 @@ class VillageQueryServiceTest {
         assertEquals("Beita Municipality", result.localAuthorityName());
         assertEquals("MUNICIPALITY", result.localAuthorityType());
 
+        assertSame(result, villageQueryService.getPublishedVillageById(villageId));
+        verify(revisions, times(2)).findPublishedVillageRevision(villageId);
         verify(villageRepository)
                 .findByIdAndStatus(villageId, "PUBLISHED");
     }
@@ -195,7 +204,7 @@ class VillageQueryServiceTest {
 
         UUID villageId = UUID.randomUUID();
 
-        when(villageRepository.findByIdAndStatus(villageId, "PUBLISHED"))
+        when(revisions.findPublishedVillageRevision(villageId))
                 .thenReturn(Optional.empty());
 
         ResponseStatusException exception =
@@ -206,8 +215,7 @@ class VillageQueryServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
 
-        verify(villageRepository)
-                .findByIdAndStatus(villageId, "PUBLISHED");
+        verify(revisions).findPublishedVillageRevision(villageId);
     }
 
     @Test
@@ -219,7 +227,7 @@ class VillageQueryServiceTest {
                 village, "status", "DRAFT"
         );
 
-        when(villageRepository.findByIdAndStatus(villageId, "PUBLISHED"))
+        when(revisions.findPublishedVillageRevision(villageId))
                 .thenReturn(Optional.empty());
 
         ResponseStatusException exception =
@@ -230,8 +238,7 @@ class VillageQueryServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
 
-        verify(villageRepository)
-                .findByIdAndStatus(villageId, "PUBLISHED");
+        verify(revisions).findPublishedVillageRevision(villageId);
     }
 
     @ParameterizedTest

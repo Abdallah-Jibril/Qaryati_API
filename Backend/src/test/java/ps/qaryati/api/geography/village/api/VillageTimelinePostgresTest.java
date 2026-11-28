@@ -7,14 +7,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import ps.qaryati.api.PostgresIntegrationTest;
+import ps.qaryati.api.geography.village.infrastructure.HistoricalEventRepository;
 
 import java.util.UUID;
 
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,6 +35,7 @@ class VillageTimelinePostgresTest extends PostgresIntegrationTest
 
     @Autowired private WebApplicationContext context;
     @Autowired private JdbcTemplate jdbc;
+    @MockitoSpyBean private HistoricalEventRepository historicalEvents;
     private MockMvc mvc;
 
     @BeforeEach
@@ -70,6 +74,11 @@ class VillageTimelinePostgresTest extends PostgresIntegrationTest
                 .andExpect(jsonPath("$._links.self.method").value("GET"))
                 .andExpect(jsonPath("$._links.village.href").value(VILLAGES + villageId))
                 .andExpect(jsonPath("$._links.village.method").value("GET"));
+
+        mvc.perform(get(ROUTE, villageId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.events.length()").value(3));
+        verify(historicalEvents).findAllByVillageIdOrderByStartYearAscIdAsc(villageId);
     }
 
     @Test

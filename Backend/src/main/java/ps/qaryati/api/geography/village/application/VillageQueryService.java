@@ -1,14 +1,19 @@
 package ps.qaryati.api.geography.village.application;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import ps.qaryati.api.geography.infrastructure.PublicGeographyRevisionRepository;
+import ps.qaryati.api.geography.infrastructure.PublicGeographyRevisionRepository.PublishedVillageRevision;
 import ps.qaryati.api.geography.village.api.dto.NearbyVillageRequest;
 import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
@@ -18,6 +23,7 @@ import ps.qaryati.api.geography.village.infrastructure.VillageRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -34,10 +40,17 @@ public class VillageQueryService {
 
     private final VillageRepository villageRepository;
     private final VillageNameRepository villageNames;
+    private final PublicGeographyRevisionRepository revisions;
+    private final Cache<PublishedVillageRevision, VillageDetailsResponse> detailsCache = Caffeine.newBuilder()
+            .maximumSize(512)
+            .expireAfterWrite(Duration.ofMinutes(5))
+            .build();
 
-    public VillageQueryService(VillageRepository villageRepository, VillageNameRepository villageNames) {
+    public VillageQueryService(VillageRepository villageRepository, VillageNameRepository villageNames,
+                               PublicGeographyRevisionRepository revisions) {
         this.villageRepository = villageRepository;
         this.villageNames = villageNames;
+        this.revisions = revisions;
     }
 
     // =========================================================
@@ -101,17 +114,21 @@ public class VillageQueryService {
     // PR #10
     // =========================================================
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VillageDetailsResponse getPublishedVillageById(UUID id) {
-        return VillageMapper.toDetails(requirePublishedVillage(id));
+        PublishedVillageRevision revision = revisions.findPublishedVillageRevision(id)
+                .orElseThrow(VillageQueryService::villageNotFound);
+        return detailsCache.get(revision, version -> VillageMapper.toDetails(requirePublishedVillage(version.villageId())));
     }
 
     private Village requirePublishedVillage(UUID id) {
         return villageRepository
                 .findByIdAndStatus(id, PUBLISHED_STATUS)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Village not found"
-                ));
+                .orElseThrow(VillageQueryService::villageNotFound);
+    }
+
+    private static ResponseStatusException villageNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Village not found");
     }
 
     public Page<NearbyVillage> findNearbyVillages(NearbyVillageRequest request) {
