@@ -50,7 +50,7 @@ public class CitationAssessmentController
             if (jwt == null || jwt.getSubject() == null) throw new IllegalArgumentException();
             return UUID.fromString(jwt.getSubject());
         }
-        catch (IllegalArgumentException exception)
+        catch (IllegalArgumentException _)
         {
             throw new CitationAssessmentAuthorizationException();
         }

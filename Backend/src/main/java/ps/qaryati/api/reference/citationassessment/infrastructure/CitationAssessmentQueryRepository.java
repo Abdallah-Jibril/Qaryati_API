@@ -19,7 +19,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class CitationAssessmentQueryRepository
 {
-    private static final String SELECT = """
+    private static final String FIND_ASSIGNED = """
             SELECT sc.id citation_id, sc.created_at citation_created_at, sc.updated_at citation_updated_at,
                    r.id request_id, r.village_id, r.status request_status,
                    cc.id content_change_id, cc.operation, cc.target_type, cc.target_record_id,
@@ -35,6 +35,38 @@ public class CitationAssessmentQueryRepository
             JOIN village_content_requests r ON r.id = cc.request_id
             JOIN review_cycles rc ON rc.request_id = r.id
                  AND rc.cycle_number = r.current_review_cycle AND rc.status = 'IN_REVIEW'
+            WHERE rc.reviewer_id = ? AND r.status = 'PENDING_REVIEW' AND sc.evidence_status = ?
+            ORDER BY sc.created_at ASC, sc.id ASC
+            LIMIT ? OFFSET ?
+            """;
+
+    private static final String COUNT_ASSIGNED = """
+            SELECT COUNT(*)
+            FROM source_citations sc
+            JOIN content_changes cc ON cc.id = sc.content_change_id
+            JOIN village_content_requests r ON r.id = cc.request_id
+            JOIN review_cycles rc ON rc.request_id = r.id
+                 AND rc.cycle_number = r.current_review_cycle AND rc.status = 'IN_REVIEW'
+            WHERE rc.reviewer_id = ? AND r.status = 'PENDING_REVIEW' AND sc.evidence_status = ?
+            """;
+
+    private static final String FIND_ASSIGNED_BY_ID = """
+            SELECT sc.id citation_id, sc.created_at citation_created_at, sc.updated_at citation_updated_at,
+                   r.id request_id, r.village_id, r.status request_status,
+                   cc.id content_change_id, cc.operation, cc.target_type, cc.target_record_id,
+                   cc.field_name, cc.old_value::text old_value, cc.new_value::text new_value,
+                   s.id source_id, s.type source_type, s.title source_title, s.authority_type,
+                   s.author, s.publisher, s.publication_year, s.url, s.notes source_notes,
+                   s.created_at source_created_at, s.updated_at source_updated_at,
+                   sc.page_number, sc.section_name, sc.reference_note, sc.evidence_status,
+                   sc.assessed_by, sc.assessment_note, sc.assessed_at
+            FROM source_citations sc
+            JOIN sources s ON s.id = sc.source_id
+            JOIN content_changes cc ON cc.id = sc.content_change_id
+            JOIN village_content_requests r ON r.id = cc.request_id
+            JOIN review_cycles rc ON rc.request_id = r.id
+                 AND rc.cycle_number = r.current_review_cycle AND rc.status = 'IN_REVIEW'
+            WHERE rc.reviewer_id = ? AND r.status = 'PENDING_REVIEW' AND sc.id = ?
             """;
 
     private final JdbcTemplate jdbc;
@@ -42,12 +74,11 @@ public class CitationAssessmentQueryRepository
     public Page<CitationAssessmentRow> findAssigned(
             UUID revisorId, EvidenceStatus status, int page, int size)
     {
-        String where = " WHERE rc.reviewer_id = ? AND r.status = 'PENDING_REVIEW' AND sc.evidence_status = ? ";
         Long total = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM (" + SELECT + where + ") assigned", Long.class,
+                COUNT_ASSIGNED, Long.class,
                 revisorId, status.name());
         List<CitationAssessmentRow> rows = jdbc.query(
-                SELECT + where + " ORDER BY sc.created_at ASC, sc.id ASC LIMIT ? OFFSET ?",
+                FIND_ASSIGNED,
                 this::mapRow, revisorId, status.name(), size, page * size);
         return new PageImpl<>(rows, PageRequest.of(page, size), total == null ? 0 : total);
     }
@@ -55,7 +86,7 @@ public class CitationAssessmentQueryRepository
     public Optional<CitationAssessmentRow> findAssignedById(UUID revisorId, UUID citationId)
     {
         return jdbc.query(
-                SELECT + " WHERE rc.reviewer_id = ? AND r.status = 'PENDING_REVIEW' AND sc.id = ?",
+                FIND_ASSIGNED_BY_ID,
                 this::mapRow, revisorId, citationId).stream().findFirst();
     }
 

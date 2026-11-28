@@ -32,7 +32,8 @@ class CitationAssessmentCommandServiceTest
         when(queries.findContext(citationId)).thenReturn(Optional.of(context(revisor, "PENDING_REVIEW")));
         CitationAssessmentRow row = mock(CitationAssessmentRow.class);
         when(queries.findAssignedById(revisor, citationId)).thenReturn(Optional.of(row));
-        when(mapper.toDetail(row)).thenReturn(mock(CitationAssessmentDetailResponse.class));
+        CitationAssessmentDetailResponse detail = mock(CitationAssessmentDetailResponse.class);
+        when(mapper.toDetail(row)).thenReturn(detail);
         service.assess(revisor, citationId, new AssessCitationRequest(EvidenceStatus.ACCEPTED, null), "correlation");
         assertEquals(EvidenceStatus.ACCEPTED, citation.getEvidenceStatus());
         verify(citations).saveAndFlush(citation);

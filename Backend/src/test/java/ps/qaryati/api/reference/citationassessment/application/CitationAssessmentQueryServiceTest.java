@@ -22,7 +22,8 @@ class CitationAssessmentQueryServiceTest
         CitationAssessmentRow row = mock(CitationAssessmentRow.class);
         when(repository.findAssigned(revisor, EvidenceStatus.REJECTED, 1, 10))
                 .thenReturn(new PageImpl<>(List.of(row), PageRequest.of(1, 10), 11));
-        when(mapper.toSummary(row)).thenReturn(mock(CitationAssessmentSummaryResponse.class));
+        CitationAssessmentSummaryResponse summary = mock(CitationAssessmentSummaryResponse.class);
+        when(mapper.toSummary(row)).thenReturn(summary);
         var response = service.list(revisor, new CitationAssessmentSearchRequest(EvidenceStatus.REJECTED, 1, 10));
         assertAll(() -> assertEquals(1, response.content().size()), () -> assertEquals(11, response.totalElements()));
     }
