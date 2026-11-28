@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import ps.qaryati.api.geography.village.domain.Village;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +30,8 @@ public interface VillageRepository extends Repository<Village, UUID> {
     // =========================================================
 
     List<Village> findAllByStatusOrderByEnglishNameAsc(String status);
+
+    List<Village> findAllByStatusAndLatitudeBetween(String status, BigDecimal south, BigDecimal north);
 
     // =========================================================
     // 2. Get Published Village Details by ID — PR #10

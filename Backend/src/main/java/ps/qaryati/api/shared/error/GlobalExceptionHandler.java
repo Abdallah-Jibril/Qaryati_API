@@ -34,6 +34,7 @@ import ps.qaryati.api.administration.villagesuggestion.application.NewVillageSug
 import ps.qaryati.api.audit.application.AuditLogExportTooLargeException;
 import ps.qaryati.api.editorial.contentrequest.application.DraftException;
 import ps.qaryati.api.administration.village.application.VillageAdministrativeStatusException;
+import ps.qaryati.api.geography.village.application.VillageLocationUnavailableException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
 import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentAuthorizationException;
@@ -509,6 +510,15 @@ public class GlobalExceptionHandler
         return createProblem(exception.getStatus(),
                 URI.create("https://api.qaryati.ps/problems/village-administrative-status"),
                 exception.getMessage(), exception.getErrorCode(), exception, request);
+    }
+
+    @ExceptionHandler(VillageLocationUnavailableException.class)
+    public ResponseEntity<QaryatiProblem> handleVillageLocationUnavailable(
+            VillageLocationUnavailableException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.CONFLICT,
+                URI.create("https://api.qaryati.ps/problems/village-location-unavailable"),
+                exception.getMessage(), "QRY-VIL-004", exception, request);
     }
 
     @ExceptionHandler(SourceNotFoundException.class)
