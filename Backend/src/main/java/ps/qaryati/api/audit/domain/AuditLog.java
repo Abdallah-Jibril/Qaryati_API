@@ -26,10 +26,14 @@ public class AuditLog
     private String actorType;
     @Column(name = "actor_role", length = 20)
     private String actorRole;
+    @Column(name = "subject_user_id")
+    private UUID subjectUserId;
     @Column(name = "village_id")
     private UUID villageId;
     @Column(name = "request_id")
     private UUID requestId;
+    @Column(name = "suggestion_id")
+    private UUID suggestionId;
     @Column(nullable = false, length = 60)
     private String action;
     @Column(nullable = false, length = 10)
@@ -55,17 +59,30 @@ public class AuditLog
         id = UUID.randomUUID();
         createdAt = occurredAt = Instant.now();
         actorUserId = context.actorUserId();
-        actorType = "STAFF_USER";
-        actorRole = context.actorRole();
+        boolean systemActor = actorUserId == null;
+        actorType = systemActor ? "SYSTEM" : "STAFF_USER";
+        actorRole = systemActor ? null : context.actorRole().name();
+        subjectUserId = context.subjectUserId();
         villageId = context.village();
         requestId = context.request();
         this.action = event.action();
         outcome = "SUCCESS";
         this.entityType = event.entityType();
         this.entityId = event.entityId();
+        suggestionId = "VISITOR_SUGGESTION".equals(entityType) ? entityId : null;
         beforeData = before;
         afterData = after;
         this.metadata = metadata;
         correlationId = context.correlation();
+    }
+
+    public String getAction()
+    {
+        return action;
+    }
+
+    public String getBeforeData()
+    {
+        return beforeData;
     }
 }

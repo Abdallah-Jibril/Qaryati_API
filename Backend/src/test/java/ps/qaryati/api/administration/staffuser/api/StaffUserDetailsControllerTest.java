@@ -6,8 +6,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserDetailsResponse;
+import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserNotFoundException;
+import ps.qaryati.api.administration.staffuser.application.StaffUserProfileService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
@@ -34,7 +36,10 @@ class StaffUserDetailsControllerTest
     {
         service = mock(StaffUserQueryService.class);
         StaffUserCommandService commandService = mock(StaffUserCommandService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new StaffUserController(service, commandService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new StaffUserController(
+                        service, commandService, mock(StaffAccountStatusService.class),
+                        mock(StaffUserProfileService.class)
+                ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
                 .build();
@@ -53,6 +58,8 @@ class StaffUserDetailsControllerTest
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$._links.self.href").value("/api/v1/admin/users/" + id))
+                .andExpect(jsonPath("$._links.staffUsers.href").value("/api/v1/admin/users"))
                 .andExpect(jsonPath("$.email").value("editor@example.com"))
                 .andExpect(jsonPath("$.role").value("EDITOR"))
                 .andExpect(jsonPath("$.locked").value(false))

@@ -17,13 +17,15 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Village extends BaseEntity
 {
+    public static final int NAME_MAX_LENGTH = 50;
+
     @Column(name = "governorate_id", nullable = false)
     private UUID governorateId;
 
-    @Column(name = "arabic_name", nullable = false, length = 50)
+    @Column(name = "arabic_name", nullable = false, length = NAME_MAX_LENGTH)
     private String arabicName;
 
-    @Column(name = "english_name", nullable = false, length = 50)
+    @Column(name = "english_name", nullable = false, length = NAME_MAX_LENGTH)
     private String englishName;
 
     @Column(name = "latitude", precision = 9, scale = 6)
@@ -34,6 +36,13 @@ public class Village extends BaseEntity
 
     @Column(name = "status", nullable = false, length = 30)
     private String status;
+
+    public enum AdministrativeStatus { DRAFT, PUBLISHED, ARCHIVED }
+
+    public void updateAdministrativeStatus(AdministrativeStatus administrativeStatus)
+    {
+        status = administrativeStatus.name();
+    }
 
     @Column(name = "name_origin", columnDefinition = "TEXT")
     private String nameOrigin;
@@ -55,4 +64,18 @@ public class Village extends BaseEntity
 
     @Column(name = "local_authority_type", length = 30)
     private String localAuthorityType;
+
+    public static Village draft(UUID governorateId, String arabicName, String englishName,
+                                BigDecimal latitude, BigDecimal longitude, String locationDescription)
+    {
+        Village village = new Village();
+        village.governorateId = governorateId;
+        village.arabicName = arabicName;
+        village.englishName = englishName;
+        village.latitude = latitude;
+        village.longitude = longitude;
+        village.locationDescription = locationDescription;
+        village.status = "DRAFT";
+        return village;
+    }
 }

@@ -16,6 +16,10 @@ public interface PasswordResetCodeRepository
 
     Optional<PasswordResetCode> findById(UUID id);
 
+    Optional<PasswordResetCode> findFirstByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    void flush();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PasswordResetCode> findByUserIdAndStatus(
             UUID userId,

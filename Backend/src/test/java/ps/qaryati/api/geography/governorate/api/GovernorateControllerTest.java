@@ -64,6 +64,7 @@ class GovernorateControllerTest
                 ))
                 .andExpect(jsonPath("$[0].id").value(id.toString()))
                 .andExpect(jsonPath("$[0].code").value("NBS"))
+                .andExpect(jsonPath("$[0]._links.villages.href").value("/api/v1/geography/villages?governorateId=" + id))
                 .andExpect(jsonPath("$[0].arabicName").value("نابلس"))
                 .andExpect(jsonPath("$[0].englishName").value("Nablus"))
                 .andExpect(jsonPath("$[0].createdAt").doesNotExist())

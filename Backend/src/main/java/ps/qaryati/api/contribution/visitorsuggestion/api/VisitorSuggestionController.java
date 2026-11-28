@@ -1,3 +1,4 @@
+
 package ps.qaryati.api.contribution.visitorsuggestion.api;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import ps.qaryati.api.contribution.visitorsuggestion.api.dto.NewVillageSuggestionRequest;
+import ps.qaryati.api.contribution.visitorsuggestion.api.dto.VillageCorrectionSuggestionRequest;
 import ps.qaryati.api.contribution.visitorsuggestion.api.dto.SuggestionSubmittedResponse;
 import ps.qaryati.api.contribution.visitorsuggestion.application.VisitorSuggestionCommandService;
 import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionStatus;
@@ -29,6 +31,9 @@ public class VisitorSuggestionController {
         this.suggestionService = suggestionService;
     }
 
+    /**
+     * Submit a suggestion for a new village.
+     */
     @PostMapping("/new-village")
     public ResponseEntity<SuggestionSubmittedResponse> submitNewVillage(
             @Valid @RequestBody NewVillageSuggestionRequest request,
@@ -39,6 +44,32 @@ public class VisitorSuggestionController {
 
         UUID suggestionId =
                 suggestionService.submitNewVillage(request, correlationId);
+
+        SuggestionSubmittedResponse response =
+                new SuggestionSubmittedResponse(
+                        suggestionId,
+                        SuggestionStatus.SUBMITTED
+                );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+    /**
+     * Submit a correction suggestion for a published village.
+     * The original village is not modified.
+     */
+    @PostMapping("/correction")
+    public ResponseEntity<SuggestionSubmittedResponse> submitCorrection(
+            @Valid @RequestBody VillageCorrectionSuggestionRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        String correlationId =
+                CorrelationIdFilter.getCorrelationId(httpRequest);
+
+        UUID suggestionId =
+                suggestionService.submitCorrection(request, correlationId);
 
         SuggestionSubmittedResponse response =
                 new SuggestionSubmittedResponse(

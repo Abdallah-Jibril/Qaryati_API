@@ -2,6 +2,8 @@ package ps.qaryati.api.security.authentication.api;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -12,11 +14,14 @@ import ps.qaryati.api.security.authentication.application.AccountNotActiveExcept
 import ps.qaryati.api.security.authentication.application.AuthenticationService;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
 import ps.qaryati.api.security.authentication.application.PasswordResetConfirmService;
+import ps.qaryati.api.security.authentication.application.PasswordResetRequestService;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
 import ps.qaryati.api.shared.error.GlobalExceptionHandler;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -42,7 +47,8 @@ class AuthControllerTest
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new AuthController(
                         authenticationService,
-                        mock(PasswordResetConfirmService.class)
+                        mock(PasswordResetConfirmService.class),
+                        mock(PasswordResetRequestService.class)
                 ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
@@ -52,7 +58,7 @@ class AuthControllerTest
     @Test
     void shouldReturnAccessTokenWhenLoginIsSuccessful() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenReturn(new LoginResponse(
                         "access-token",
                         StaffRole.ADMIN,
@@ -75,12 +81,26 @@ class AuthControllerTest
                         "test-request-123"
                 ))
                 .andExpect(jsonPath("$.accessToken").value("access-token"))
+                .andExpect(jsonPath("$._links.staffUsers.href").value("/api/v1/admin/users"))
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andExpect(jsonPath("$.expiresIn").value(28_800));
 
-        verify(authenticationService).login(any(LoginRequest.class));
+        verify(authenticationService).login(any(LoginRequest.class), eq("test-request-123"));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = StaffRole.class, names = {"EDITOR", "REVISOR"})
+    void nonAdminDoesNotReceiveAdminLinks(StaffRole role) throws Exception
+    {
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
+                .thenReturn(new LoginResponse("access-token", role, 300));
+
+        mockMvc.perform(loginRequest())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.staffUsers").doesNotExist())
+                .andExpect(jsonPath("$._links.governorates.href")
+                        .value("/api/v1/geography/governorates"));
+    }
     @Test
     void shouldReturnValidationProblemForInvalidRequest() throws Exception
     {
@@ -110,7 +130,7 @@ class AuthControllerTest
     @Test
     void shouldReturnUnauthorizedProblemForInvalidCredentials() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenThrow(new InvalidCredentialsException());
 
         mockMvc.perform(loginRequest())
@@ -128,7 +148,7 @@ class AuthControllerTest
     @Test
     void shouldReturnForbiddenProblemForInactiveAccount() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenThrow(new AccountNotActiveException());
 
         mockMvc.perform(loginRequest())
@@ -148,7 +168,7 @@ class AuthControllerTest
     @Test
     void shouldReturnLockedProblemForLockedAccount() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenThrow(new AccountLockedException());
 
         mockMvc.perform(loginRequest())

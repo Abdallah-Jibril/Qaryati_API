@@ -10,6 +10,7 @@ import ps.qaryati.api.security.authentication.application.AuthenticationService;
 import ps.qaryati.api.security.authentication.application.InvalidPasswordResetCodeException;
 import ps.qaryati.api.security.authentication.application.PasswordConfirmationMismatchException;
 import ps.qaryati.api.security.authentication.application.PasswordResetConfirmService;
+import ps.qaryati.api.security.authentication.application.PasswordResetRequestService;
 import ps.qaryati.api.security.authentication.application.PasswordTooLongException;
 import ps.qaryati.api.shared.error.GlobalExceptionHandler;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
@@ -28,7 +29,8 @@ class PasswordResetConfirmControllerTest
     @BeforeEach
     void setUp()
     {
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(mock(AuthenticationService.class), service))
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(mock(AuthenticationService.class), service,
+                        mock(PasswordResetRequestService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).addFilters(new CorrelationIdFilter()).build();
     }
 
@@ -37,7 +39,9 @@ class PasswordResetConfirmControllerTest
     {
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Password has been set successfully."));
+                .andExpect(jsonPath("$.message").value("Password has been set successfully."))
+                .andExpect(jsonPath("$._links.login.href").value("/api/v1/auth/login"))
+                .andExpect(jsonPath("$._links.login.method").value("POST"));
         verify(service).confirmPasswordReset(any());
     }
 

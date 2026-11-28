@@ -3,6 +3,7 @@ package ps.qaryati.api.security.authentication.application;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ps.qaryati.api.administration.alert.application.SystemAlertService;
 import ps.qaryati.api.security.authentication.api.dto.LoginRequest;
 import ps.qaryati.api.security.authentication.api.dto.LoginResponse;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
@@ -17,23 +18,26 @@ public class AuthenticationService
     private final StaffUserRepository staffUserRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final SystemAlertService alerts;
 
     public AuthenticationService(
             StaffUserRepository staffUserRepository,
             PasswordEncoder passwordEncoder,
-            JwtTokenService jwtTokenService
+            JwtTokenService jwtTokenService,
+            SystemAlertService alerts
     )
     {
         this.staffUserRepository = staffUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.alerts = alerts;
     }
 
     @Transactional(noRollbackFor = {
             InvalidCredentialsException.class,
             AccountLockedException.class
     })
-    public LoginResponse login(LoginRequest loginRequest)
+    public LoginResponse login(LoginRequest loginRequest, String correlationId)
     {
         String email = loginRequest.email()
                 .trim()
@@ -64,6 +68,7 @@ public class AuthenticationService
 
             if (staffUser.isLocked())
             {
+                alerts.recordAccountLock(staffUser, correlationId);
                 throw new AccountLockedException();
             }
 

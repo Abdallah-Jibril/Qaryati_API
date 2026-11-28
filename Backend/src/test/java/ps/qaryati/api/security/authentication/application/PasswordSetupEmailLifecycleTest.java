@@ -127,7 +127,7 @@ class PasswordSetupEmailLifecycleTest
         PasswordSetupEmailSender sender = new PasswordSetupEmailSender(mail, "sender@example.com");
         sender.sendPasswordSetupCode("editor@example.com", "001234");
         verify(mail).send(message);
-        assertEquals("Qaryati | Set up your password", message.getSubject());
+        assertEquals("Qaryati | Set or reset your password", message.getSubject());
         assertTrue(message.getContent().toString().contains("001234"));
         assertEquals("editor@example.com", message.getAllRecipients()[0].toString());
     }

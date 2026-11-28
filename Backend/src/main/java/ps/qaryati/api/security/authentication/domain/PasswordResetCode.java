@@ -96,4 +96,17 @@ public class PasswordResetCode extends BaseEntity
             revokedAt = now;
         }
     }
+
+    public void revoke(Instant now)
+    {
+        Objects.requireNonNull(now, NOW_REQUIRED);
+
+        if (status != PasswordResetCodeStatus.ACTIVE)
+        {
+            throw new IllegalStateException("Password reset code is not active");
+        }
+
+        status = PasswordResetCodeStatus.REVOKED;
+        revokedAt = now;
+    }
 }

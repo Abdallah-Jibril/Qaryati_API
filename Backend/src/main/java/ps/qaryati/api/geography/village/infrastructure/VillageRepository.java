@@ -1,7 +1,9 @@
 package ps.qaryati.api.geography.village.infrastructure;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -16,6 +18,12 @@ public interface VillageRepository extends Repository<Village, UUID> {
 
     Optional<Village> findById(UUID id);
 
+    Village save(Village village);
+
+    boolean existsByGovernorateIdAndArabicNameIgnoreCase(UUID governorateId, String arabicName);
+
+    boolean existsByGovernorateIdAndEnglishNameIgnoreCase(UUID governorateId, String englishName);
+
     // =========================================================
     // 1. List All Published Villages
     // =========================================================
@@ -27,6 +35,9 @@ public interface VillageRepository extends Repository<Village, UUID> {
     // =========================================================
 
     Optional<Village> findByIdAndStatus(UUID id, String status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Village> findLockedById(UUID id);
 
     // =========================================================
     // 3. Search, Filter and Paginate Villages — PR #8
