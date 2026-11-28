@@ -17,6 +17,8 @@ public interface VisitorSuggestionRepository
 
     Page<VisitorSuggestion> findByTypeAndStatus(SuggestionType type, SuggestionStatus status, Pageable pageable);
 
+    long countByTypeAndStatus(SuggestionType type, SuggestionStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<VisitorSuggestion> findLockedByIdAndType(UUID id, SuggestionType type);
 }

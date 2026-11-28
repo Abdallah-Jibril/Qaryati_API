@@ -3,6 +3,7 @@ package ps.qaryati.api.administration.staffuser.api;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -28,6 +29,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -196,7 +199,7 @@ class StaffUserControllerTest
         CreateStaffUserRequest request = new CreateStaffUserRequest(
                 "Example Editor", "editor@example.com", StaffRole.EDITOR
         );
-        when(commands.createStaffUser(adminId, request)).thenReturn(new StaffUserCreatedResponse(
+        when(commands.createStaffUser(eq(adminId), eq(request), anyString())).thenReturn(new StaffUserCreatedResponse(
                 staffId, "Example Editor", "editor@example.com", StaffRole.EDITOR, AccountStatus.ACTIVE
         ));
         Jwt jwt = Jwt.withTokenValue("test").header("alg", "HS256").subject(adminId.toString()).build();
@@ -229,15 +232,18 @@ class StaffUserControllerTest
         var request = new CreateStaffUserRequest("Example Editor", "editor@example.com", StaffRole.EDITOR);
         var created = new StaffUserCreatedResponse(staffId, "Example Editor", "editor@example.com", StaffRole.EDITOR, AccountStatus.ACTIVE);
         Jwt admin = Jwt.withTokenValue("test").header("alg", "HS256").subject(adminId.toString()).build();
-        when(commands.createStaffUser(adminId, request)).thenReturn(created);
+        MockHttpServletRequest servletRequest = new MockHttpServletRequest();
+        String correlationId = "create-staff-controller-test";
+        servletRequest.setAttribute(CorrelationIdFilter.REQUEST_ATTRIBUTE, correlationId);
+        when(commands.createStaffUser(adminId, request, correlationId)).thenReturn(created);
 
-        var response = controller(commands).createStaffUser(request, admin);
+        var response = controller(commands).createStaffUser(request, admin, servletRequest);
 
         assertEquals(201, response.getStatusCode().value());
         assertEquals("/api/v1/admin/users/" + staffId, response.getHeaders().getLocation().toString());
         assertEquals(created, response.getBody());
         assertEquals("/api/v1/admin/users/" + staffId, created.links().get("self").href());
         assertEquals("/api/v1/admin/users", created.links().get("staffUsers").href());
-        verify(commands).createStaffUser(adminId, request);
+        verify(commands).createStaffUser(adminId, request, correlationId);
     }
 }

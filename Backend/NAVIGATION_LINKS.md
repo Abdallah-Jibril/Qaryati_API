@@ -12,10 +12,13 @@ Successful responses from the staff authentication and administration endpoints 
 - `PATCH /api/v1/admin/users/{userId}`: `self` points to the updated user's details and `staffUsers` points to the staff list. The response includes `Cache-Control: no-store`.
 - `PATCH /api/v1/admin/users/{userId}/status`: `self` points to the updated account details and `staffUsers` points to the staff list. The response includes `Cache-Control: no-store`.
 - `PATCH /api/v1/admin/users/{userId}/role`: `self` points to the staff member's details and `staffUsers` points to the staff list. The response includes `Cache-Control: no-store`.
+- `GET /api/v1/admin/dashboard` includes `self` and links to submitted new village suggestions and open system alerts. Each filtered list matches the corresponding dashboard count. The response includes `Cache-Control: no-store`.
 
 This is a project-specific JSON representation using `_links`, not a HAL media type. Consumers should update their response schemas to allow these links. Error responses remain unchanged.
 
 For `GET /api/v1/admin/alerts`, page links preserve the current filters. Each alert links to the affected staff account. An unresolved account-lock alert also includes `unlock` while the account is locked.
+
+For `GET /api/v1/audit-logs`, `self`, `prev`, and `next` preserve the audit filters. The `export` link downloads the matching Excel workbook within the caller's audit scope. The workbook response's `Link` header points back to the filtered JSON listing.
 
 ## EDT-04: edit village information and attach sources
 
