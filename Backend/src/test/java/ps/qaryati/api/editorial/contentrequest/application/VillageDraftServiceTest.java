@@ -98,12 +98,14 @@ class VillageDraftServiceTest
         assertEquals("QRY-EDT-NOT-DRAFT", assertThrows(DraftException.class,
                 () -> service.deleteDraft(owner, request, 0, "unit")).getCode());
         ReflectionTestUtils.setField(root, "createdByStaffId", owner);
+        UUID otherOwner = UUID.randomUUID();
         assertEquals(403, assertThrows(DraftException.class,
-                () -> service.deleteDraft(UUID.randomUUID(), request, 0, "unit")).getStatus().value());
+                () -> service.deleteDraft(otherOwner, request, 0, "unit")).getStatus().value());
         assertEquals("QRY-VAL-001", assertThrows(DraftException.class,
                 () -> service.deleteDraft(owner, request, -1, "unit")).getCode());
+        UUID missingRequest = UUID.randomUUID();
         assertEquals(404, assertThrows(DraftException.class,
-                () -> service.deleteDraft(owner, UUID.randomUUID(), 0, "unit")).getStatus().value());
+                () -> service.deleteDraft(owner, missingRequest, 0, "unit")).getStatus().value());
         verify(requests, never()).deleteClaimed(any(), any(), anyLong());
     }
 

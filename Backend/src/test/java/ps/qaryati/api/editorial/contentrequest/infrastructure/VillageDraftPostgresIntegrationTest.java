@@ -289,43 +289,50 @@ class VillageDraftPostgresIntegrationTest
         assertEquals(1L, jdbc.queryForObject("select count(*) from audit_logs where action = 'CONTENT_REQUEST_DELETED' and entity_id = ? and actor_user_id = ? and actor_role = 'EDITOR' and correlation_id = 'edt05-delete' and before_data is not null", Long.class, draft.requestId(), owner));
         assertEquals(0L, jdbc.queryForObject("select count(*) from audit_logs where entity_id = ? and request_id is not null", Long.class, draft.requestId()));
         assertTrue(jdbc.queryForObject("select count(*) from audit_logs where entity_id = ?", Long.class, draft.requestId()) >= 2);
+        UUID requestId = draft.requestId();
+        long version = draft.version();
         assertEquals("QRY-EDT-404", assertThrows(DraftException.class,
-                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "again")).getCode());
+                () -> commands.deleteDraft(owner, requestId, version, "again")).getCode());
     }
 
     @Test void deleteRejectsOtherOwnerStaleVersionAndReviewCycleCounter()
     {
         var draft = create("[]");
+        UUID requestId = draft.requestId();
         assertTrue(linkPolicy.load(other, List.of(draft.requestId())).isEmpty());
         assertEquals(403, assertThrows(DraftException.class,
-                () -> commands.deleteDraft(other, draft.requestId(), 0, "other")).getStatus().value());
+                () -> commands.deleteDraft(other, requestId, 0, "other")).getStatus().value());
         assertEquals("QRY-EDT-STALE-VERSION", assertThrows(DraftException.class,
-                () -> commands.deleteDraft(owner, draft.requestId(), 1, "stale")).getCode());
+                () -> commands.deleteDraft(owner, requestId, 1, "stale")).getCode());
         jdbc.update("update village_content_requests set current_review_cycle = 1 where id = ?", draft.requestId());
         assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
         assertEquals("QRY-EDT-REVIEW-HISTORY", assertThrows(DraftException.class,
-                () -> commands.deleteDraft(owner, draft.requestId(), 0, "history")).getCode());
+                () -> commands.deleteDraft(owner, requestId, 0, "history")).getCode());
         assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
     }
 
     @Test void deleteRejectsReviewCycleRowsEvenWhenCounterIsZero()
     {
         var draft = create("[]");
+        UUID requestId = draft.requestId();
+        long version = draft.version();
         jdbc.update("insert into review_cycles(request_id, reviewer_id, cycle_number, submitted_at, content_snapshot, source_snapshot, snapshot_hash) values (?, ?, 1, CURRENT_TIMESTAMP, '{}'::jsonb, '[]'::jsonb, 'test-hash')", draft.requestId(), other);
         assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
         assertEquals(0, jdbc.queryForObject("select current_review_cycle from village_content_requests where id = ?", Integer.class, draft.requestId()));
         assertEquals("QRY-EDT-REVIEW-HISTORY", assertThrows(DraftException.class,
-                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "history-row")).getCode());
+                () -> commands.deleteDraft(owner, requestId, version, "history-row")).getCode());
         assertEquals(1, count("review_cycles", draft.requestId()));
     }
 
     @Test void deleteRejectsAppliedChanges()
     {
         var draft = create("[" + field("historicalOverview", "\"Proposal\"") + "]");
+        UUID requestId = draft.requestId();
+        long version = draft.version();
         jdbc.update("update content_changes set applied_at = CURRENT_TIMESTAMP where request_id = ?", draft.requestId());
         assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
         assertEquals("QRY-EDT-CHANGE-APPLIED", assertThrows(DraftException.class,
-                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "applied")).getCode());
+                () -> commands.deleteDraft(owner, requestId, version, "applied")).getCode());
         assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
         assertEquals(1, count("content_changes", draft.requestId()));
     }
@@ -333,16 +340,20 @@ class VillageDraftPostgresIntegrationTest
     @Test void deleteRejectsAdminCreatedUpdateDraft()
     {
         var draft = create("[]");
+        UUID requestId = draft.requestId();
+        long version = draft.version();
         jdbc.update("update village_content_requests set created_by_staff_id = ? where id = ?", other, draft.requestId());
         assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
         assertEquals("QRY-EDT-NOT-DRAFT", assertThrows(DraftException.class,
-                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "admin-created")).getCode());
+                () -> commands.deleteDraft(owner, requestId, version, "admin-created")).getCode());
         assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
     }
 
     @Test void auditFailureRollsBackDeletion()
     {
         var draft = create("[" + withRefs(field("historicalOverview", "\"Proposal\""), refs(source1)) + "]");
+        UUID requestId = draft.requestId();
+        long version = draft.version();
         long beforeVersion = jdbc.queryForObject("select version from village_content_requests where id = ?", Long.class, draft.requestId());
         String beforeChanges = json.writeValueAsString(queries.get(owner, draft.requestId()).changes());
         long beforeCitations = citationCount(draft.requestId());
@@ -350,7 +361,7 @@ class VillageDraftPostgresIntegrationTest
         try
         {
             assertThrows(RuntimeException.class,
-                    () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "rollback"));
+                    () -> commands.deleteDraft(owner, requestId, version, "rollback"));
             assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?",
                     Long.class, draft.requestId()));
             assertEquals(beforeVersion, jdbc.queryForObject("select version from village_content_requests where id = ?", Long.class, draft.requestId()));
@@ -367,7 +378,7 @@ class VillageDraftPostgresIntegrationTest
         var results = race(() -> update(draft, "[" + field("englishName", "\"Concurrent\"") + "]"),
                 () -> { commands.deleteDraft(owner, draft.requestId(), draft.version(), "race"); return "deleted"; });
         assertEquals(1, results.stream().filter(r -> r instanceof VillageDraftResponse || "deleted".equals(r)).count());
-        assertEquals(1, results.stream().filter(r -> r instanceof DraftException).count());
+        assertEquals(1, results.stream().filter(DraftException.class::isInstance).count());
     }
 
 

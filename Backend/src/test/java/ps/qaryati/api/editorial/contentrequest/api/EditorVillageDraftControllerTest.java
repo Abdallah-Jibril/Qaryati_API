@@ -307,7 +307,7 @@ class EditorVillageDraftControllerTest
         when(queries.list(eq(owner), any())).thenReturn(new VillageDraftPageResponse(List.of(), 0, 20, 0, 0));
         mvc.perform(get("/api/v1/editor/drafts").header("Authorization", bearer("EDITOR")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
-        verify(context.getBean(DraftLinkAvailabilityRepository.class), never()).findAvailable(eq(owner), eq(List.of()));
+        verify(context.getBean(DraftLinkAvailabilityRepository.class), never()).findAvailable(owner, List.of());
     }
 
     @Test void deleteVersionConflictKeepsExistingProblemResponse() throws Exception
