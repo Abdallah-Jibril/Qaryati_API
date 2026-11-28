@@ -20,6 +20,8 @@ import ps.qaryati.api.shared.error.GlobalExceptionHandler;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -56,7 +58,7 @@ class AuthControllerTest
     @Test
     void shouldReturnAccessTokenWhenLoginIsSuccessful() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenReturn(new LoginResponse(
                         "access-token",
                         StaffRole.ADMIN,
@@ -83,14 +85,14 @@ class AuthControllerTest
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andExpect(jsonPath("$.expiresIn").value(28_800));
 
-        verify(authenticationService).login(any(LoginRequest.class));
+        verify(authenticationService).login(any(LoginRequest.class), eq("test-request-123"));
     }
 
     @ParameterizedTest
     @EnumSource(value = StaffRole.class, names = {"EDITOR", "REVISOR"})
     void nonAdminDoesNotReceiveAdminLinks(StaffRole role) throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenReturn(new LoginResponse("access-token", role, 300));
 
         mockMvc.perform(loginRequest())
@@ -128,7 +130,7 @@ class AuthControllerTest
     @Test
     void shouldReturnUnauthorizedProblemForInvalidCredentials() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenThrow(new InvalidCredentialsException());
 
         mockMvc.perform(loginRequest())
@@ -146,7 +148,7 @@ class AuthControllerTest
     @Test
     void shouldReturnForbiddenProblemForInactiveAccount() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenThrow(new AccountNotActiveException());
 
         mockMvc.perform(loginRequest())
@@ -166,7 +168,7 @@ class AuthControllerTest
     @Test
     void shouldReturnLockedProblemForLockedAccount() throws Exception
     {
-        when(authenticationService.login(any(LoginRequest.class)))
+        when(authenticationService.login(any(LoginRequest.class), anyString()))
                 .thenThrow(new AccountLockedException());
 
         mockMvc.perform(loginRequest())

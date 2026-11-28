@@ -59,7 +59,7 @@ class BackendApplicationTests extends PostgresIntegrationTest {
 
     @Test
     void contextLoads() {
-        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7"),
+        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8"),
                 Arrays.stream(flyway.info().applied())
                         .map(migration -> migration.getVersion().toString())
                         .toList());

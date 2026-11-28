@@ -177,6 +177,20 @@ class DraftHypermediaAssemblerTest
         verifyNoInteractions(repository);
     }
 
+    @Test void rootContextKeepsRelativeLinksAndQueryParameters()
+    {
+        var servlet = new MockHttpServletRequest();
+        servlet.setContextPath("");
+        servlet.setRequestURI("/api/v1/editor/drafts");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(servlet));
+        available(row("PUBLISHED", 7, null));
+        var result = assembler.draft(owner, draft());
+        assertEquals("/api/v1/editor/drafts/" + request,
+                result.path("_links").path("self").path("href").asText());
+        assertEquals("/api/v1/editor/drafts/" + request + "/changes/" + first + "?expectedVersion=7",
+                result.path("changes").get(0).path("_links").path("removeChange").path("href").asText());
+    }
+
     @Test void lastPageHasNoNextAndNeverAdvertisesPageBeyondValidationLimit()
     {
         var result = assembler.page(owner, new VillageDraftPageResponse(List.of(), 10000, 1, 10002, 10002),

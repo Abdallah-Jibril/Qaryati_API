@@ -17,6 +17,7 @@ import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSearchRequest;
 import ps.qaryati.api.administration.staffuser.api.dto.StaffUserSummaryResponse;
 import ps.qaryati.api.administration.staffuser.application.StaffAccountStatusService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserCommandService;
+import ps.qaryati.api.administration.staffuser.application.StaffUserProfileService;
 import ps.qaryati.api.administration.staffuser.application.StaffUserQueryService;
 import ps.qaryati.api.security.authentication.domain.AccountStatus;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
@@ -47,7 +48,12 @@ class StaffUserControllerTest
 
     private StaffUserController controller(StaffUserCommandService commands)
     {
-        return new StaffUserController(staffUserQueryService, commands, mock(StaffAccountStatusService.class));
+        return new StaffUserController(
+                staffUserQueryService,
+                commands,
+                mock(StaffAccountStatusService.class),
+                mock(StaffUserProfileService.class)
+        );
     }
 
     @BeforeEach

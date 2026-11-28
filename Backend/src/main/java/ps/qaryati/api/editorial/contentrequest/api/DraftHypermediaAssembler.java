@@ -20,6 +20,7 @@ import java.util.*;
 public class DraftHypermediaAssembler
 {
     private static final String DRAFTS = "/api/v1/editor/drafts";
+    private static final String LINKS = "_links";
     private final ObjectMapper json;
     private final DraftLinkPolicy policy;
 
@@ -27,7 +28,7 @@ public class DraftHypermediaAssembler
     {
         ObjectNode result = json.valueToTree(draft);
         var access = policy.load(owner, List.of(draft.requestId())).get(draft.requestId());
-        result.set("_links", links(draft.requestId(), draft.villageId(), draft.version(), access));
+        result.set(LINKS, links(draft.requestId(), draft.villageId(), draft.version(), access));
         boolean editable = access != null && access.editable(draft.villageId(), draft.version());
         var changes = result.withArray("changes");
         for (int i = 0; i < draft.changes().size(); i++)
@@ -38,7 +39,7 @@ public class DraftHypermediaAssembler
                 link(changeLinks, "removeChange", path(DRAFTS + "/{requestId}/changes/{changeId}")
                         .queryParam("expectedVersion", draft.version())
                         .buildAndExpand(draft.requestId(), changeId).toUriString(), "DELETE");
-            ((ObjectNode) changes.get(i)).set("_links", changeLinks);
+            ((ObjectNode) changes.get(i)).set(LINKS, changeLinks);
         }
         return result;
     }
@@ -52,7 +53,7 @@ public class DraftHypermediaAssembler
         for (int i = 0; i < page.content().size(); i++)
         {
             var draft = page.content().get(i);
-            ((ObjectNode) content.get(i)).set("_links", links(draft.requestId(), draft.villageId(),
+            ((ObjectNode) content.get(i)).set(LINKS, links(draft.requestId(), draft.villageId(),
                     draft.version(), availability.get(draft.requestId())));
         }
         ObjectNode navigation = json.createObjectNode();
@@ -62,7 +63,7 @@ public class DraftHypermediaAssembler
         // The existing query contract limits page to 10000.
         if (page.page() < 10000 && page.page() + 1 < page.totalPages())
             link(navigation, "next", pageUrl(page.page() + 1, page.size(), search), "GET");
-        result.set("_links", navigation);
+        result.set(LINKS, navigation);
         return result;
     }
 
@@ -89,8 +90,8 @@ public class DraftHypermediaAssembler
 
     private static UriComponentsBuilder path(String path)
     {
-        return UriComponentsBuilder.fromPath(ServletUriComponentsBuilder.fromCurrentContextPath()
-                .build().getPath()).path(path);
+        String contextPath = ServletUriComponentsBuilder.fromCurrentContextPath().build().getPath();
+        return UriComponentsBuilder.fromPath(Objects.requireNonNullElse(contextPath, "")).path(path);
     }
 
     private static String pageUrl(int page, int size, VillageDraftSearchRequest search)
