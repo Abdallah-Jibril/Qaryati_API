@@ -107,14 +107,79 @@ class CitationAssessmentControllerTest
                 .andExpect(jsonPath("$.correlationId").isNotEmpty());
     }
 
+    @Test void missingCitationMapsToNotFoundForGetAndPut() throws Exception
+    {
+        when(queries.get(revisor, citation)).thenThrow(new CitationAssessmentNotFoundException());
+        mvc.perform(get("/api/v1/revisor/source-citations/" + citation)
+                        .header("Authorization", bearer("REVISOR")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("QRY-REF-003"));
+
+        when(commands.assess(eq(revisor), eq(citation), any(AssessCitationRequest.class), anyString()))
+                .thenThrow(new CitationAssessmentNotFoundException());
+        mvc.perform(put("/api/v1/revisor/source-citations/" + citation + "/assessment")
+                        .header("Authorization", bearer("REVISOR")).contentType("application/json")
+                        .content("{\"evidenceStatus\":\"ACCEPTED\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("QRY-REF-003"));
+    }
+
+    @Test void wrongAssignmentMapsToForbiddenForGetAndPut() throws Exception
+    {
+        when(queries.get(revisor, citation)).thenThrow(new CitationAssessmentAuthorizationException());
+        mvc.perform(get("/api/v1/revisor/source-citations/" + citation)
+                        .header("Authorization", bearer("REVISOR")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("QRY-REF-008"));
+
+        when(commands.assess(eq(revisor), eq(citation), any(AssessCitationRequest.class), anyString()))
+                .thenThrow(new CitationAssessmentAuthorizationException());
+        mvc.perform(put("/api/v1/revisor/source-citations/" + citation + "/assessment")
+                        .header("Authorization", bearer("REVISOR")).contentType("application/json")
+                        .content("{\"evidenceStatus\":\"ACCEPTED\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("QRY-REF-008"));
+    }
+
+    @Test void assessmentStateConflictsMapToConflict() throws Exception
+    {
+        when(commands.assess(eq(revisor), eq(citation), any(AssessCitationRequest.class), anyString()))
+                .thenThrow(CitationAssessmentStateException.requestNotPendingReview());
+        mvc.perform(put("/api/v1/revisor/source-citations/" + citation + "/assessment")
+                        .header("Authorization", bearer("REVISOR")).contentType("application/json")
+                        .content("{\"evidenceStatus\":\"ACCEPTED\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("QRY-REF-006"));
+
+        reset(commands);
+        when(commands.assess(eq(revisor), eq(citation), any(AssessCitationRequest.class), anyString()))
+                .thenThrow(CitationAssessmentStateException.alreadyAssessed());
+        mvc.perform(put("/api/v1/revisor/source-citations/" + citation + "/assessment")
+                        .header("Authorization", bearer("REVISOR")).contentType("application/json")
+                        .content("{\"evidenceStatus\":\"REJECTED\",\"assessmentNote\":\"Unsupported.\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("QRY-REF-007"));
+    }
+
     @Test void invalidPaginationAndPendingDecisionAreRejected() throws Exception
     {
         mvc.perform(get("/api/v1/revisor/source-citations?size=101").header("Authorization", bearer("REVISOR")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        mvc.perform(get("/api/v1/revisor/source-citations/not-a-uuid")
+                        .header("Authorization", bearer("REVISOR")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        mvc.perform(put("/api/v1/revisor/source-citations/not-a-uuid/assessment")
+                        .header("Authorization", bearer("REVISOR")).contentType("application/json")
+                        .content("{\"evidenceStatus\":\"ACCEPTED\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
         mvc.perform(put("/api/v1/revisor/source-citations/" + citation + "/assessment")
                         .header("Authorization", bearer("REVISOR")).contentType("application/json")
                         .content("{\"evidenceStatus\":\"PENDING\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        mvc.perform(put("/api/v1/revisor/source-citations/" + citation + "/assessment")
+                        .header("Authorization", bearer("REVISOR")).contentType("application/json")
+                        .content("{\"evidenceStatus\":\"REJECTED\",\"assessmentNote\":\"   \"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
     }
 
     private String bearer(String role)
