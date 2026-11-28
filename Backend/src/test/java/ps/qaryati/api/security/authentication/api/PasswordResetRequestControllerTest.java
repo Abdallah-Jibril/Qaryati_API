@@ -45,7 +45,7 @@ class PasswordResetRequestControllerTest
                 .andExpect(jsonPath("$.message").value("If the account is eligible, a verification code will be sent."))
                 .andExpect(jsonPath("$._links.confirm.href").value("/api/v1/auth/password-reset/confirm"))
                 .andExpect(jsonPath("$._links.confirm.method").value("POST"));
-        verify(service).requestPasswordReset("editor@example.com");
+        verify(service).requestPasswordReset(eq("editor@example.com"), anyString());
     }
 
     @Test
@@ -88,7 +88,7 @@ class PasswordResetRequestControllerTest
     {
         doThrow(new DataAccessResourceFailureException("unavailable"))
                 .doThrow(new IllegalStateException("unexpected"))
-                .when(service).requestPasswordReset(anyString());
+                .when(service).requestPasswordReset(anyString(), anyString());
 
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(VALID_REQUEST))
                 .andExpect(status().isServiceUnavailable())

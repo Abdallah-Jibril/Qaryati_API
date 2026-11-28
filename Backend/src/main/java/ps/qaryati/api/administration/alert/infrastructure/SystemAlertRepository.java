@@ -25,5 +25,7 @@ public interface SystemAlertRepository extends Repository<SystemAlert, UUID>, Jp
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<SystemAlert> findLockedById(UUID id);
 
+    long countByStatus(SystemAlert.Status status);
+
     SystemAlert save(SystemAlert alert);
 }
