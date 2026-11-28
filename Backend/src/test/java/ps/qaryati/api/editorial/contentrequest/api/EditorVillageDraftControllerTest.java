@@ -43,12 +43,14 @@ class EditorVillageDraftControllerTest
     @EnableWebSecurity
     @Import({SecurityConfiguration.class, SecurityProblemHandler.class, GlobalExceptionHandler.class,
             EditorVillageDraftController.class, DraftHypermediaAssembler.class, DraftLinkPolicy.class, JwtTokenVersionValidator.class})
+
     static class WebConfig
     {
         @Bean ObjectMapper objectMapper() { return JsonMapper.builder().build(); }
         @Bean VillageDraftService commands() { return mock(VillageDraftService.class); }
         @Bean VillageDraftQueryService queries() { return mock(VillageDraftQueryService.class); }
         @Bean DraftLinkAvailabilityRepository links() { return mock(DraftLinkAvailabilityRepository.class); }
+
         @Bean StaffUserRepository staffUsers() { return mock(StaffUserRepository.class); }
     }
 
@@ -78,6 +80,7 @@ class EditorVillageDraftControllerTest
                     when(row.getRequestId()).thenReturn(request);
                     when(row.getVillageId()).thenReturn(village);
                     when(row.getVillageStatus()).thenReturn("PUBLISHED");
+                    when(row.getDeletable()).thenReturn(true);
                     when(row.getVersion()).thenAnswer(ignored -> linkVersion);
                     return List.of(row);
                 });
@@ -87,13 +90,28 @@ class EditorVillageDraftControllerTest
     @AfterEach void close() { context.close(); }
     private String bearer(String role)
     {
+        return bearer(role, owner.toString());
+    }
+    private String bearer(String role, String subject)
+    {
         Instant now = Instant.now();
         return "Bearer " + context.getBean(JwtEncoder.class).encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(),
-                JwtClaimsSet.builder().issuer("https://api.qaryati.ps").subject(owner.toString())
+                JwtClaimsSet.builder().issuer("https://api.qaryati.ps").subject(subject)
                         .issuedAt(now).expiresAt(now.plusSeconds(60)).claim("role", role)
                         .claim("tokenVersion", 0).build())).getTokenValue();
     }
+    private DraftLinkAvailabilityRepository.Availability availability(boolean deletable)
+    {
+        var row = mock(DraftLinkAvailabilityRepository.Availability.class);
+        when(row.getRequestId()).thenReturn(request);
+        when(row.getVillageId()).thenReturn(village);
+        when(row.getVersion()).thenAnswer(ignored -> linkVersion);
+        when(row.getVillageStatus()).thenReturn("PUBLISHED");
+        when(row.getDeletable()).thenReturn(deletable);
+        return row;
+    }
+
     private VillageDraftResponse draft(long version)
     {
         linkVersion = version;
@@ -139,6 +157,7 @@ class EditorVillageDraftControllerTest
                         .header("X-Correlation-ID", "editor-test").contentType("application/json").content("{}"))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", "/api/v1/editor/drafts/" + request))
                 .andExpect(jsonPath("$._links.update.method").value("PATCH"))
+                .andExpect(jsonPath("$._links.delete.href").value("/api/v1/editor/drafts/" + request + "?expectedVersion=0"))
                 .andExpect(jsonPath("$._links.self.href").value("/api/v1/editor/drafts/" + request))
                 .andExpect(jsonPath("$._links.village.href").value("/api/v1/geography/villages/" + village))
                 .andExpect(jsonPath("$._links.drafts.method").value("GET"))
@@ -152,6 +171,7 @@ class EditorVillageDraftControllerTest
         mvc.perform(patch("/api/v1/editor/villages/" + village).header("Authorization", bearer("EDITOR"))
                         .contentType("application/json").content("{\"requestId\":\"" + request + "\",\"expectedVersion\":4}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(5))
+                .andExpect(jsonPath("$._links.delete.href").value("/api/v1/editor/drafts/" + request + "?expectedVersion=5"))
                 .andExpect(jsonPath("$._links.update.href").value("/api/v1/editor/villages/" + village));
     }
     @Test void returnsConflictUsingExistingProblemShape() throws Exception
@@ -244,6 +264,102 @@ class EditorVillageDraftControllerTest
                         .header("Authorization", bearer("EDITOR")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("QRY-EDT-STALE-VERSION"))
                 .andExpect(jsonPath("$._links").doesNotExist());
+
+    }
+
+    @Test void deletesWithEmpty204AndRejectsMissingVersionAndOtherRoles() throws Exception
+    {
+        String url = "/api/v1/editor/drafts/" + request;
+        mvc.perform(delete(url + "?expectedVersion=0").header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+        verify(commands).deleteDraft(eq(owner), eq(request), eq(0L), anyString());
+        mvc.perform(delete(url).header("Authorization", bearer("EDITOR"))).andExpect(status().isBadRequest());
+        mvc.perform(delete(url + "?expectedVersion=x").header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete(url + "?expectedVersion=0")).andExpect(status().isUnauthorized());
+        mvc.perform(delete(url + "?expectedVersion=0").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        for (String role : List.of("ADMIN", "REVISOR"))
+            mvc.perform(delete(url + "?expectedVersion=0").header("Authorization", bearer(role)))
+                    .andExpect(status().isForbidden());
+    }
+
+    @Test void draftResponsesExposeDeleteOnlyForMatchingEligibleVersion() throws Exception
+    {
+        var links = context.getBean(DraftLinkAvailabilityRepository.class);
+        when(queries.get(owner, request)).thenReturn(draft(3));
+        linkVersion = 3;
+        var eligible = availability(true);
+        when(links.findAvailable(owner, List.of(request))).thenReturn(List.of(eligible));
+        mvc.perform(get("/api/v1/editor/drafts/" + request).header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.delete.href").value(
+                        "/api/v1/editor/drafts/" + request + "?expectedVersion=3"))
+                .andExpect(jsonPath("$._links.delete.method").value("DELETE"));
+
+        linkVersion = 4;
+        mvc.perform(get("/api/v1/editor/drafts/" + request).header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$._links.delete").doesNotExist());
+    }
+
+    @Test void emptyDraftListHasNoDeleteLinks() throws Exception
+    {
+        when(queries.list(eq(owner), any())).thenReturn(new VillageDraftPageResponse(List.of(), 0, 20, 0, 0));
+        mvc.perform(get("/api/v1/editor/drafts").header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
+        verify(context.getBean(DraftLinkAvailabilityRepository.class), never()).findAvailable(eq(owner), eq(List.of()));
+    }
+
+    @Test void deleteVersionConflictKeepsExistingProblemResponse() throws Exception
+    {
+        doThrow(DraftException.conflict("QRY-EDT-STALE-VERSION"))
+                .when(commands).deleteDraft(eq(owner), eq(request), eq(2L), anyString());
+        mvc.perform(delete("/api/v1/editor/drafts/" + request + "?expectedVersion=2")
+                        .header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("QRY-EDT-STALE-VERSION"));
+    }
+
+    @Test void removeChangeRefreshesIntegratedDeleteLink() throws Exception
+    {
+        UUID change = UUID.randomUUID();
+        when(commands.remove(eq(owner), eq(request), eq(change), eq(2L), anyString())).thenReturn(draft(3));
+        var eligible = availability(true);
+        when(context.getBean(DraftLinkAvailabilityRepository.class).findAvailable(owner, List.of(request)))
+                .thenReturn(List.of(eligible));
+        mvc.perform(delete("/api/v1/editor/drafts/" + request + "/changes/" + change + "?expectedVersion=2")
+                        .header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3))
+                .andExpect(jsonPath("$._links.delete.href").value("/api/v1/editor/drafts/" + request + "?expectedVersion=3"))
+                .andExpect(jsonPath("$._links.delete.method").value("DELETE"));
+    }
+
+    @Test void rejectsAuthenticatedEditorWithInvalidUuidSubject() throws Exception
+    {
+        mvc.perform(get("/api/v1/editor/drafts").header("Authorization", bearer("EDITOR", "invalid-subject")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("QRY-AUTH-004"));
+        verifyNoInteractions(queries);
+    }
+
+    @Test void controllerRejectsInvalidPrincipalWhenInvokedDirectly()
+    {
+        var controller = context.getBean(EditorVillageDraftController.class);
+        Jwt invalid = Jwt.withTokenValue("test").header("alg", "HS256")
+                .subject("invalid-subject").claim("role", "EDITOR").build();
+        assertEquals("QRY-EDT-INVALID-IDENTITY", assertThrows(DraftException.class,
+                () -> controller.get(invalid, request)).getCode());
+        assertEquals("QRY-EDT-FORBIDDEN", assertThrows(DraftException.class,
+                () -> controller.get(null, request)).getCode());
+        Jwt otherRole = Jwt.withTokenValue("test").header("alg", "HS256")
+                .subject(owner.toString()).claim("role", "ADMIN").build();
+        assertEquals("QRY-EDT-FORBIDDEN", assertThrows(DraftException.class,
+                () -> controller.get(otherRole, request)).getCode());
+        Jwt missingSubject = Jwt.withTokenValue("test").header("alg", "HS256")
+                .claim("role", "EDITOR").build();
+        assertEquals("QRY-EDT-INVALID-IDENTITY", assertThrows(DraftException.class,
+                () -> controller.get(missingSubject, request)).getCode());
+        verifyNoInteractions(queries);
     }
 
     @Test void distinguishesOmittedMetadataFromExplicitNull()

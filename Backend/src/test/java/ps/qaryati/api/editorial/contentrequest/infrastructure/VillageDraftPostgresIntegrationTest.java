@@ -67,6 +67,7 @@ class VillageDraftPostgresIntegrationTest
     @Autowired VillageDraftService commands;
     @Autowired VillageDraftQueryService queries;
     @Autowired DraftLinkPolicy linkPolicy;
+
     @Autowired VillageQueryService publicQueries;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
@@ -249,6 +250,127 @@ class VillageDraftPostgresIntegrationTest
         jdbc.update("update village_content_requests set status='CLOSED',closed_at=now() where id=?", draft.requestId());
         assertTrue(linkPolicy.load(owner, ids).isEmpty());
     }
+
+
+    private long citationCount(UUID request)
+    { return jdbc.queryForObject("select count(*) from source_citations sc join content_changes cc on cc.id = sc.content_change_id where cc.request_id = ?", Long.class, request); }
+
+    @Test void deletesEmptyDraft()
+    {
+        assertEquals(9L, jdbc.queryForObject("select count(*) from flyway_schema_history where success and version in ('1','2','3','4','5','6','7','8','9')", Long.class));
+        var draft = create("[]");
+        assertEquals(draft.version(), linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).version());
+        commands.deleteDraft(owner, draft.requestId(), draft.version(), "edt05-empty");
+        assertEquals(0L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from audit_logs where action = 'CONTENT_REQUEST_DELETED' and entity_id = ?", Long.class, draft.requestId()));
+    }
+
+    @Test void deletesDraftAndCascadesOnlyItsChangesAndCitations()
+    {
+        var draft = create("[" + withRefs(field("historicalOverview", "\"Proposed\""), refs(source1)) + "]");
+        var otherDraft = save(other, null, null, "[" + withRefs(field("englishName", "\"Other proposal\""), refs(source2)) + "]");
+        long otherChanges = count("content_changes", otherDraft.requestId());
+        long otherCitations = citationCount(otherDraft.requestId());
+        String publishedBefore = json.writeValueAsString(publicQueries.getPublishedVillageById(village));
+        assertEquals(1, count("content_changes", draft.requestId()));
+        assertEquals(1, citationCount(draft.requestId()));
+        commands.deleteDraft(owner, draft.requestId(), draft.version(), "edt05-delete");
+        assertEquals(0L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
+        assertEquals(0, count("content_changes", draft.requestId()));
+        assertEquals(0, citationCount(draft.requestId()));
+        assertEquals(0L, jdbc.queryForObject("select count(*) from source_citations where source_id = ?", Long.class, source1));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from sources where id = ?", Long.class, source1));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from sources where id = ?", Long.class, source2));
+        assertEquals(publishedBefore, json.writeValueAsString(publicQueries.getPublishedVillageById(village)));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, otherDraft.requestId()));
+        assertEquals(otherChanges, count("content_changes", otherDraft.requestId()));
+        assertEquals(otherCitations, citationCount(otherDraft.requestId()));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from source_citations where source_id = ?", Long.class, source2));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from audit_logs where action = 'CONTENT_REQUEST_DELETED' and entity_id = ? and actor_user_id = ? and actor_role = 'EDITOR' and correlation_id = 'edt05-delete' and before_data is not null", Long.class, draft.requestId(), owner));
+        assertEquals(0L, jdbc.queryForObject("select count(*) from audit_logs where entity_id = ? and request_id is not null", Long.class, draft.requestId()));
+        assertTrue(jdbc.queryForObject("select count(*) from audit_logs where entity_id = ?", Long.class, draft.requestId()) >= 2);
+        assertEquals("QRY-EDT-404", assertThrows(DraftException.class,
+                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "again")).getCode());
+    }
+
+    @Test void deleteRejectsOtherOwnerStaleVersionAndReviewCycleCounter()
+    {
+        var draft = create("[]");
+        assertTrue(linkPolicy.load(other, List.of(draft.requestId())).isEmpty());
+        assertEquals(403, assertThrows(DraftException.class,
+                () -> commands.deleteDraft(other, draft.requestId(), 0, "other")).getStatus().value());
+        assertEquals("QRY-EDT-STALE-VERSION", assertThrows(DraftException.class,
+                () -> commands.deleteDraft(owner, draft.requestId(), 1, "stale")).getCode());
+        jdbc.update("update village_content_requests set current_review_cycle = 1 where id = ?", draft.requestId());
+        assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
+        assertEquals("QRY-EDT-REVIEW-HISTORY", assertThrows(DraftException.class,
+                () -> commands.deleteDraft(owner, draft.requestId(), 0, "history")).getCode());
+        assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
+    }
+
+    @Test void deleteRejectsReviewCycleRowsEvenWhenCounterIsZero()
+    {
+        var draft = create("[]");
+        jdbc.update("insert into review_cycles(request_id, reviewer_id, cycle_number, submitted_at, content_snapshot, source_snapshot, snapshot_hash) values (?, ?, 1, CURRENT_TIMESTAMP, '{}'::jsonb, '[]'::jsonb, 'test-hash')", draft.requestId(), other);
+        assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
+        assertEquals(0, jdbc.queryForObject("select current_review_cycle from village_content_requests where id = ?", Integer.class, draft.requestId()));
+        assertEquals("QRY-EDT-REVIEW-HISTORY", assertThrows(DraftException.class,
+                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "history-row")).getCode());
+        assertEquals(1, count("review_cycles", draft.requestId()));
+    }
+
+    @Test void deleteRejectsAppliedChanges()
+    {
+        var draft = create("[" + field("historicalOverview", "\"Proposal\"") + "]");
+        jdbc.update("update content_changes set applied_at = CURRENT_TIMESTAMP where request_id = ?", draft.requestId());
+        assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
+        assertEquals("QRY-EDT-CHANGE-APPLIED", assertThrows(DraftException.class,
+                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "applied")).getCode());
+        assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
+        assertEquals(1, count("content_changes", draft.requestId()));
+    }
+
+    @Test void deleteRejectsAdminCreatedUpdateDraft()
+    {
+        var draft = create("[]");
+        jdbc.update("update village_content_requests set created_by_staff_id = ? where id = ?", other, draft.requestId());
+        assertTrue(!linkPolicy.load(owner, List.of(draft.requestId())).get(draft.requestId()).deletable(draft.version()));
+        assertEquals("QRY-EDT-NOT-DRAFT", assertThrows(DraftException.class,
+                () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "admin-created")).getCode());
+        assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?", Long.class, draft.requestId()));
+    }
+
+    @Test void auditFailureRollsBackDeletion()
+    {
+        var draft = create("[" + withRefs(field("historicalOverview", "\"Proposal\""), refs(source1)) + "]");
+        long beforeVersion = jdbc.queryForObject("select version from village_content_requests where id = ?", Long.class, draft.requestId());
+        String beforeChanges = json.writeValueAsString(queries.get(owner, draft.requestId()).changes());
+        long beforeCitations = citationCount(draft.requestId());
+        doThrow(new IllegalStateException("audit unavailable")).when(audit).insert(any());
+        try
+        {
+            assertThrows(RuntimeException.class,
+                    () -> commands.deleteDraft(owner, draft.requestId(), draft.version(), "rollback"));
+            assertEquals(1L, jdbc.queryForObject("select count(*) from village_content_requests where id = ?",
+                    Long.class, draft.requestId()));
+            assertEquals(beforeVersion, jdbc.queryForObject("select version from village_content_requests where id = ?", Long.class, draft.requestId()));
+            assertEquals(beforeChanges, json.writeValueAsString(queries.get(owner, draft.requestId()).changes()));
+            assertEquals(beforeCitations, citationCount(draft.requestId()));
+            assertEquals(1L, jdbc.queryForObject("select count(*) from source_citations where source_id = ?", Long.class, source1));
+        }
+        finally { reset(audit); }
+    }
+
+    @Test void concurrentUpdateAndDeleteCannotBothSucceed() throws Exception
+    {
+        var draft = create("[]");
+        var results = race(() -> update(draft, "[" + field("englishName", "\"Concurrent\"") + "]"),
+                () -> { commands.deleteDraft(owner, draft.requestId(), draft.version(), "race"); return "deleted"; });
+        assertEquals(1, results.stream().filter(r -> r instanceof VillageDraftResponse || "deleted".equals(r)).count());
+        assertEquals(1, results.stream().filter(r -> r instanceof DraftException).count());
+    }
+
+
 
     @Test void createsResumesAndRetainsPublishedSnapshot()
     {

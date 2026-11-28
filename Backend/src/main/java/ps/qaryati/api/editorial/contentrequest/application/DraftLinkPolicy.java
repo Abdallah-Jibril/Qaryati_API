@@ -15,7 +15,8 @@ public class DraftLinkPolicy
 {
     private final DraftLinkAvailabilityRepository repository;
 
-    public record Access(UUID villageId, long version, boolean published, Set<UUID> appliedChanges)
+    public record Access(UUID villageId, long version, boolean published, Set<UUID> appliedChanges,
+                         boolean deletable)
     {
         public Access { appliedChanges = Set.copyOf(appliedChanges); }
 
@@ -27,6 +28,11 @@ public class DraftLinkPolicy
         public boolean updatable(UUID village, long returnedVersion)
         {
             return editable(village, returnedVersion) && appliedChanges.isEmpty();
+        }
+
+        public boolean deletable(long returnedVersion)
+        {
+            return deletable && version == returnedVersion;
         }
     }
 
@@ -41,7 +47,8 @@ public class DraftLinkPolicy
             var applied = rows.stream().map(DraftLinkAvailabilityRepository.Availability::getAppliedChangeId)
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             result.put(id, new Access(root.getVillageId(), root.getVersion(),
-                    "PUBLISHED".equals(root.getVillageStatus()), applied));
+                    "PUBLISHED".equals(root.getVillageStatus()), applied,
+                    Boolean.TRUE.equals(root.getDeletable())));
         });
         return Map.copyOf(result);
     }

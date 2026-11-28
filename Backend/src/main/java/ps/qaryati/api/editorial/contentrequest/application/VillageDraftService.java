@@ -119,6 +119,35 @@ public class VillageDraftService
         return after;
     }
 
+    public void deleteDraft(UUID owner, UUID requestId, long version, String correlation)
+    {
+        if (version < 0) throw DraftException.invalid(EXPECTED_VERSION, "Version must be non-negative.");
+        // EDT-05 specifies 403 for another editor; EDT-04 intentionally keeps its 404 policy.
+        VillageContentRequest root = requests.findById(requestId).orElseThrow(DraftException::notFound);
+        if (!owner.equals(root.getAssignedEditorId()))
+            throw new DraftException(org.springframework.http.HttpStatus.FORBIDDEN,
+                    "QRY-EDT-FORBIDDEN", "Editor does not own this draft.");
+        VillageDraftQueryService.requireDraft(root);
+        if (!owner.equals(root.getCreatedByStaffId()))
+            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
+        if (root.getCurrentReviewCycle() != 0 || requests.hasReviewHistory(requestId))
+            throw DraftException.conflict("QRY-EDT-REVIEW-HISTORY");
+        var previous = responses.summary(root);
+        claim(owner, requestId, version);
+        root = owned(owner, requestId);
+        var current = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
+        if (current.stream().anyMatch(c -> c.getAppliedAt() != null))
+            throw DraftException.conflict("QRY-EDT-CHANGE-APPLIED");
+        var before = snapshot(previous, current, loadCitations(current));
+        // The deleted request cannot remain an FK target. entity_id retains its UUID.
+        audit.write(new AuditContext(owner, StaffRole.EDITOR,
+                        null, root.getVillageId(), null, correlation),
+                new AuditEvent("CONTENT_REQUEST_DELETED", "VILLAGE_CONTENT_REQUEST", requestId, "DRAFT_DELETED"),
+                before, null);
+        if (requests.deleteClaimed(requestId, owner, root.getVersion()) != 1)
+            throw DraftException.conflict("QRY-EDT-STALE-VERSION");
+    }
+
     private VillageContentRequest owned(UUID owner, UUID id)
     {
         return requests.findByIdAndAssignedEditorId(id, owner).orElseThrow(DraftException::notFound);

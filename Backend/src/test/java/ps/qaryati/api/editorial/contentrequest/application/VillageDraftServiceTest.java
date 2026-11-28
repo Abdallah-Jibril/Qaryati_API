@@ -84,6 +84,83 @@ class VillageDraftServiceTest
         return c;
     }
 
+    @Test void deleteDraftRequiresOwnershipAndDraftState()
+    {
+        when(requests.findById(request)).thenReturn(Optional.of(root));
+        for (String status : List.of("PENDING_REVIEW", "APPROVED", "CLOSED", "REJECTED", "WITHDRAWN"))
+        {
+            ReflectionTestUtils.setField(root, "status", status);
+            assertEquals("QRY-EDT-NOT-DRAFT", assertThrows(DraftException.class,
+                    () -> service.deleteDraft(owner, request, 0, "unit")).getCode());
+        }
+        ReflectionTestUtils.setField(root, "status", "DRAFT");
+        ReflectionTestUtils.setField(root, "createdByStaffId", UUID.randomUUID());
+        assertEquals("QRY-EDT-NOT-DRAFT", assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, request, 0, "unit")).getCode());
+        ReflectionTestUtils.setField(root, "createdByStaffId", owner);
+        assertEquals(403, assertThrows(DraftException.class,
+                () -> service.deleteDraft(UUID.randomUUID(), request, 0, "unit")).getStatus().value());
+        assertEquals("QRY-VAL-001", assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, request, -1, "unit")).getCode());
+        assertEquals(404, assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, UUID.randomUUID(), 0, "unit")).getStatus().value());
+        verify(requests, never()).deleteClaimed(any(), any(), anyLong());
+    }
+
+    @Test void deletesEligibleEmptyDraftAndAuditsItsPreviousVersion()
+    {
+        when(requests.findById(request)).thenReturn(Optional.of(root));
+        when(requests.deleteClaimed(request, owner, 1L)).thenReturn(1);
+
+        service.deleteDraft(owner, request, 0, "edt05-test");
+
+        verify(requests).claimVersion(request, owner, 0);
+        verify(requests).deleteClaimed(request, owner, 1L);
+        verify(audit).write(any(AuditContext.class),
+                eq(new AuditEvent("CONTENT_REQUEST_DELETED", "VILLAGE_CONTENT_REQUEST", request, "DRAFT_DELETED")),
+                argThat(before -> before instanceof VillageDraftResponse draft
+                        && draft.version() == 0 && draft.changes().isEmpty()), isNull());
+    }
+
+    @Test void rejectsReviewHistoryFromCounterOrStoredReview()
+    {
+        when(requests.findById(request)).thenReturn(Optional.of(root));
+        ReflectionTestUtils.setField(root, "currentReviewCycle", 1);
+        assertEquals("QRY-EDT-REVIEW-HISTORY", assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, request, 0, "test")).getCode());
+        ReflectionTestUtils.setField(root, "currentReviewCycle", 0);
+        when(requests.hasReviewHistory(request)).thenReturn(true);
+        assertEquals("QRY-EDT-REVIEW-HISTORY", assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, request, 0, "test")).getCode());
+        verify(requests, never()).claimVersion(any(), any(), anyLong());
+    }
+
+    @Test void rejectsStaleClaimAndConcurrentDelete()
+    {
+        when(requests.findById(request)).thenReturn(Optional.of(root));
+        when(requests.claimVersion(request, owner, 0)).thenReturn(0);
+        assertEquals("QRY-EDT-STALE-VERSION", assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, request, 0, "test")).getCode());
+        verifyNoInteractions(audit);
+
+        when(requests.claimVersion(request, owner, 0)).thenAnswer(call ->
+        { ReflectionTestUtils.setField(root, "version", 1L); return 1; });
+        assertEquals("QRY-EDT-STALE-VERSION", assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, request, 0, "test")).getCode());
+        verify(requests).deleteClaimed(request, owner, 1L);
+    }
+
+    @Test void rejectsAppliedChangesBeforeDeletion()
+    {
+        when(requests.findById(request)).thenReturn(Optional.of(root));
+        ContentChange applied = existing();
+        ReflectionTestUtils.setField(applied, "appliedAt", java.time.Instant.now());
+        assertEquals("QRY-EDT-CHANGE-APPLIED", assertThrows(DraftException.class,
+                () -> service.deleteDraft(owner, request, 0, "test")).getCode());
+        verify(requests, never()).deleteClaimed(any(), any(), anyLong());
+        verifyNoInteractions(audit);
+    }
+
     @Test void createsEmptyDraftWithoutVersion()
     {
         var result = service.save(owner, village, payload("[]", true), "test");

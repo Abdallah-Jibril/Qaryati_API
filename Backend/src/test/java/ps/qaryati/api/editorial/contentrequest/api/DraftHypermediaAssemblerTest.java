@@ -43,6 +43,20 @@ class DraftHypermediaAssemblerTest
         when(row.getAppliedChangeId()).thenReturn(applied);
         return row;
     }
+    @Test void deleteIsAddedAlongsideEdt04LinksOnlyForEligibleMatchingVersion()
+    {
+        var eligible = row("PUBLISHED", 7, null);
+        when(eligible.getDeletable()).thenReturn(true);
+        available(eligible);
+        var result = assembler.draft(owner, draft());
+        assertEquals("/qaryati/api/v1/editor/drafts/" + request + "?expectedVersion=7",
+                result.path("_links").path("delete").path("href").asText());
+        assertEquals("DELETE", result.path("_links").path("delete").path("method").asText());
+        assertTrue(result.path("_links").has("update"));
+        assertTrue(result.path("changes").get(0).path("_links").has("removeChange"));
+        available(row("PUBLISHED", 7, null));
+        assertFalse(assembler.draft(owner, draft()).path("_links").has("delete"));
+    }
     private VillageDraftResponse draft()
     {
         return new VillageDraftResponse(request, village, "DRAFT", 7,
@@ -127,6 +141,7 @@ class DraftHypermediaAssemblerTest
         var another = row("ARCHIVED", 3, null);
         when(another.getRequestId()).thenReturn(anotherRequest);
         var published = row("PUBLISHED", 7, null);
+        when(published.getDeletable()).thenReturn(true);
         when(repository.findAvailable(owner, List.of(request, anotherRequest)))
                 .thenReturn(List.of(published, another));
         var page = new VillageDraftPageResponse(List.of(
@@ -135,7 +150,10 @@ class DraftHypermediaAssemblerTest
                 0, 20, 2, 1);
         var result = assembler.page(owner, page, new VillageDraftSearchRequest(null, 0, 20));
         assertTrue(result.path("content").get(0).path("_links").has("update"));
+        assertEquals("/qaryati/api/v1/editor/drafts/" + request + "?expectedVersion=7",
+                result.path("content").get(0).path("_links").path("delete").path("href").asText());
         assertFalse(result.path("content").get(1).path("_links").has("update"));
+        assertFalse(result.path("content").get(1).path("_links").has("delete"));
         assertEquals("/qaryati/api/v1/editor/drafts/" + anotherRequest,
                 result.path("content").get(1).path("_links").path("self").path("href").asText());
         verify(repository).findAvailable(owner, List.of(request, anotherRequest));

@@ -11,6 +11,19 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
 {
     VillageContentRequest saveAndFlush(VillageContentRequest request);
     Optional<VillageContentRequest> findByIdAndAssignedEditorId(UUID id, UUID editorId);
+    Optional<VillageContentRequest> findById(UUID id);
+    @Query(value = "select exists(select 1 from review_cycles where request_id = :id)", nativeQuery = true)
+    boolean hasReviewHistory(@Param("id") UUID id);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            delete from village_content_requests r
+            where r.id = :id and r.assigned_editor_id = :owner and r.created_by_staff_id = :owner
+              and r.status = 'DRAFT' and r.type = 'UPDATE_VILLAGE' and r.version = :version
+              and r.current_review_cycle = 0
+              and not exists (select 1 from review_cycles rc where rc.request_id = r.id)
+              and not exists (select 1 from content_changes cc where cc.request_id = r.id and cc.applied_at is not null)
+            """, nativeQuery = true)
+    int deleteClaimed(@Param("id") UUID id, @Param("owner") UUID owner, @Param("version") long version);
     boolean existsByAssignedEditorIdAndVillageIdAndStatus(UUID editorId, UUID villageId, String status);
     boolean existsByAssignedEditorIdAndStatusIn(UUID editorId, Collection<String> statuses);
 

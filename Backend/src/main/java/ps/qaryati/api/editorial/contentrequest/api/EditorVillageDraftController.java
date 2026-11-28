@@ -23,6 +23,7 @@ public class EditorVillageDraftController
     private final VillageDraftQueryService queries;
     private final DraftHypermediaAssembler hypermedia;
 
+
     @PatchMapping("/villages/{villageId}")
     public ResponseEntity<ObjectNode> save(@AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID villageId, @Valid @RequestBody SaveVillageDraftRequest body,
@@ -33,6 +34,7 @@ public class EditorVillageDraftController
         return saved.created()
                 ? ResponseEntity.created(URI.create("/api/v1/editor/drafts/" + saved.draft().requestId())).body(response)
                 : ResponseEntity.ok(response);
+
     }
 
     @GetMapping("/drafts")
@@ -40,12 +42,14 @@ public class EditorVillageDraftController
             @Valid @ModelAttribute VillageDraftSearchRequest search)
     {
         return hypermedia.page(owner(jwt), queries.list(owner(jwt), search), search);
+
     }
 
     @GetMapping("/drafts/{requestId}")
     public ObjectNode get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId)
     {
         return hypermedia.draft(owner(jwt), queries.get(owner(jwt), requestId));
+
     }
 
     @DeleteMapping("/drafts/{requestId}/changes/{changeId}")
@@ -54,6 +58,16 @@ public class EditorVillageDraftController
     {
         return hypermedia.draft(owner(jwt), commands.remove(owner(jwt), requestId, changeId, expectedVersion,
                 CorrelationIdFilter.getCorrelationId(request)));
+
+    }
+
+    @DeleteMapping("/drafts/{requestId}")
+    public ResponseEntity<Void> deleteDraft(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId,
+            @RequestParam long expectedVersion, HttpServletRequest request)
+    {
+        commands.deleteDraft(owner(jwt), requestId, expectedVersion,
+                CorrelationIdFilter.getCorrelationId(request));
+        return ResponseEntity.noContent().build();
     }
 
     private static UUID owner(Jwt jwt)
