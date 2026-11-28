@@ -1,6 +1,8 @@
 package ps.qaryati.api.editorial.contentrequest.api;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockServletContext;
@@ -13,9 +15,12 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import ps.qaryati.api.editorial.contentrequest.api.dto.*;
 import ps.qaryati.api.editorial.contentrequest.application.*;
+import ps.qaryati.api.editorial.contentrequest.infrastructure.DraftLinkAvailabilityRepository;
+import ps.qaryati.api.editorial.contentrequest.domain.*;
 import ps.qaryati.api.security.config.SecurityConfiguration;
 import ps.qaryati.api.security.config.JwtTokenVersionValidator;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
+import ps.qaryati.api.security.authentication.domain.AccountStatus;
 import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository;
 import ps.qaryati.api.shared.error.*;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
@@ -37,17 +42,19 @@ class EditorVillageDraftControllerTest
     @EnableWebMvc
     @EnableWebSecurity
     @Import({SecurityConfiguration.class, SecurityProblemHandler.class, GlobalExceptionHandler.class,
-            EditorVillageDraftController.class, JwtTokenVersionValidator.class})
+            EditorVillageDraftController.class, DraftHypermediaAssembler.class, DraftLinkPolicy.class, JwtTokenVersionValidator.class})
     static class WebConfig
     {
         @Bean ObjectMapper objectMapper() { return JsonMapper.builder().build(); }
         @Bean VillageDraftService commands() { return mock(VillageDraftService.class); }
         @Bean VillageDraftQueryService queries() { return mock(VillageDraftQueryService.class); }
+        @Bean DraftLinkAvailabilityRepository links() { return mock(DraftLinkAvailabilityRepository.class); }
         @Bean StaffUserRepository staffUsers() { return mock(StaffUserRepository.class); }
     }
 
     private AnnotationConfigWebApplicationContext context;
     private MockMvc mvc;
+    private long linkVersion;
     private VillageDraftService commands;
     private VillageDraftQueryService queries;
     private final UUID owner = UUID.randomUUID(), village = UUID.randomUUID(), request = UUID.randomUUID();
@@ -65,6 +72,15 @@ class EditorVillageDraftControllerTest
         when(context.getBean(StaffUserRepository.class).findById(owner)).thenReturn(Optional.of(staffUser));
         commands = context.getBean(VillageDraftService.class);
         queries = context.getBean(VillageDraftQueryService.class);
+        when(context.getBean(DraftLinkAvailabilityRepository.class).findAvailable(eq(owner), any()))
+                .thenAnswer(call -> {
+                    var row = mock(DraftLinkAvailabilityRepository.Availability.class);
+                    when(row.getRequestId()).thenReturn(request);
+                    when(row.getVillageId()).thenReturn(village);
+                    when(row.getVillageStatus()).thenReturn("PUBLISHED");
+                    when(row.getVersion()).thenAnswer(ignored -> linkVersion);
+                    return List.of(row);
+                });
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(new CorrelationIdFilter())
                 .apply(springSecurity()).build();
     }
@@ -80,6 +96,7 @@ class EditorVillageDraftControllerTest
     }
     private VillageDraftResponse draft(long version)
     {
+        linkVersion = version;
         return new VillageDraftResponse(request, village, "DRAFT", version, List.of(), Instant.now(), Instant.now());
     }
 
@@ -93,6 +110,19 @@ class EditorVillageDraftControllerTest
     {
         mvc.perform(get("/api/v1/editor/drafts").header("Authorization", "Bearer invalid"))
                 .andExpect(status().isUnauthorized());
+    }
+    @ParameterizedTest
+    @EnumSource(value = AccountStatus.class, names = {"SUSPENDED", "DISABLED"})
+    void accountStatusChangeInvalidatesExistingEditorTokenBeforeLoadingDraftLinks(AccountStatus status) throws Exception
+    {
+        StaffUser staff = new StaffUser(UUID.randomUUID(), "Test Editor", "editor@example.test",
+                "unused-test-hash", ps.qaryati.api.security.authentication.domain.StaffRole.EDITOR);
+        when(context.getBean(StaffUserRepository.class).findById(owner)).thenReturn(Optional.of(staff));
+        String token = bearer("EDITOR");
+        staff.changeAccountStatus(status);
+        mvc.perform(get("/api/v1/editor/drafts").header("Authorization", token))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$._links").doesNotExist());
+        verifyNoInteractions(commands, queries, context.getBean(DraftLinkAvailabilityRepository.class));
     }
     @Test void otherStaffRolesAreForbidden() throws Exception
     {
@@ -108,6 +138,10 @@ class EditorVillageDraftControllerTest
         mvc.perform(patch("/api/v1/editor/villages/" + village).header("Authorization", bearer("EDITOR"))
                         .header("X-Correlation-ID", "editor-test").contentType("application/json").content("{}"))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", "/api/v1/editor/drafts/" + request))
+                .andExpect(jsonPath("$._links.update.method").value("PATCH"))
+                .andExpect(jsonPath("$._links.self.href").value("/api/v1/editor/drafts/" + request))
+                .andExpect(jsonPath("$._links.village.href").value("/api/v1/geography/villages/" + village))
+                .andExpect(jsonPath("$._links.drafts.method").value("GET"))
                 .andExpect(jsonPath("$.version").value(0)).andExpect(jsonPath("$.requestId").value(request.toString()));
         verify(commands).save(eq(owner), eq(village), argThat(p -> p.changes().isEmpty()), eq("editor-test"));
     }
@@ -117,7 +151,8 @@ class EditorVillageDraftControllerTest
                 .thenReturn(new VillageDraftService.SaveResult(false, draft(5)));
         mvc.perform(patch("/api/v1/editor/villages/" + village).header("Authorization", bearer("EDITOR"))
                         .contentType("application/json").content("{\"requestId\":\"" + request + "\",\"expectedVersion\":4}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(5));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(5))
+                .andExpect(jsonPath("$._links.update.href").value("/api/v1/editor/villages/" + village));
     }
     @Test void returnsConflictUsingExistingProblemShape() throws Exception
     {
@@ -158,6 +193,59 @@ class EditorVillageDraftControllerTest
         mvc.perform(get("/api/v1/editor/drafts/" + request).header("Authorization", bearer("EDITOR")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
     }
+    private VillageDraftResponse draftWithChanges(long version, UUID... ids)
+    {
+        var root = draft(version);
+        return new VillageDraftResponse(request, village, "DRAFT", version,
+                Arrays.stream(ids).map(id -> new ContentChangeResponse(id, ChangeOperation.UPDATE,
+                        TargetType.VILLAGE, village, "historicalOverview", null,
+                        JsonMapper.builder().build().getNodeFactory().stringNode("Proposed"), null, List.of())).toList(),
+                root.createdAt(), root.updatedAt());
+    }
+
+    @Test void followsGeneratedRemovalLinksAndRefreshesVersionsIncludingFinalChange() throws Exception
+    {
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        when(queries.get(owner, request)).thenReturn(draftWithChanges(7, first, second));
+        var response = mvc.perform(get("/api/v1/editor/drafts/" + request)
+                        .header("Authorization", bearer("EDITOR"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes[0]._links.removeChange.method").value("DELETE"))
+                .andExpect(jsonPath("$.changes[0]._links.removeChange.href").value(
+                        "/api/v1/editor/drafts/" + request + "/changes/" + first + "?expectedVersion=7"))
+                .andReturn().getResponse().getContentAsString();
+        var mapper = JsonMapper.builder().build();
+        String href = mapper.readTree(response).path("changes").get(0).path("_links").path("removeChange").path("href").asText();
+        when(commands.remove(eq(owner), eq(request), eq(first), eq(7L), anyString()))
+                .thenReturn(draftWithChanges(8, second));
+        var removed = mvc.perform(delete(href).header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.changes.length()").value(1))
+                .andExpect(jsonPath("$.changes[0].changeId").value(second.toString()))
+                .andExpect(jsonPath("$.changes[0]._links.removeChange.href").value(
+                        "/api/v1/editor/drafts/" + request + "/changes/" + second + "?expectedVersion=8"))
+                .andExpect(jsonPath("$.version").value(8)).andReturn().getResponse().getContentAsString();
+        String finalHref = mapper.readTree(removed).path("changes").get(0).path("_links").path("removeChange").path("href").asText();
+        when(commands.remove(eq(owner), eq(request), eq(second), eq(8L), anyString())).thenReturn(draft(9));
+        mvc.perform(delete(finalHref).header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.changes").isEmpty())
+                .andExpect(jsonPath("$.status").value("DRAFT")).andExpect(jsonPath("$.version").value(9))
+                .andExpect(jsonPath("$._links.self.href").value("/api/v1/editor/drafts/" + request));
+        verify(commands).remove(eq(owner), eq(request), eq(first), eq(7L), anyString());
+        verify(commands).remove(eq(owner), eq(request), eq(second), eq(8L), anyString());
+    }
+
+    @Test void ownershipAndStaleErrorsHaveNoHypermedia() throws Exception
+    {
+        when(queries.get(owner, request)).thenThrow(DraftException.notFound());
+        mvc.perform(get("/api/v1/editor/drafts/" + request).header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$._links").doesNotExist());
+        when(commands.remove(eq(owner), eq(request), any(), eq(1L), anyString()))
+                .thenThrow(DraftException.conflict("QRY-EDT-STALE-VERSION"));
+        mvc.perform(delete("/api/v1/editor/drafts/" + request + "/changes/" + UUID.randomUUID() + "?expectedVersion=1")
+                        .header("Authorization", bearer("EDITOR")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("QRY-EDT-STALE-VERSION"))
+                .andExpect(jsonPath("$._links").doesNotExist());
+    }
+
     @Test void distinguishesOmittedMetadataFromExplicitNull()
     {
         JsonMapper mapper = JsonMapper.builder().build();
