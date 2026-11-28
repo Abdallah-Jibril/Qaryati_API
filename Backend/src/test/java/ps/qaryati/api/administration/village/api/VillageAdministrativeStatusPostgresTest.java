@@ -49,6 +49,8 @@ class VillageAdministrativeStatusPostgresTest extends PostgresIntegrationTest
     private static final String ENDPOINT = "/api/v1/admin/villages/{villageId}/administrative-status";
     private static final String PUBLIC_CATALOG = "/api/v1/geography/villages";
     private static final String PUBLIC_DETAILS = PUBLIC_CATALOG + "/{id}";
+    private static final String PUBLIC_TIMELINE = PUBLIC_DETAILS + "/timeline";
+    private static final String FIRST_EVENT_TITLE = "$.events[0].title";
     private static final String CURRENT_STATUS = "$.currentStatus";
     private static final String ERROR_CODE = "$.errorCode";
     private static final String ARCHIVED = "ARCHIVED";
@@ -99,7 +101,16 @@ class VillageAdministrativeStatusPostgresTest extends PostgresIntegrationTest
     void hidesAndRestoresTheSamePublishedVillageInThePublicCatalog() throws Exception
     {
         UUID id = createVillage(PUBLISHED);
+        String originalTitle = "School opening";
+        String correctedTitle = "Opening of the first school";
+        String correctedOverview = "Updated village history";
+        jdbc.update("""
+                INSERT INTO historical_events (village_id, title, description, start_year, date_precision)
+                VALUES (?, ?, 'Local school opened', 1930, 'EXACT_YEAR')
+                """, id, originalTitle);
         mvc.perform(get(PUBLIC_DETAILS, id)).andExpect(status().isOk());
+        mvc.perform(get(PUBLIC_TIMELINE, id)).andExpect(status().isOk())
+                .andExpect(jsonPath(FIRST_EVENT_TITLE).value(originalTitle));
 
         update(id, ARCHIVE_BODY).andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
@@ -110,15 +121,21 @@ class VillageAdministrativeStatusPostgresTest extends PostgresIntegrationTest
                 .andExpect(jsonPath("$._links.publicVillage").doesNotExist());
 
         mvc.perform(get(PUBLIC_DETAILS, id)).andExpect(status().isNotFound());
+        mvc.perform(get(PUBLIC_TIMELINE, id)).andExpect(status().isNotFound());
         mvc.perform(get(PUBLIC_CATALOG).param("name", villageName(id)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
 
+        jdbc.update("UPDATE villages SET historical_overview = ? WHERE id = ?", correctedOverview, id);
+        jdbc.update("UPDATE historical_events SET title = ? WHERE village_id = ?", correctedTitle, id);
         update(id, RESTORE_PUBLISHED).andExpect(status().isOk())
                 .andExpect(jsonPath("$.previousStatus").value(ARCHIVED))
                 .andExpect(jsonPath(CURRENT_STATUS).value(PUBLISHED))
                 .andExpect(jsonPath("$._links.publicVillage.href").value(PUBLIC_CATALOG + "/" + id));
         mvc.perform(get(PUBLIC_DETAILS, id)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.englishName").value(villageName(id)));
+                .andExpect(jsonPath("$.englishName").value(villageName(id)))
+                .andExpect(jsonPath("$.historicalOverview").value(correctedOverview));
+        mvc.perform(get(PUBLIC_TIMELINE, id)).andExpect(status().isOk())
+                .andExpect(jsonPath(FIRST_EVENT_TITLE).value(correctedTitle));
         mvc.perform(get(PUBLIC_CATALOG).param("name", villageName(id)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(id.toString()));
 

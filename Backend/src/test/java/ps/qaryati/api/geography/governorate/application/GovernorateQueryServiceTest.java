@@ -9,11 +9,13 @@ import org.springframework.test.util.ReflectionTestUtils;
 import ps.qaryati.api.geography.governorate.api.dto.GovernorateSummaryResponse;
 import ps.qaryati.api.geography.governorate.domain.Governorate;
 import ps.qaryati.api.geography.governorate.infrastructure.GovernorateRepository;
+import ps.qaryati.api.geography.infrastructure.PublicGeographyRevisionRepository;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,13 +25,17 @@ class GovernorateQueryServiceTest
     @Mock
     private GovernorateRepository governorateRepository;
 
+    @Mock
+    private PublicGeographyRevisionRepository revisions;
+
     private GovernorateQueryService governorateQueryService;
 
     @BeforeEach
     void setUp()
     {
         governorateQueryService =
-                new GovernorateQueryService(governorateRepository);
+                new GovernorateQueryService(governorateRepository, revisions);
+        when(revisions.governoratesRevision()).thenReturn("current governorates revision");
     }
 
     @Test
@@ -59,6 +65,7 @@ class GovernorateQueryServiceTest
                 result
         );
 
+        assertSame(result, governorateQueryService.listGovernorates());
         verify(governorateRepository).findAllByOrderByEnglishNameAsc();
     }
 

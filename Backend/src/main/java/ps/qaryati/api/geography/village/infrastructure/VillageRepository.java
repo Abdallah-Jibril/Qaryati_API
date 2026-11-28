@@ -36,8 +36,6 @@ public interface VillageRepository extends Repository<Village, UUID> {
     // 2. Get Published Village Details by ID — PR #10
     // =========================================================
 
-    boolean existsByIdAndStatus(UUID id, String status);
-
     Optional<Village> findByIdAndStatus(UUID id, String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
