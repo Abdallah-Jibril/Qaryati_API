@@ -152,6 +152,9 @@ public class SecurityConfiguration
                             // Editor endpoints
                             .requestMatchers("/api/v1/editor/**").hasRole("EDITOR")
 
+                            // Revisor endpoints
+                            .requestMatchers("/api/v1/revisor/**").hasRole("REVISOR")
+
                             // All remaining endpoints require authentication
 
                             .anyRequest().authenticated()

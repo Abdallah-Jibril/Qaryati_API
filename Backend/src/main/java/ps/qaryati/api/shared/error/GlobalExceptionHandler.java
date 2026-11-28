@@ -34,6 +34,7 @@ import ps.qaryati.api.editorial.contentrequest.application.DraftException;
 import ps.qaryati.api.administration.village.application.VillageAdministrativeStatusException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
+import ps.qaryati.api.review.reviewcycle.application.ReviewCycleException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
@@ -50,6 +51,15 @@ import java.util.UUID;
 @RestControllerAdvice
 public class GlobalExceptionHandler
 {
+    @ExceptionHandler(ReviewCycleException.class)
+    public ResponseEntity<QaryatiProblem> handleReviewCycle(
+            ReviewCycleException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(),
+                URI.create("https://api.qaryati.ps/problems/review-cycle"),
+                exception.getMessage(), exception.getCode(), exception, request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<QaryatiProblem> handleAccessDenied(
             AccessDeniedException exception, HttpServletRequest request
