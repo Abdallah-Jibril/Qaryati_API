@@ -1,9 +1,20 @@
 package ps.qaryati.api.geography.infrastructure;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import ps.qaryati.api.geography.governorate.domain.Governorate;
+import ps.qaryati.api.geography.village.domain.HistoricalEvent;
+import ps.qaryati.api.geography.village.domain.Village;
+import ps.qaryati.api.geography.village.infrastructure.VillageRepository;
 
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,49 +22,80 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PublicGeographyRevisionRepository
 {
-    // PostgreSQL assigns xmin to each row version, including changes made outside the application.
-    private static final String GOVERNORATES_REVISION = """
-            SELECT COALESCE(string_agg(id::text || ':' || xmin::text, ',' ORDER BY id), '')
-            FROM governorates
-            """;
+    private static final String ID = "id";
+    private static final String STATUS = "status";
+    private static final String ENGLISH_NAME = "englishName";
+    private static final String ARABIC_NAME = "arabicName";
+    private static final String GOVERNORATE_ID = "governorateId";
+    private static final String PUBLISHED = Village.AdministrativeStatus.PUBLISHED.name();
 
-    private static final String PUBLISHED_VILLAGE_REVISION = """
-            SELECT xmin::text
-            FROM villages
-            WHERE id = ? AND status = 'PUBLISHED'
-            """;
-
-    private static final String PUBLISHED_TIMELINE_REVISION = """
-            SELECT concat(v.xmin, ':', (
-                SELECT string_agg(e.id::text || ':' || e.xmin::text, ',' ORDER BY e.id)
-                FROM historical_events e
-                WHERE e.village_id = v.id
-            ))
-            FROM villages v
-            WHERE v.id = ? AND v.status = 'PUBLISHED'
-            """;
-
-    private final JdbcTemplate jdbc;
+    private final EntityManager entityManager;
+    private final VillageRepository villages;
 
     public String governoratesRevision()
     {
-        return jdbc.queryForObject(GOVERNORATES_REVISION, String.class);
+        var rows = revisionsOf(Governorate.class, ID, "code", ARABIC_NAME, ENGLISH_NAME);
+        rows.query().orderBy(rows.ascending(ID));
+        return String.join(",", entityManager.createQuery(rows.query()).getResultList());
+    }
+
+    public String publishedVillagePageRevision(int pageSize)
+    {
+        var rows = revisionsOf(Village.class, ID, ARABIC_NAME, ENGLISH_NAME, GOVERNORATE_ID);
+        rows.query().where(rows.equalTo(STATUS, PUBLISHED))
+                .orderBy(rows.ascending(ENGLISH_NAME), rows.ascending(ID));
+        var page = entityManager.createQuery(rows.query()).setMaxResults(pageSize).getResultList();
+        return villages.countByStatus(PUBLISHED) + ":" + String.join(",", page);
     }
 
     public Optional<PublishedVillageRevision> findPublishedVillageRevision(UUID villageId)
     {
-        return findPublishedRevision(PUBLISHED_VILLAGE_REVISION, villageId);
+        var row = revisionsOf(Village.class, ID, GOVERNORATE_ID, ARABIC_NAME, ENGLISH_NAME, "latitude", "longitude",
+                "nameOrigin", "locationDescription", "elevationMeters", "landAreaDunams", "historicalOverview",
+                "localAuthorityName", "localAuthorityType");
+        row.query().where(row.equalTo(ID, villageId), row.equalTo(STATUS, PUBLISHED));
+        String revision = entityManager.createQuery(row.query()).getSingleResultOrNull();
+        return Optional.ofNullable(revision).map(value -> new PublishedVillageRevision(villageId, value));
     }
 
     public Optional<PublishedVillageRevision> findPublishedTimelineRevision(UUID villageId)
     {
-        return findPublishedRevision(PUBLISHED_TIMELINE_REVISION, villageId);
+        if (!villages.existsByIdAndStatus(villageId, PUBLISHED))
+        {
+            return Optional.empty();
+        }
+
+        var events = revisionsOf(HistoricalEvent.class, ID, "title", "description", "startYear", "endYear", "datePrecision");
+        events.query().where(events.equalTo("villageId", villageId)).orderBy(events.ascending(ID));
+        String revision = String.join(",", entityManager.createQuery(events.query()).getResultList());
+        return Optional.of(new PublishedVillageRevision(villageId, revision));
     }
 
-    private Optional<PublishedVillageRevision> findPublishedRevision(String sql, UUID villageId)
+    private <T> RevisionQuery<T> revisionsOf(Class<T> entity, String... fields)
     {
-        return jdbc.query(sql, (row, index) -> new PublishedVillageRevision(villageId, row.getString(1)), villageId)
-                .stream().findFirst();
+        var criteria = entityManager.getCriteriaBuilder();
+        var query = criteria.createQuery(String.class);
+        var row = query.from(entity);
+        Expression<?>[] values = Arrays.stream(fields).map(row::get).toArray(Expression<?>[]::new);
+
+        // Hash the visible values so a change is detected even when a writer leaves updatedAt untouched.
+        var json = criteria.function("jsonb_build_array", String.class, values);
+        var hash = criteria.function("digest", byte[].class, json.cast(String.class), criteria.literal("sha256"));
+        query.select(criteria.function("encode", String.class, hash, criteria.literal("hex")));
+        return new RevisionQuery<>(criteria, query, row);
+    }
+
+    private record RevisionQuery<T>(CriteriaBuilder criteria, CriteriaQuery<String> query, Root<T> row)
+    {
+        Order ascending(String attribute)
+        {
+            return criteria.asc(row.get(attribute));
+        }
+
+        Predicate equalTo(String attribute, Object value)
+        {
+            return criteria.equal(row.get(attribute), value);
+        }
     }
 
     public record PublishedVillageRevision(UUID villageId, String revision) {}

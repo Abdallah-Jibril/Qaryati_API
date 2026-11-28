@@ -34,13 +34,21 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class VillageQueryService {
 
+    public static final String DEFAULT_PAGE_SIZE = "10";
     private static final String PUBLISHED_STATUS = "PUBLISHED";
+    private static final Sort PUBLISHED_SORT = Sort.by("englishName", "id");
+    private static final PageRequest DEFAULT_PUBLISHED_PAGE =
+            PageRequest.of(0, Integer.parseInt(DEFAULT_PAGE_SIZE), PUBLISHED_SORT);
     private static final double EARTH_RADIUS_KM = 6371.0088;
     private static final int COORDINATE_SCALE = 6;
 
     private final VillageRepository villageRepository;
     private final VillageNameRepository villageNames;
     private final PublicGeographyRevisionRepository revisions;
+    private final Cache<String, Page<VillageSummaryResponse>> publishedPageCache = Caffeine.newBuilder()
+            .maximumSize(1)
+            .expireAfterWrite(Duration.ofMinutes(5))
+            .build();
     private final Cache<PublishedVillageRevision, VillageDetailsResponse> detailsCache = Caffeine.newBuilder()
             .maximumSize(512)
             .expireAfterWrite(Duration.ofMinutes(5))
@@ -71,6 +79,7 @@ public class VillageQueryService {
     // PR #8
     // =========================================================
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<VillageSummaryResponse> searchPublishedVillages(
             String name,
             UUID governorateId,
@@ -79,7 +88,12 @@ public class VillageQueryService {
     ) {
 
         if (name == null || name.isBlank()) {
-            PageRequest pageable = PageRequest.of(page, size, Sort.by("englishName", "id"));
+            PageRequest pageable = PageRequest.of(page, size, PUBLISHED_SORT);
+            if (governorateId == null && pageable.equals(DEFAULT_PUBLISHED_PAGE)) {
+                return publishedPageCache.get(revisions.publishedVillagePageRevision(size),
+                        revision -> villageRepository.findAllByStatus(PUBLISHED_STATUS, pageable)
+                                .map(VillageMapper::toSummary));
+            }
             Page<Village> result = governorateId == null
                     ? villageRepository.findAllByStatus(PUBLISHED_STATUS, pageable)
                     : villageRepository.findAllByStatusAndGovernorateId(PUBLISHED_STATUS, governorateId, pageable);
