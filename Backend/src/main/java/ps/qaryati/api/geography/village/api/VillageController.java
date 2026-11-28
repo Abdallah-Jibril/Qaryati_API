@@ -30,6 +30,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import static ps.qaryati.api.geography.village.application.VillageQueryService.DEFAULT_PAGE_SIZE;
+
 @Validated
 @RestController
 @RequestMapping("/api/v1/geography/villages")
@@ -54,7 +56,7 @@ public class VillageController {
             @RequestParam(required = false) String name,
             @RequestParam(required = false) UUID governorateId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size
+            @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) @Min(1) @Max(100) int size
     ) {
 
         Page<VillageSummaryResponse> villages =

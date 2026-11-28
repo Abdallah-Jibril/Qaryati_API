@@ -38,6 +38,10 @@ public interface VillageRepository extends Repository<Village, UUID> {
 
     Optional<Village> findByIdAndStatus(UUID id, String status);
 
+    boolean existsByIdAndStatus(UUID id, String status);
+
+    long countByStatus(String status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Village> findLockedById(UUID id);
 

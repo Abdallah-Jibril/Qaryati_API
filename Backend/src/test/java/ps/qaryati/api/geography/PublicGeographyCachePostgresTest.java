@@ -1,17 +1,28 @@
 package ps.qaryati.api.geography;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import ps.qaryati.api.PostgresIntegrationTest;
+import ps.qaryati.api.geography.governorate.domain.Governorate;
+import ps.qaryati.api.geography.governorate.infrastructure.GovernorateRepository;
+import ps.qaryati.api.geography.village.domain.HistoricalEvent;
+import ps.qaryati.api.geography.village.domain.Village;
+import ps.qaryati.api.geography.village.infrastructure.VillageRepository;
+import ps.qaryati.api.shared.domain.BaseEntity;
 
-import java.util.Locale;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -19,46 +30,53 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.jpa.properties.hibernate.query.immutable_entity_update_query_handling_mode=warning")
 class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
 {
     private static final String GOVERNORATES = "/api/v1/geography/governorates";
-    private static final String DETAILS = "/api/v1/geography/villages/{id}";
+    private static final String VILLAGES = "/api/v1/geography/villages";
+    private static final String DETAILS = VILLAGES + "/{id}";
     private static final String TIMELINE = DETAILS + "/timeline";
     private static final String EVENTS = "$.events";
     private static final String EVENT_TITLE = EVENTS + "[0].title";
+    private static final String TOTAL_ELEMENTS = "$.totalElements";
+    private static final String ENGLISH_NAME = "englishName";
+    private static final String STATUS = "status";
 
     @Autowired private WebApplicationContext context;
-    @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
+    @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private GovernorateRepository governorates;
+    @Autowired private VillageRepository villages;
     private MockMvc mvc;
+    private TransactionTemplate transactions;
 
     @BeforeEach
     void setUp()
     {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        transactions = new TransactionTemplate(transactionManager);
     }
 
     @Test
     void refreshesGovernoratesAfterCommittedInsertsUpdatesAndDeletes() throws Exception
     {
-        UUID id = UUID.randomUUID();
-        String code = id.toString().substring(0, 8).toUpperCase(Locale.ROOT);
-        String originalName = "Test governorate " + code;
-        String updatedName = "Updated governorate " + code;
-        String namePath = "$[?(@.id == '%s')].englishName".formatted(id);
+        String originalName = "Test governorate for caching";
+        String updatedName = "Updated test governorate for caching";
+        Governorate governorate = new Governorate("TGEO", "محافظة اختبار الكاش", originalName);
 
-        mvc.perform(get(GOVERNORATES)).andExpect(status().isOk()).andExpect(jsonPath(namePath).isEmpty());
-        jdbc.update("INSERT INTO governorates (id, code, english_name, arabic_name) VALUES (?, ?, ?, ?)",
-                id, code, originalName, "محافظة " + code);
+        mvc.perform(get(GOVERNORATES)).andExpect(status().isOk());
+        persist(List.of(governorate));
+        String namePath = "$[?(@.id == '%s')].englishName".formatted(governorate.getId());
         try
         {
             mvc.perform(get(GOVERNORATES)).andExpect(jsonPath(namePath).value(contains(originalName)));
-            jdbc.update("UPDATE governorates SET english_name = ? WHERE id = ?", updatedName, id);
+            update(governorate, ENGLISH_NAME, updatedName);
             mvc.perform(get(GOVERNORATES)).andExpect(jsonPath(namePath).value(contains(updatedName)));
         }
         finally
         {
-            jdbc.update("DELETE FROM governorates WHERE id = ?", id);
+            delete(List.of(governorate));
         }
         mvc.perform(get(GOVERNORATES)).andExpect(jsonPath(namePath).isEmpty());
     }
@@ -66,36 +84,123 @@ class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
     @Test
     void refreshesPublishedVillageDetailsAndHistoryAfterCommittedChanges() throws Exception
     {
-        UUID villageId = UUID.randomUUID();
         String overviewPath = "$.historicalOverview";
         String originalOverview = "Village overview";
         String updatedOverview = "Revised village overview";
         String originalTitle = "School opening";
         String updatedTitle = "First school opened";
-        jdbc.update("""
-                INSERT INTO villages (id, governorate_id, english_name, arabic_name, status, historical_overview)
-                SELECT ?, id, ?, ?, 'PUBLISHED', ? FROM governorates ORDER BY code LIMIT 1
-                """, villageId, "Village " + villageId, "قرية " + villageId, originalOverview);
+        UUID suffix = UUID.randomUUID();
+        Village village = publishedVillage(governorateId(), "Village " + suffix, "قرية " + suffix);
+        ReflectionTestUtils.setField(village, "historicalOverview", originalOverview);
+        persist(List.of(village));
+        UUID villageId = village.getId();
         try
         {
             mvc.perform(get(DETAILS, villageId)).andExpect(jsonPath(overviewPath).value(originalOverview));
-            jdbc.update("UPDATE villages SET historical_overview = ? WHERE id = ?", updatedOverview, villageId);
+            update(village, "historicalOverview", updatedOverview);
             mvc.perform(get(DETAILS, villageId)).andExpect(jsonPath(overviewPath).value(updatedOverview));
 
             mvc.perform(get(TIMELINE, villageId)).andExpect(jsonPath(EVENTS).isEmpty());
-            jdbc.update("""
-                    INSERT INTO historical_events (village_id, title, description, start_year, date_precision)
-                    VALUES (?, ?, 'The first school opened in the village', 1930, 'EXACT_YEAR')
-                    """, villageId, originalTitle);
+            HistoricalEvent event = historicalEvent(villageId, originalTitle);
+            persist(List.of(event));
             mvc.perform(get(TIMELINE, villageId)).andExpect(jsonPath(EVENT_TITLE).value(originalTitle));
-            jdbc.update("UPDATE historical_events SET title = ? WHERE village_id = ?", updatedTitle, villageId);
+            update(event, "title", updatedTitle);
             mvc.perform(get(TIMELINE, villageId)).andExpect(jsonPath(EVENT_TITLE).value(updatedTitle));
-            jdbc.update("DELETE FROM historical_events WHERE village_id = ?", villageId);
+            delete(List.of(event));
             mvc.perform(get(TIMELINE, villageId)).andExpect(jsonPath(EVENTS).isEmpty());
         }
         finally
         {
-            jdbc.update("DELETE FROM villages WHERE id = ?", villageId);
+            delete(List.of(village));
         }
+    }
+
+    @Test
+    void refreshesTheFirstVillagePageAfterNamesAndPublicationChange() throws Exception
+    {
+        String namePrefix = "0 Cache village " + UUID.randomUUID().toString().substring(0, 8) + " ";
+        UUID governorateId = governorateId();
+        List<Village> pageVillages = IntStream.rangeClosed(10, 20)
+                .mapToObj(index -> publishedVillage(governorateId, namePrefix + index, "قرية " + namePrefix + index))
+                .toList();
+        persist(pageVillages);
+        Village firstVillage = pageVillages.getFirst();
+        Village laterVillage = pageVillages.getLast();
+        String namePath = "$.content[?(@.id == '%s')].englishName".formatted(firstVillage.getId());
+        String updatedName = namePrefix + "10 renamed";
+        String archived = Village.AdministrativeStatus.ARCHIVED.name();
+        String published = Village.AdministrativeStatus.PUBLISHED.name();
+
+        try
+        {
+            long total = villages.countByStatus(published);
+            mvc.perform(get(VILLAGES)).andExpect(status().isOk())
+                    .andExpect(jsonPath(namePath).value(contains(namePrefix + "10")))
+                    .andExpect(jsonPath(TOTAL_ELEMENTS).value(total));
+
+            update(firstVillage, ENGLISH_NAME, updatedName);
+            mvc.perform(get(VILLAGES)).andExpect(jsonPath(namePath).value(contains(updatedName)));
+
+            update(laterVillage, STATUS, archived);
+            mvc.perform(get(VILLAGES)).andExpect(jsonPath(namePath).value(contains(updatedName)))
+                    .andExpect(jsonPath(TOTAL_ELEMENTS).value(total - 1));
+
+            update(firstVillage, STATUS, archived);
+            mvc.perform(get(VILLAGES)).andExpect(jsonPath(namePath).isEmpty());
+            update(firstVillage, STATUS, published);
+            mvc.perform(get(VILLAGES)).andExpect(jsonPath(namePath).value(contains(updatedName)));
+        }
+        finally
+        {
+            delete(pageVillages);
+        }
+    }
+
+    private UUID governorateId()
+    {
+        return governorates.findAllByOrderByEnglishNameAsc().getFirst().getId();
+    }
+
+    private static Village publishedVillage(UUID governorateId, String name, String arabicName)
+    {
+        Village village = Village.draft(governorateId, arabicName, name, null, null, null);
+        village.updateAdministrativeStatus(Village.AdministrativeStatus.PUBLISHED);
+        return village;
+    }
+
+    private static HistoricalEvent historicalEvent(UUID villageId, String title)
+    {
+        HistoricalEvent event = BeanUtils.instantiateClass(HistoricalEvent.class);
+        ReflectionTestUtils.setField(event, "villageId", villageId);
+        ReflectionTestUtils.setField(event, "title", title);
+        ReflectionTestUtils.setField(event, "description", "The first school opened in the village");
+        ReflectionTestUtils.setField(event, "startYear", 1930);
+        ReflectionTestUtils.setField(event, "datePrecision", "EXACT_YEAR");
+        return event;
+    }
+
+    private void persist(List<? extends BaseEntity> rows)
+    {
+        transactions.executeWithoutResult(status -> rows.forEach(entityManager::persist));
+    }
+
+    private void update(BaseEntity row, String field, Object value)
+    {
+        transactions.executeWithoutResult(status -> updateField(row.getClass(), row.getId(), field, value));
+    }
+
+    private <T extends BaseEntity> void updateField(Class<T> entity, UUID id, String field, Object value)
+    {
+        var criteria = entityManager.getCriteriaBuilder();
+        var update = criteria.createCriteriaUpdate(entity);
+        var target = update.from(entity);
+        update.set(target.get(field), value).where(criteria.equal(target.get("id"), id));
+        entityManager.createQuery(update).executeUpdate();
+    }
+
+    private void delete(List<? extends BaseEntity> rows)
+    {
+        transactions.executeWithoutResult(status -> rows.forEach(row ->
+                entityManager.remove(entityManager.getReference(row.getClass(), row.getId()))));
     }
 }

@@ -251,6 +251,7 @@ class VillageQueryServiceTest {
 
         assertEquals(List.of(summary), result.getContent());
         verify(villageNames).findSearchNamesByVillageIdIn(List.of(summary.id()));
+        verifyNoInteractions(revisions);
     }
 
     @Test
@@ -276,7 +277,7 @@ class VillageQueryServiceTest {
                 villageQueryService.searchPublishedVillages(null, governorateId, 0, 10);
 
         assertEquals(governorateId, result.getContent().getFirst().governorateId());
-        verifyNoInteractions(villageNames);
+        verifyNoInteractions(villageNames, revisions);
     }
 
     @Test
@@ -290,8 +291,26 @@ class VillageQueryServiceTest {
         assertEquals(1, result.getNumber());
         assertEquals(5, result.getSize());
         assertEquals(12, result.getTotalElements());
+        verifyNoInteractions(revisions);
         assertEquals(3, result.getTotalPages());
         verifyNoInteractions(villageNames);
+    }
+
+    @Test
+    void reusesTheDefaultUnfilteredPageWhileTheRevisionMatches() {
+        String published = Village.AdministrativeStatus.PUBLISHED.name();
+        PageRequest pageable = PageRequest.of(0, 10, Sort.by("englishName", "id"));
+        when(revisions.publishedVillagePageRevision(10)).thenReturn("current published page revision");
+        when(villageRepository.findAllByStatus(published, pageable))
+                .thenReturn(new PageImpl<>(List.of(village), pageable, 1));
+
+        Page<VillageSummaryResponse> firstResponse = villageQueryService.searchPublishedVillages(null, null, 0, 10);
+        Page<VillageSummaryResponse> repeatedResponse = villageQueryService.searchPublishedVillages("  ", null, 0, 10);
+
+        assertEquals(List.of(VillageMapper.toSummary(village)), firstResponse.getContent());
+        assertSame(firstResponse, repeatedResponse);
+        verify(revisions, times(2)).publishedVillagePageRevision(10);
+        verify(villageRepository).findAllByStatus(published, pageable);
     }
 
     @Test
