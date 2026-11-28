@@ -19,6 +19,11 @@ public record AuditContext(
         this(editorId, StaffRole.EDITOR, null, village, request, correlation);
     }
 
+    public AuditContext(UUID actorUserId, String actorRole, UUID village, UUID request, String correlation)
+    {
+        this(actorUserId, StaffRole.valueOf(actorRole), null, village, request, correlation);
+    }
+
     public static AuditContext system(UUID subjectUserId, String correlation)
     {
         return new AuditContext(null, null, subjectUserId, null, null, correlation);

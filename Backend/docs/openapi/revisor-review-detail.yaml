@@ -1,0 +1,531 @@
+openapi: 3.0.3
+info:
+  title: Qaryati Revisor Review Request Detail API
+  version: 1.0.0
+  description: OpenAPI contract for retrieving and integrity-checking a frozen review snapshot.
+paths:
+  /api/v1/revisor/review-requests/{requestId}:
+    get:
+      tags:
+        - Revisor Review Queue
+      summary: Retrieve an assigned review request snapshot
+      description: >-
+        Returns the frozen snapshot for the current IN_REVIEW cycle of a PENDING_REVIEW request.
+        The request must be assigned to the authenticated Revisor, and the stored snapshot hash
+        is verified before the response is returned.
+      operationId: getRevisorReviewRequestDetail
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          description: Village content request identifier.
+          schema:
+            type: string
+            format: uuid
+          example: 2d40d27a-b78f-4ccb-9e20-e5899b535641
+      responses:
+        '200':
+          $ref: '#/components/responses/ReviewRequestRetrieved'
+        '400':
+          $ref: '#/components/responses/InvalidRequestId'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/ReviewAssignmentRequired'
+        '404':
+          $ref: '#/components/responses/ReviewRequestNotFound'
+        '409':
+          $ref: '#/components/responses/ReviewRequestNotActive'
+        '500':
+          description: >-
+            The frozen snapshot failed its integrity check, or an unexpected internal error
+            occurred. See the named SnapshotIntegrityFailure and InternalServerError examples.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QaryatiProblem'
+              examples:
+                SnapshotIntegrityFailure:
+                  $ref: '#/components/examples/SnapshotIntegrityFailure'
+                InternalServerError:
+                  $ref: '#/components/examples/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Qaryati Bearer access token for a staff user with the REVISOR role.
+  schemas:
+    ReviewRequestDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - reviewCycleId
+        - cycleNumber
+        - requestStatus
+        - reviewCycleStatus
+        - requestType
+        - title
+        - village
+        - submittedAt
+        - snapshotHash
+        - contentSnapshot
+        - sourceSnapshot
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        reviewCycleId:
+          type: string
+          format: uuid
+        cycleNumber:
+          type: integer
+          format: int32
+          minimum: 1
+        requestStatus:
+          type: string
+          description: Active request status required by this endpoint.
+          enum:
+            - PENDING_REVIEW
+        reviewCycleStatus:
+          type: string
+          description: Active review-cycle status required by this endpoint.
+          enum:
+            - IN_REVIEW
+        requestType:
+          type: string
+          enum:
+            - NEW_VILLAGE
+            - UPDATE_VILLAGE
+        title:
+          type: string
+        village:
+          $ref: '#/components/schemas/VillageSummary'
+        submittedAt:
+          type: string
+          format: date-time
+        snapshotHash:
+          type: string
+          description: Lowercase hexadecimal SHA-256 hash verified before returning the snapshot.
+          pattern: '^[0-9a-f]{64}$'
+          minLength: 64
+          maxLength: 64
+        contentSnapshot:
+          $ref: '#/components/schemas/ContentSnapshot'
+        sourceSnapshot:
+          $ref: '#/components/schemas/SourceSnapshot'
+    VillageSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - arabicName
+        - englishName
+      properties:
+        id:
+          type: string
+          format: uuid
+        arabicName:
+          type: string
+        englishName:
+          type: string
+    ContentSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - changes
+      properties:
+        schemaVersion:
+          type: integer
+          format: int32
+          enum:
+            - 1
+        changes:
+          type: array
+          description: Content changes sorted deterministically by changeId.
+          items:
+            $ref: '#/components/schemas/ContentChangeSnapshot'
+    ContentChangeSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - changeId
+        - operation
+        - targetType
+        - targetRecordId
+        - fieldName
+        - oldValue
+        - newValue
+        - changeReason
+        - conflictKey
+      properties:
+        changeId:
+          type: string
+          format: uuid
+        operation:
+          type: string
+        targetType:
+          type: string
+        targetRecordId:
+          type: string
+          format: uuid
+          nullable: true
+        fieldName:
+          type: string
+          nullable: true
+        oldValue:
+          description: Frozen previous value as an arbitrary JSON value.
+          nullable: true
+        newValue:
+          description: Frozen proposed value as an arbitrary JSON value.
+          nullable: true
+        changeReason:
+          type: string
+          nullable: true
+        conflictKey:
+          type: string
+          nullable: true
+    SourceSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - citations
+      properties:
+        schemaVersion:
+          type: integer
+          format: int32
+          enum:
+            - 1
+        citations:
+          type: array
+          description: Source citations sorted deterministically by citationId.
+          items:
+            $ref: '#/components/schemas/SourceCitationSnapshot'
+    SourceCitationSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - citationId
+        - contentChangeId
+        - sourceId
+        - sourceType
+        - title
+        - authorityType
+        - author
+        - publisher
+        - publicationYear
+        - url
+        - sourceNotes
+        - pageFrom
+        - pageTo
+        - sectionLabel
+        - referenceNote
+      properties:
+        citationId:
+          type: string
+          format: uuid
+        contentChangeId:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+          enum:
+            - BOOK
+            - OFFICIAL_REPORT
+            - RESEARCH_PAPER
+            - ARCHIVE
+            - WEBSITE
+            - NEWS_ARTICLE
+            - ORAL_HISTORY
+            - OTHER
+        title:
+          type: string
+        authorityType:
+          type: string
+          enum:
+            - OFFICIAL
+            - ACADEMIC
+            - LOCAL_INSTITUTION
+            - NEWS
+            - COMMUNITY
+            - PERSONAL
+            - UNKNOWN
+        author:
+          type: string
+          nullable: true
+        publisher:
+          type: string
+          nullable: true
+        publicationYear:
+          type: integer
+          format: int32
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        sourceNotes:
+          type: string
+          nullable: true
+        pageFrom:
+          type: integer
+          format: int32
+          nullable: true
+        pageTo:
+          type: integer
+          format: int32
+          nullable: true
+        sectionLabel:
+          type: string
+          nullable: true
+        referenceNote:
+          type: string
+          nullable: true
+    FieldViolation:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+        - code
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+        code:
+          type: string
+    QaryatiProblem:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - errorCode
+        - timestamp
+        - correlationId
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errorCode:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+        fieldErrors:
+          type: array
+          description: Present only when validation supplies field-level violations.
+          items:
+            $ref: '#/components/schemas/FieldViolation'
+  responses:
+    ReviewRequestRetrieved:
+      description: Assigned review request and verified frozen snapshot retrieved successfully.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReviewRequestDetailResponse'
+          example:
+            requestId: 2d40d27a-b78f-4ccb-9e20-e5899b535641
+            reviewCycleId: 16634387-658e-453d-b519-bd5c117a029f
+            cycleNumber: 1
+            requestStatus: PENDING_REVIEW
+            reviewCycleStatus: IN_REVIEW
+            requestType: UPDATE_VILLAGE
+            title: Update village history
+            village:
+              id: a232210d-88fa-4973-9ad6-920ad7a3021e
+              arabicName: بيت دجن
+              englishName: Bayt Dajan
+            submittedAt: '2026-11-28T12:30:00Z'
+            snapshotHash: 8a35b420c120bf6ae8527cbf1e65e36a1caddf4e619bd214f716efeda2d340c5
+            contentSnapshot:
+              schemaVersion: 1
+              changes:
+                - changeId: 1272f2f4-86c8-49d3-a7c5-e42e3ce8dd62
+                  operation: UPDATE
+                  targetType: VILLAGE
+                  targetRecordId: a232210d-88fa-4973-9ad6-920ad7a3021e
+                  fieldName: nameOrigin
+                  oldValue: Previous historical account
+                  newValue: Corrected historical account
+                  changeReason: Correct historical details
+                  conflictKey: village:nameOrigin
+            sourceSnapshot:
+              schemaVersion: 1
+              citations:
+                - citationId: d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+                  contentChangeId: 1272f2f4-86c8-49d3-a7c5-e42e3ce8dd62
+                  sourceId: 54618f33-8307-42d4-822f-c6204e9482b9
+                  sourceType: BOOK
+                  title: Village History Archive
+                  authorityType: ACADEMIC
+                  author: Example Author
+                  publisher: Example Publisher
+                  publicationYear: 2024
+                  url: null
+                  sourceNotes: Primary historical reference
+                  pageFrom: 10
+                  pageTo: 12
+                  sectionLabel: Chapter 2
+                  referenceNote: Supports the corrected account
+    InvalidRequestId:
+      description: The requestId path parameter is not a valid UUID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/validation-error
+            title: Bad Request
+            status: 400
+            detail: The provided parameter has an invalid value.
+            instance: /api/v1/revisor/review-requests/not-a-uuid
+            errorCode: QRY-VAL-001
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    AuthenticationRequired:
+      description: A valid Bearer access token is required.
+      headers:
+        WWW-Authenticate:
+          description: Authentication scheme required by the endpoint.
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/authentication-required
+            title: Unauthorized
+            status: 401
+            detail: A valid Bearer access token is required.
+            instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+            errorCode: QRY-AUTH-004
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    ReviewAssignmentRequired:
+      description: >-
+        The review is assigned to another Revisor. A staff user without the REVISOR role is also
+        rejected by endpoint security with QRY-AUTH-005.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          examples:
+            ReviewAssignmentRequired:
+              summary: Review assigned to another Revisor
+              value:
+                type: https://api.qaryati.ps/problems/review-cycle
+                title: Forbidden
+                status: 403
+                detail: This review request is assigned to another Revisor.
+                instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+                errorCode: QRY-REV-001
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+            RevisorAccessRequired:
+              summary: Authenticated user does not have the REVISOR role
+              value:
+                type: https://api.qaryati.ps/problems/admin-access-required
+                title: Forbidden
+                status: 403
+                detail: You do not have permission to access this resource.
+                instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+                errorCode: QRY-AUTH-005
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    ReviewRequestNotFound:
+      description: No review exists for the supplied request ID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/review-cycle
+            title: Not Found
+            status: 404
+            detail: No review exists for the provided request ID.
+            instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+            errorCode: QRY-REV-002
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    ReviewRequestNotActive:
+      description: The request or its current review cycle is no longer active.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/review-cycle
+            title: Conflict
+            status: 409
+            detail: The request or its current review cycle is no longer active.
+            instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+            errorCode: QRY-REV-003
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    ServiceUnavailable:
+      description: Database access or transaction creation is temporarily unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/service-unavailable
+            title: Service Unavailable
+            status: 503
+            detail: The requested service is temporarily unavailable.
+            instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+            errorCode: QRY-SVC-001
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+  examples:
+    SnapshotIntegrityFailure:
+      summary: Snapshot content or hash failed integrity verification
+      value:
+        type: https://api.qaryati.ps/problems/review-cycle
+        title: Internal Server Error
+        status: 500
+        detail: The stored review snapshot failed its integrity check.
+        instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+        errorCode: QRY-REV-004
+        timestamp: '2026-11-28T12:30:00Z'
+        correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    InternalServerError:
+      summary: Unexpected internal failure
+      value:
+        type: https://api.qaryati.ps/problems/internal-server-error
+        title: Internal Server Error
+        status: 500
+        detail: An unexpected error occurred while processing the request.
+        instance: /api/v1/revisor/review-requests/2d40d27a-b78f-4ccb-9e20-e5899b535641
+        errorCode: QRY-SYS-001
+        timestamp: '2026-11-28T12:30:00Z'
+        correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56

@@ -1,0 +1,879 @@
+openapi: 3.0.3
+info:
+  title: Qaryati Citation Assessment API
+  version: 1.0.0
+  description: >-
+    Revisor-only API for listing, retrieving, and assessing source citations assigned through
+    the active review cycle.
+paths:
+  /api/v1/revisor/source-citations:
+    get:
+      tags:
+        - Citation Assessment
+      summary: Retrieve the assigned citation assessment queue
+      description: >-
+        Returns citations belonging to PENDING_REVIEW requests whose active IN_REVIEW cycle is
+        assigned to the authenticated Revisor. Results are ordered by citation creation time and
+        citation ID in ascending order.
+      operationId: getCitationAssessmentQueue
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Evidence status used to filter the assigned queue.
+          schema:
+            $ref: '#/components/schemas/EvidenceStatus'
+          example: PENDING
+        - name: page
+          in: query
+          required: false
+          description: Zero-based page index.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 10000
+            default: 0
+          example: 0
+        - name: size
+          in: query
+          required: false
+          description: Number of citations per page.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+      responses:
+        '200':
+          $ref: '#/components/responses/CitationAssessmentQueueRetrieved'
+        '400':
+          $ref: '#/components/responses/InvalidCitationAssessmentParameters'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/RevisorAccessRequired'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/revisor/source-citations/{citationId}:
+    get:
+      tags:
+        - Citation Assessment
+      summary: Retrieve an assigned citation assessment
+      description: >-
+        Returns citation evidence only when its request is PENDING_REVIEW and the authenticated
+        Revisor is assigned through the active review cycle.
+      operationId: getCitationAssessment
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CitationId'
+      responses:
+        '200':
+          $ref: '#/components/responses/CitationAssessmentRetrieved'
+        '400':
+          $ref: '#/components/responses/InvalidCitationId'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/CitationAssignmentRequired'
+        '404':
+          $ref: '#/components/responses/CitationAssessmentNotFound'
+        '409':
+          $ref: '#/components/responses/CitationAssessmentNotActive'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/revisor/source-citations/{citationId}/assessment:
+    put:
+      tags:
+        - Citation Assessment
+      summary: Assess assigned citation evidence
+      description: >-
+        Accepts or rejects pending citation evidence. Rejected evidence requires a nonblank
+        assessment note. A citation version that is already ACCEPTED or REJECTED cannot be
+        reassessed.
+      operationId: assessCitationEvidence
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CitationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessCitationRequest'
+            examples:
+              ACCEPTED:
+                summary: Accept citation evidence
+                value:
+                  evidenceStatus: ACCEPTED
+                  assessmentNote: Evidence supports the proposed content.
+              REJECTED:
+                summary: Reject citation evidence with the required meaningful note
+                value:
+                  evidenceStatus: REJECTED
+                  assessmentNote: The cited section does not support the proposed value.
+      responses:
+        '200':
+          $ref: '#/components/responses/CitationAssessmentUpdated'
+        '400':
+          $ref: '#/components/responses/InvalidCitationAssessment'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/CitationAssignmentRequired'
+        '404':
+          $ref: '#/components/responses/CitationAssessmentNotFound'
+        '409':
+          $ref: '#/components/responses/CitationAssessmentConflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Qaryati Bearer access token for a staff user with the REVISOR role.
+  parameters:
+    CitationId:
+      name: citationId
+      in: path
+      required: true
+      description: Source citation identifier.
+      schema:
+        type: string
+        format: uuid
+      example: d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+  schemas:
+    EvidenceStatus:
+      type: string
+      enum:
+        - PENDING
+        - ACCEPTED
+        - REJECTED
+    AssessmentDecision:
+      type: string
+      description: Client-submittable assessment decisions. PENDING is not accepted.
+      enum:
+        - ACCEPTED
+        - REJECTED
+    SourceType:
+      type: string
+      enum:
+        - BOOK
+        - OFFICIAL_REPORT
+        - RESEARCH_PAPER
+        - ARCHIVE
+        - WEBSITE
+        - NEWS_ARTICLE
+        - ORAL_HISTORY
+        - OTHER
+    AuthorityType:
+      type: string
+      enum:
+        - OFFICIAL
+        - ACADEMIC
+        - LOCAL_INSTITUTION
+        - NEWS
+        - COMMUNITY
+        - PERSONAL
+        - UNKNOWN
+    AssessCitationRequest:
+      oneOf:
+        - $ref: '#/components/schemas/AcceptedCitationAssessmentRequest'
+        - $ref: '#/components/schemas/RejectedCitationAssessmentRequest'
+      discriminator:
+        propertyName: evidenceStatus
+        mapping:
+          ACCEPTED: '#/components/schemas/AcceptedCitationAssessmentRequest'
+          REJECTED: '#/components/schemas/RejectedCitationAssessmentRequest'
+      example:
+        evidenceStatus: REJECTED
+        assessmentNote: The cited section does not support the proposed value.
+    AcceptedCitationAssessmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - evidenceStatus
+      properties:
+        evidenceStatus:
+          type: string
+          enum:
+            - ACCEPTED
+        assessmentNote:
+          type: string
+          nullable: true
+    RejectedCitationAssessmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - evidenceStatus
+        - assessmentNote
+      properties:
+        evidenceStatus:
+          type: string
+          enum:
+            - REJECTED
+        assessmentNote:
+          type: string
+          description: Must contain at least one non-whitespace character.
+          pattern: '.*\S.*'
+      example:
+        evidenceStatus: REJECTED
+        assessmentNote: The cited section does not support the proposed value.
+    SourceSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - title
+        - authorityType
+        - author
+        - publisher
+        - publicationYear
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/SourceType'
+        title:
+          type: string
+        authorityType:
+          $ref: '#/components/schemas/AuthorityType'
+        author:
+          type: string
+          nullable: true
+        publisher:
+          type: string
+          nullable: true
+        publicationYear:
+          type: integer
+          format: int32
+          nullable: true
+    SourceDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - title
+        - authorityType
+        - author
+        - publisher
+        - publicationYear
+        - url
+        - notes
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/SourceType'
+        title:
+          type: string
+        authorityType:
+          $ref: '#/components/schemas/AuthorityType'
+        author:
+          type: string
+          nullable: true
+        publisher:
+          type: string
+          nullable: true
+        publicationYear:
+          type: integer
+          format: int32
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CitationAssessmentSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - citationId
+        - requestId
+        - villageId
+        - contentChangeId
+        - source
+        - pageNumber
+        - sectionName
+        - referenceNote
+        - evidenceStatus
+        - createdAt
+      properties:
+        citationId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        villageId:
+          type: string
+          format: uuid
+        contentChangeId:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/SourceSummaryResponse'
+        pageNumber:
+          type: string
+          nullable: true
+        sectionName:
+          type: string
+          nullable: true
+        referenceNote:
+          type: string
+          nullable: true
+        evidenceStatus:
+          $ref: '#/components/schemas/EvidenceStatus'
+        createdAt:
+          type: string
+          format: date-time
+    CitationAssessmentPageResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/CitationAssessmentSummaryResponse'
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int32
+          minimum: 0
+    CitationAssessmentDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - citationId
+        - requestId
+        - villageId
+        - requestStatus
+        - contentChangeId
+        - operation
+        - targetType
+        - targetRecordId
+        - fieldName
+        - oldValue
+        - newValue
+        - source
+        - pageNumber
+        - sectionName
+        - referenceNote
+        - evidenceStatus
+        - assessedBy
+        - assessmentNote
+        - assessedAt
+        - createdAt
+        - updatedAt
+      properties:
+        citationId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        villageId:
+          type: string
+          format: uuid
+        requestStatus:
+          type: string
+          description: Detail access is implemented only while the request is PENDING_REVIEW.
+          enum:
+            - PENDING_REVIEW
+        contentChangeId:
+          type: string
+          format: uuid
+        operation:
+          type: string
+        targetType:
+          type: string
+        targetRecordId:
+          type: string
+          format: uuid
+          nullable: true
+        fieldName:
+          type: string
+          nullable: true
+        oldValue:
+          description: Previous content value as arbitrary JSON.
+          nullable: true
+        newValue:
+          description: Proposed content value as arbitrary JSON.
+          nullable: true
+        source:
+          $ref: '#/components/schemas/SourceDetailResponse'
+        pageNumber:
+          type: string
+          nullable: true
+        sectionName:
+          type: string
+          nullable: true
+        referenceNote:
+          type: string
+          nullable: true
+        evidenceStatus:
+          $ref: '#/components/schemas/EvidenceStatus'
+        assessedBy:
+          type: string
+          format: uuid
+          nullable: true
+        assessmentNote:
+          type: string
+          nullable: true
+        assessedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    FieldViolation:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+        - code
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+        code:
+          type: string
+    QaryatiProblem:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - errorCode
+        - timestamp
+        - correlationId
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errorCode:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+        fieldErrors:
+          type: array
+          description: Present only when validation supplies field-level violations.
+          items:
+            $ref: '#/components/schemas/FieldViolation'
+  responses:
+    CitationAssessmentQueueRetrieved:
+      description: Assigned citation assessment queue retrieved successfully.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CitationAssessmentPageResponse'
+          example:
+            content:
+              - citationId: d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+                requestId: 2d40d27a-b78f-4ccb-9e20-e5899b535641
+                villageId: a232210d-88fa-4973-9ad6-920ad7a3021e
+                contentChangeId: 1272f2f4-86c8-49d3-a7c5-e42e3ce8dd62
+                source:
+                  id: 54618f33-8307-42d4-822f-c6204e9482b9
+                  type: BOOK
+                  title: Village History Archive
+                  authorityType: ACADEMIC
+                  author: Example Author
+                  publisher: Example Publisher
+                  publicationYear: 2024
+                pageNumber: '10-12'
+                sectionName: Chapter 2
+                referenceNote: Supports the proposed historical correction.
+                evidenceStatus: PENDING
+                createdAt: '2026-11-28T12:30:00Z'
+            page: 0
+            size: 20
+            totalElements: 1
+            totalPages: 1
+    InvalidCitationAssessmentParameters:
+      description: One or more citation queue query parameters are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          examples:
+            InvalidPageSize:
+              value:
+                type: https://api.qaryati.ps/problems/validation-error
+                title: Bad Request
+                status: 400
+                detail: Request validation failed.
+                instance: /api/v1/revisor/source-citations
+                errorCode: QRY-VAL-001
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+                fieldErrors:
+                  - field: size
+                    message: must be less than or equal to 100
+                    code: Max
+            InvalidStatus:
+              value:
+                type: https://api.qaryati.ps/problems/validation-error
+                title: Bad Request
+                status: 400
+                detail: The provided parameter has an invalid value.
+                instance: /api/v1/revisor/source-citations
+                errorCode: QRY-VAL-001
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    CitationAssessmentRetrieved:
+      description: Assigned citation assessment retrieved successfully.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CitationAssessmentDetailResponse'
+          example:
+            citationId: d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+            requestId: 2d40d27a-b78f-4ccb-9e20-e5899b535641
+            villageId: a232210d-88fa-4973-9ad6-920ad7a3021e
+            requestStatus: PENDING_REVIEW
+            contentChangeId: 1272f2f4-86c8-49d3-a7c5-e42e3ce8dd62
+            operation: UPDATE
+            targetType: VILLAGE
+            targetRecordId: a232210d-88fa-4973-9ad6-920ad7a3021e
+            fieldName: nameOrigin
+            oldValue: Previous historical account
+            newValue: Corrected historical account
+            source:
+              id: 54618f33-8307-42d4-822f-c6204e9482b9
+              type: BOOK
+              title: Village History Archive
+              authorityType: ACADEMIC
+              author: Example Author
+              publisher: Example Publisher
+              publicationYear: 2024
+              url: null
+              notes: Primary historical reference
+              createdAt: '2026-11-20T09:00:00Z'
+              updatedAt: '2026-11-20T09:00:00Z'
+            pageNumber: '10-12'
+            sectionName: Chapter 2
+            referenceNote: Supports the proposed historical correction.
+            evidenceStatus: PENDING
+            assessedBy: null
+            assessmentNote: null
+            assessedAt: null
+            createdAt: '2026-11-28T12:30:00Z'
+            updatedAt: '2026-11-28T12:30:00Z'
+    CitationAssessmentUpdated:
+      description: Citation evidence assessed successfully.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CitationAssessmentDetailResponse'
+          example:
+            citationId: d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+            requestId: 2d40d27a-b78f-4ccb-9e20-e5899b535641
+            villageId: a232210d-88fa-4973-9ad6-920ad7a3021e
+            requestStatus: PENDING_REVIEW
+            contentChangeId: 1272f2f4-86c8-49d3-a7c5-e42e3ce8dd62
+            operation: UPDATE
+            targetType: VILLAGE
+            targetRecordId: a232210d-88fa-4973-9ad6-920ad7a3021e
+            fieldName: nameOrigin
+            oldValue: Previous historical account
+            newValue: Corrected historical account
+            source:
+              id: 54618f33-8307-42d4-822f-c6204e9482b9
+              type: BOOK
+              title: Village History Archive
+              authorityType: ACADEMIC
+              author: Example Author
+              publisher: Example Publisher
+              publicationYear: 2024
+              url: null
+              notes: Primary historical reference
+              createdAt: '2026-11-20T09:00:00Z'
+              updatedAt: '2026-11-20T09:00:00Z'
+            pageNumber: '10-12'
+            sectionName: Chapter 2
+            referenceNote: Supports the proposed historical correction.
+            evidenceStatus: REJECTED
+            assessedBy: f1f2c889-7c08-4fee-ad8c-145122aa3f2b
+            assessmentNote: The cited section does not support the proposed value.
+            assessedAt: '2026-11-28T12:45:00Z'
+            createdAt: '2026-11-28T12:30:00Z'
+            updatedAt: '2026-11-28T12:45:00Z'
+    InvalidCitationId:
+      description: The citationId path parameter is not a valid UUID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/validation-error
+            title: Bad Request
+            status: 400
+            detail: The provided parameter has an invalid value.
+            instance: /api/v1/revisor/source-citations/not-a-uuid
+            errorCode: QRY-VAL-001
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    InvalidCitationAssessment:
+      description: The assessment request violates validation or decision rules.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          examples:
+            RequestValidationFailed:
+              summary: Missing decision, PENDING decision, or blank rejection note
+              value:
+                type: https://api.qaryati.ps/problems/validation-error
+                title: Bad Request
+                status: 400
+                detail: Request validation failed.
+                instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b/assessment
+                errorCode: QRY-VAL-001
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+                fieldErrors:
+                  - field: decisionValid
+                    message: Only ACCEPTED or REJECTED may be submitted.
+                    code: AssertTrue
+            InvalidDecision:
+              summary: Domain validation rejects a missing or PENDING decision
+              value:
+                type: https://api.qaryati.ps/problems/citation-assessment
+                title: Bad Request
+                status: 400
+                detail: Only ACCEPTED or REJECTED may be submitted as an assessment decision.
+                instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b/assessment
+                errorCode: QRY-REF-004
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+            MissingRejectionNote:
+              summary: Domain validation rejects a missing or blank rejection note
+              value:
+                type: https://api.qaryati.ps/problems/citation-assessment
+                title: Bad Request
+                status: 400
+                detail: A meaningful assessment note is required when citation evidence is rejected.
+                instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b/assessment
+                errorCode: QRY-REF-005
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    AuthenticationRequired:
+      description: A valid Bearer access token is required.
+      headers:
+        WWW-Authenticate:
+          description: Authentication scheme required by the endpoint.
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/authentication-required
+            title: Unauthorized
+            status: 401
+            detail: A valid Bearer access token is required.
+            instance: /api/v1/revisor/source-citations
+            errorCode: QRY-AUTH-004
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    RevisorAccessRequired:
+      description: The authenticated staff user does not have the REVISOR role.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/admin-access-required
+            title: Forbidden
+            status: 403
+            detail: You do not have permission to access this resource.
+            instance: /api/v1/revisor/source-citations
+            errorCode: QRY-AUTH-005
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    CitationAssignmentRequired:
+      description: >-
+        The authenticated Revisor is not assigned through the active review cycle. A staff user
+        without the REVISOR role is rejected earlier with QRY-AUTH-005.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          examples:
+            CitationAssignmentRequired:
+              value:
+                type: https://api.qaryati.ps/problems/citation-assessment
+                title: Forbidden
+                status: 403
+                detail: The authenticated Revisor is not the Revisor selected for the active review cycle.
+                instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+                errorCode: QRY-REF-008
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+            RevisorAccessRequired:
+              value:
+                type: https://api.qaryati.ps/problems/admin-access-required
+                title: Forbidden
+                status: 403
+                detail: You do not have permission to access this resource.
+                instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+                errorCode: QRY-AUTH-005
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    CitationAssessmentNotFound:
+      description: The citation does not exist or is unavailable through the assigned queue.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/citation-assessment
+            title: Not Found
+            status: 404
+            detail: Citation not found.
+            instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+            errorCode: QRY-REF-003
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    CitationAssessmentNotActive:
+      description: The citation's request is no longer PENDING_REVIEW.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/citation-assessment
+            title: Conflict
+            status: 409
+            detail: Citation evidence can only be assessed while its request is pending review.
+            instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b
+            errorCode: QRY-REF-006
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    CitationAssessmentConflict:
+      description: The request is inactive or the citation version has already been assessed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          examples:
+            RequestNotPendingReview:
+              value:
+                type: https://api.qaryati.ps/problems/citation-assessment
+                title: Conflict
+                status: 409
+                detail: Citation evidence can only be assessed while its request is pending review.
+                instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b/assessment
+                errorCode: QRY-REF-006
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+            CitationAlreadyAssessed:
+              value:
+                type: https://api.qaryati.ps/problems/citation-assessment
+                title: Conflict
+                status: 409
+                detail: Citation evidence has already been assessed.
+                instance: /api/v1/revisor/source-citations/d6f49cfd-9ec2-4412-87d3-223a9d8e184b/assessment
+                errorCode: QRY-REF-007
+                timestamp: '2026-11-28T12:30:00Z'
+                correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    InternalServerError:
+      description: An unexpected internal error occurred.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/internal-server-error
+            title: Internal Server Error
+            status: 500
+            detail: An unexpected error occurred while processing the request.
+            instance: /api/v1/revisor/source-citations
+            errorCode: QRY-SYS-001
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
+    ServiceUnavailable:
+      description: Database access or transaction creation is temporarily unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QaryatiProblem'
+          example:
+            type: https://api.qaryati.ps/problems/service-unavailable
+            title: Service Unavailable
+            status: 503
+            detail: The requested service is temporarily unavailable.
+            instance: /api/v1/revisor/source-citations
+            errorCode: QRY-SVC-001
+            timestamp: '2026-11-28T12:30:00Z'
+            correlationId: 3df9fbcd-260a-4799-a8de-5e62c9fb6b56
