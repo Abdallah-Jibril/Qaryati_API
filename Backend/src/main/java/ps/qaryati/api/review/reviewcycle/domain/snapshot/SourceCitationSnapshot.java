@@ -14,8 +14,7 @@ public record SourceCitationSnapshot(
         Integer publicationYear,
         String url,
         String sourceNotes,
-        Integer pageFrom,
-        Integer pageTo,
-        String sectionLabel,
+        String pageNumber,
+        String sectionName,
         String referenceNote
 ) {}

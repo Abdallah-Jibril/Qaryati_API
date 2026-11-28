@@ -29,7 +29,18 @@ class ReviewSnapshotHasherTest
     private SourceCitationSnapshot citation(UUID id)
     {
         return new SourceCitationSnapshot(id, first, second, "BOOK", "Title", "OFFICIAL",
-                "Author", "Publisher", 2020, null, null, 1, 2, "section", "note");
+                "Author", "Publisher", 2020, null, null, "10-12", "section", "note");
+    }
+
+    @Test void sourceSnapshotUsesCanonicalCitationLocationFields()
+    {
+        var serialized = json.valueToTree(SourceSnapshot.versionOne(List.of(citation(first))))
+                .get("citations").get(0);
+        assertEquals("10-12", serialized.get("pageNumber").asText());
+        assertEquals("section", serialized.get("sectionName").asText());
+        assertFalse(serialized.has("pageFrom"));
+        assertFalse(serialized.has("pageTo"));
+        assertFalse(serialized.has("sectionLabel"));
     }
 
     @Test void semanticOrderingProducesTheSameHash()
@@ -63,6 +74,7 @@ class ReviewSnapshotHasherTest
         ((tools.jackson.databind.node.ObjectNode) mutableNode).put("value", 9);
         assertEquals(1, snapshot.changes().size());
         assertEquals(1, snapshot.changes().getFirst().newValue().get("value").asInt());
-        assertThrows(UnsupportedOperationException.class, () -> snapshot.changes().clear());
+        var immutableChanges = snapshot.changes();
+        assertThrows(UnsupportedOperationException.class, immutableChanges::clear);
     }
 }

@@ -1,6 +1,7 @@
 package ps.qaryati.api.review.reviewcycle.infrastructure;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueueItemResponse;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueueSort;
@@ -14,26 +15,66 @@ import java.util.UUID;
 @Repository
 public class ReviewCycleQueryRepository
 {
+    private static final String COUNT_ASSIGNED_QUEUE = """
+            SELECT COUNT(*)
+            FROM review_cycles rc
+            JOIN village_content_requests r ON r.id = rc.request_id
+            JOIN villages v ON v.id = r.village_id
+            WHERE rc.reviewer_id = ?
+              AND r.status = 'PENDING_REVIEW'
+              AND rc.cycle_number = r.current_review_cycle
+              AND rc.status = 'IN_REVIEW'
+            """;
+
+    private static final String FIND_ASSIGNED_QUEUE_NEWEST = """
+            SELECT r.id request_id, rc.id cycle_id, rc.cycle_number, r.village_id,
+                   v.arabic_name, v.english_name, r.type, r.title, rc.submitted_at
+            FROM review_cycles rc
+            JOIN village_content_requests r ON r.id = rc.request_id
+            JOIN villages v ON v.id = r.village_id
+            WHERE rc.reviewer_id = ?
+              AND r.status = 'PENDING_REVIEW'
+              AND rc.cycle_number = r.current_review_cycle
+              AND rc.status = 'IN_REVIEW'
+            ORDER BY rc.submitted_at DESC, rc.id DESC
+            LIMIT ? OFFSET ?
+            """;
+
+    private static final String FIND_ASSIGNED_QUEUE_OLDEST = """
+            SELECT r.id request_id, rc.id cycle_id, rc.cycle_number, r.village_id,
+                   v.arabic_name, v.english_name, r.type, r.title, rc.submitted_at
+            FROM review_cycles rc
+            JOIN village_content_requests r ON r.id = rc.request_id
+            JOIN villages v ON v.id = r.village_id
+            WHERE rc.reviewer_id = ?
+              AND r.status = 'PENDING_REVIEW'
+              AND rc.cycle_number = r.current_review_cycle
+              AND rc.status = 'IN_REVIEW'
+            ORDER BY rc.submitted_at ASC, rc.id ASC
+            LIMIT ? OFFSET ?
+            """;
+
+    private static final RowMapper<ReviewQueueItemResponse> QUEUE_ITEM_MAPPER = (rs, _) ->
+            new ReviewQueueItemResponse(
+                    rs.getObject("request_id", UUID.class), rs.getObject("cycle_id", UUID.class),
+                    rs.getInt("cycle_number"), rs.getObject("village_id", UUID.class),
+                    rs.getString("arabic_name"), rs.getString("english_name"), rs.getString("type"),
+                    rs.getString("title"), rs.getObject("submitted_at", OffsetDateTime.class).toInstant());
+
     private final JdbcTemplate jdbc;
 
     public ReviewCycleQueryRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public QueueResult findAssignedQueue(UUID reviewerId, int page, int size, ReviewQueueSort sort)
     {
-        String direction = sort == ReviewQueueSort.OLDEST ? "ASC" : "DESC";
-        String from = " FROM review_cycles rc JOIN village_content_requests r ON r.id=rc.request_id "
-                + "JOIN villages v ON v.id=r.village_id WHERE rc.reviewer_id=? "
-                + "AND r.status='PENDING_REVIEW' AND rc.cycle_number=r.current_review_cycle "
-                + "AND rc.status='IN_REVIEW' ";
-        Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, Long.class, reviewerId);
-        String sql = "SELECT r.id request_id,rc.id cycle_id,rc.cycle_number,r.village_id,"
-                + "v.arabic_name,v.english_name,r.type,r.title,rc.submitted_at" + from
-                + "ORDER BY rc.submitted_at " + direction + ", rc.id " + direction + " LIMIT ? OFFSET ?";
-        List<ReviewQueueItemResponse> content = jdbc.query(sql, (rs, row) -> new ReviewQueueItemResponse(
-                rs.getObject("request_id", UUID.class), rs.getObject("cycle_id", UUID.class),
-                rs.getInt("cycle_number"), rs.getObject("village_id", UUID.class),
-                rs.getString("arabic_name"), rs.getString("english_name"), rs.getString("type"),
-                rs.getString("title"), rs.getObject("submitted_at", OffsetDateTime.class).toInstant()), reviewerId, size, (long) page * size);
+        Long total = jdbc.queryForObject(COUNT_ASSIGNED_QUEUE, Long.class, reviewerId);
+        List<ReviewQueueItemResponse> content;
+        if (sort == ReviewQueueSort.OLDEST)
+            content = jdbc.query(FIND_ASSIGNED_QUEUE_OLDEST, QUEUE_ITEM_MAPPER,
+                    reviewerId, size, (long) page * size);
+        else
+            content = jdbc.query(FIND_ASSIGNED_QUEUE_NEWEST, QUEUE_ITEM_MAPPER,
+                    reviewerId, size, (long) page * size);
         return new QueueResult(content, total == null ? 0 : total);
     }
 

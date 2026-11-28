@@ -40,7 +40,7 @@ public class ReviewSnapshotService
         {
             throw exception;
         }
-        catch (RuntimeException exception)
+        catch (RuntimeException _)
         {
             throw ReviewCycleException.integrityFailure();
         }
@@ -49,7 +49,7 @@ public class ReviewSnapshotService
     private String write(Object value)
     {
         try { return hasher.canonicalJson(objectMapper.valueToTree(value)); }
-        catch (IllegalArgumentException exception) { throw ReviewCycleException.integrityFailure(); }
+        catch (IllegalArgumentException _) { throw ReviewCycleException.integrityFailure(); }
     }
 
     public record ReviewSnapshotBundle(String contentJson, String sourceJson, String snapshotHash) {}

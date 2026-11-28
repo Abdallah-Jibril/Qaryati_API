@@ -83,8 +83,9 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
 
     @Test void missingAndInactiveDetailsHaveDistinctErrors()
     {
+        UUID missingRequest = UUID.randomUUID();
         assertEquals("QRY-REV-002", assertThrows(ReviewCycleException.class,
-                () -> queries.detail(reviewer, UUID.randomUUID())).getCode());
+                () -> queries.detail(reviewer, missingRequest)).getCode());
         UUID inactive = request("REJECTED", reviewer, "REJECTED", Instant.now(), false);
         assertEquals("QRY-REV-003", assertThrows(ReviewCycleException.class,
                 () -> queries.detail(reviewer, inactive)).getCode());
