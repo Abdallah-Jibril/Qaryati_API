@@ -13,13 +13,16 @@ import ps.qaryati.api.geography.village.api.dto.NearbyVillageRequest;
 import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.domain.Village;
+import ps.qaryati.api.geography.village.infrastructure.VillageNameRepository;
 import ps.qaryati.api.geography.village.infrastructure.VillageRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -30,9 +33,11 @@ public class VillageQueryService {
     private static final int COORDINATE_SCALE = 6;
 
     private final VillageRepository villageRepository;
+    private final VillageNameRepository villageNames;
 
-    public VillageQueryService(VillageRepository villageRepository) {
+    public VillageQueryService(VillageRepository villageRepository, VillageNameRepository villageNames) {
         this.villageRepository = villageRepository;
+        this.villageNames = villageNames;
     }
 
     // =========================================================
@@ -60,28 +65,35 @@ public class VillageQueryService {
             int size
     ) {
 
-        // Normalize the search term to avoid PostgreSQL LOWER(bytea) errors
-        String normalizedName =
-                name == null || name.isBlank() ? "" : name.trim();
+        if (name == null || name.isBlank()) {
+            PageRequest pageable = PageRequest.of(page, size, Sort.by("englishName", "id"));
+            Page<Village> result = governorateId == null
+                    ? villageRepository.findAllByStatus(PUBLISHED_STATUS, pageable)
+                    : villageRepository.findAllByStatusAndGovernorateId(PUBLISHED_STATUS, governorateId, pageable);
+            return result.map(VillageMapper::toSummary);
+        }
 
-        // Stable pagination: sort by English name, then ID
-        PageRequest pageable = PageRequest.of(
-                page,
-                size,
-                Sort.by(
-                        Sort.Order.asc("englishName"),
-                        Sort.Order.asc("id")
-                )
-        );
+        PageRequest pageable = PageRequest.of(page, size);
+        String query = VillageNameSearch.normalize(name);
+        if (query.isEmpty()) {
+            return Page.empty(pageable);
+        }
 
-        return villageRepository
-                .searchPublishedVillages(
-                        PUBLISHED_STATUS,
-                        governorateId,
-                        normalizedName,
-                        pageable
-                )
-                .map(VillageMapper::toSummary);
+        List<VillageSummaryResponse> candidates = governorateId == null
+                ? villageRepository.findSummariesByStatus(PUBLISHED_STATUS)
+                : villageRepository.findSummariesByStatusAndGovernorateId(PUBLISHED_STATUS, governorateId);
+        if (candidates.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        List<UUID> ids = candidates.stream().map(VillageSummaryResponse::id).toList();
+        Map<UUID, List<String>> alternativeNames = villageNames.findSearchNamesByVillageIdIn(ids).stream()
+                .collect(Collectors.groupingBy(VillageNameRepository.SearchName::getVillageId,
+                        Collectors.mapping(VillageNameRepository.SearchName::getName, Collectors.toList())));
+        List<VillageSummaryResponse> results = VillageNameSearch.rank(query, candidates, alternativeNames);
+        int start = (int) Math.min(pageable.getOffset(), results.size());
+        int end = start + Math.min(size, results.size() - start);
+        return new PageImpl<>(results.subList(start, end), pageable, results.size());
     }
 
     // =========================================================

@@ -3,6 +3,8 @@ package ps.qaryati.api.geography.village.application;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -10,7 +12,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -19,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.domain.Village;
+import ps.qaryati.api.geography.village.infrastructure.VillageNameRepository;
 import ps.qaryati.api.geography.village.infrastructure.VillageRepository;
 
 import java.lang.reflect.Constructor;
@@ -36,6 +38,9 @@ class VillageQueryServiceTest {
 
     @Mock
     private VillageRepository villageRepository;
+
+    @Mock
+    private VillageNameRepository villageNames;
 
     @InjectMocks
     private VillageQueryService villageQueryService;
@@ -230,240 +235,82 @@ class VillageQueryServiceTest {
                 .findByIdAndStatus(villageId, "PUBLISHED");
     }
 
-    // =====================================================
-    // PR #8 — SEARCH AND FILTER
-    // =====================================================
+    @ParameterizedTest
+    @ValueSource(strings = {"Beita", "بيتا", "  BÉITA  "})
+    void searchesByEitherPrimaryName(String query) {
+        VillageSummaryResponse summary = VillageMapper.toSummary(village);
+        when(villageRepository.findSummariesByStatus("PUBLISHED")).thenReturn(List.of(summary));
+
+        Page<VillageSummaryResponse> result = villageQueryService.searchPublishedVillages(query, null, 0, 10);
+
+        assertEquals(List.of(summary), result.getContent());
+        verify(villageNames).findSearchNamesByVillageIdIn(List.of(summary.id()));
+    }
 
     @Test
-    void shouldSearchPublishedVillagesByEnglishName() {
-
-        Page<Village> villagePage =
-                new PageImpl<>(List.of(village));
-
-        when(villageRepository.searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq("Beita"),
-                any(Pageable.class)
-        )).thenReturn(villagePage);
+    void filtersNameSearchCandidatesByGovernorate() {
+        VillageSummaryResponse summary = VillageMapper.toSummary(village);
+        when(villageRepository.findSummariesByStatusAndGovernorateId("PUBLISHED", governorateId))
+                .thenReturn(List.of(summary));
 
         Page<VillageSummaryResponse> result =
-                villageQueryService.searchPublishedVillages(
-                        "Beita", null, 0, 10
-                );
+                villageQueryService.searchPublishedVillages("Beita", governorateId, 0, 10);
 
-        assertEquals(1, result.getTotalElements());
-        assertEquals("Beita", result.getContent().get(0).englishName());
-
-        verify(villageRepository).searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq("Beita"),
-                any(Pageable.class)
-        );
+        assertEquals(List.of(summary), result.getContent());
+        verify(villageNames).findSearchNamesByVillageIdIn(List.of(summary.id()));
     }
 
     @Test
-    void shouldSearchPublishedVillagesByArabicName() {
-
-        Page<Village> villagePage =
-                new PageImpl<>(List.of(village));
-
-        when(villageRepository.searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq("بيتا"),
-                any(Pageable.class)
-        )).thenReturn(villagePage);
+    void browsesPublishedVillagesWithinTheSelectedGovernorate() {
+        PageRequest pageable = PageRequest.of(0, 10, Sort.by("englishName", "id"));
+        when(villageRepository.findAllByStatusAndGovernorateId("PUBLISHED", governorateId, pageable))
+                .thenReturn(new PageImpl<>(List.of(village), pageable, 1));
 
         Page<VillageSummaryResponse> result =
-                villageQueryService.searchPublishedVillages(
-                        "بيتا", null, 0, 10
-                );
+                villageQueryService.searchPublishedVillages(null, governorateId, 0, 10);
 
-        assertEquals(1, result.getTotalElements());
-        assertEquals("بيتا", result.getContent().get(0).arabicName());
-
-        verify(villageRepository).searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq("بيتا"),
-                any(Pageable.class)
-        );
+        assertEquals(governorateId, result.getContent().getFirst().governorateId());
+        verifyNoInteractions(villageNames);
     }
 
     @Test
-    void shouldFilterPublishedVillagesByGovernorate() {
+    void treatsBlankNamesAsAnAlphabeticalCatalogRequest() {
+        PageRequest pageable = PageRequest.of(1, 5, Sort.by("englishName", "id"));
+        when(villageRepository.findAllByStatus("PUBLISHED", pageable))
+                .thenReturn(new PageImpl<>(List.of(village), pageable, 12));
 
-        Page<Village> villagePage =
-                new PageImpl<>(List.of(village));
-
-        when(villageRepository.searchPublishedVillages(
-                eq("PUBLISHED"),
-                eq(governorateId),
-                eq(""),
-                any(Pageable.class)
-        )).thenReturn(villagePage);
-
-        Page<VillageSummaryResponse> result =
-                villageQueryService.searchPublishedVillages(
-                        null, governorateId, 0, 10
-                );
-
-        assertEquals(1, result.getTotalElements());
-
-        assertEquals(
-                governorateId,
-                result.getContent().get(0).governorateId()
-        );
-
-        verify(villageRepository).searchPublishedVillages(
-                eq("PUBLISHED"),
-                eq(governorateId),
-                eq(""),
-                any(Pageable.class)
-        );
-    }
-
-    @Test
-    void shouldSupportCombinedSearchAndGovernorateFilter() {
-
-        Page<Village> villagePage =
-                new PageImpl<>(List.of(village));
-
-        when(villageRepository.searchPublishedVillages(
-                eq("PUBLISHED"),
-                eq(governorateId),
-                eq("Beita"),
-                any(Pageable.class)
-        )).thenReturn(villagePage);
-
-        Page<VillageSummaryResponse> result =
-                villageQueryService.searchPublishedVillages(
-                        "Beita", governorateId, 0, 10
-                );
-
-        assertEquals(1, result.getTotalElements());
-
-        verify(villageRepository).searchPublishedVillages(
-                eq("PUBLISHED"),
-                eq(governorateId),
-                eq("Beita"),
-                any(Pageable.class)
-        );
-    }
-
-    // =====================================================
-    // PR #8 — SEARCH INPUT HANDLING
-    // =====================================================
-
-    @Test
-    void shouldTrimSearchName() {
-
-        when(villageRepository.searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq("Beita"),
-                any(Pageable.class)
-        )).thenReturn(Page.empty());
-
-        villageQueryService.searchPublishedVillages(
-                "  Beita  ", null, 0, 10
-        );
-
-        verify(villageRepository).searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq("Beita"),
-                any(Pageable.class)
-        );
-    }
-
-    @Test
-    void shouldTreatBlankNameAsNoFilter() {
-
-        when(villageRepository.searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq(""),
-                any(Pageable.class)
-        )).thenReturn(Page.empty());
-
-        villageQueryService.searchPublishedVillages(
-                "   ", null, 0, 10
-        );
-
-        verify(villageRepository).searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq(""),
-                any(Pageable.class)
-        );
-    }
-
-    @Test
-    void shouldReturnEmptyPageWhenNoVillagesMatch() {
-
-        when(villageRepository.searchPublishedVillages(
-                eq("PUBLISHED"),
-                isNull(),
-                eq("Unknown"),
-                any(Pageable.class)
-        )).thenReturn(Page.empty());
-
-        Page<VillageSummaryResponse> result =
-                villageQueryService.searchPublishedVillages(
-                        "Unknown", null, 0, 10
-                );
-
-        assertTrue(result.isEmpty());
-        assertEquals(0, result.getTotalElements());
-    }
-
-    // =====================================================
-    // PR #8 — PAGINATION AND SORTING
-    // =====================================================
-
-    @Test
-    void shouldApplyPaginationAndStableSorting() {
-
-        PageRequest expectedPageRequest = PageRequest.of(
-                1,
-                5,
-                Sort.by(
-                        Sort.Order.asc("englishName"),
-                        Sort.Order.asc("id")
-                )
-        );
-
-        Page<Village> villagePage = new PageImpl<>(
-                List.of(village),
-                expectedPageRequest,
-                12
-        );
-
-        when(villageRepository.searchPublishedVillages(
-                "PUBLISHED",
-                null,
-                "",
-                expectedPageRequest
-        )).thenReturn(villagePage);
-
-        Page<VillageSummaryResponse> result =
-                villageQueryService.searchPublishedVillages(
-                        null, null, 1, 5
-                );
+        Page<VillageSummaryResponse> result = villageQueryService.searchPublishedVillages("   ", null, 1, 5);
 
         assertEquals(1, result.getNumber());
         assertEquals(5, result.getSize());
         assertEquals(12, result.getTotalElements());
         assertEquals(3, result.getTotalPages());
+        verifyNoInteractions(villageNames);
+    }
 
-        verify(villageRepository).searchPublishedVillages(
-                "PUBLISHED",
-                null,
-                "",
-                expectedPageRequest
-        );
+    @Test
+    void returnsAnEmptyPageWithoutLookingUpNamesForSymbolOnlyQueries() {
+        assertTrue(villageQueryService.searchPublishedVillages("%_!", null, 0, 10).isEmpty());
+        verifyNoInteractions(villageRepository, villageNames);
+    }
+
+    @Test
+    void skipsTheAliasQueryWhenNoPublishedCandidatesExist() {
+        when(villageRepository.findSummariesByStatusAndGovernorateId("PUBLISHED", governorateId))
+                .thenReturn(List.of());
+
+        assertTrue(villageQueryService.searchPublishedVillages("Beita", governorateId, 0, 10).isEmpty());
+        verifyNoInteractions(villageNames);
+    }
+
+    @Test
+    void returnsAnEmptyPageWhenNoneOfThePublishedNamesMatch() {
+        when(villageRepository.findSummariesByStatus("PUBLISHED"))
+                .thenReturn(List.of(VillageMapper.toSummary(village)));
+
+        Page<VillageSummaryResponse> result = villageQueryService.searchPublishedVillages("Unknown", null, 0, 10);
+
+        assertTrue(result.isEmpty());
+        assertEquals(0, result.getTotalElements());
     }
 }
