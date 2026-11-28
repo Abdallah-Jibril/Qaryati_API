@@ -28,4 +28,9 @@ public record AuditContext(
     {
         return new AuditContext(null, null, subjectUserId, null, null, correlation);
     }
+
+    public static AuditContext staff(UUID userId, StaffRole role, String correlation)
+    {
+        return new AuditContext(userId, role, userId, null, null, correlation);
+    }
 }

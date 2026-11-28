@@ -4,6 +4,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ps.qaryati.api.administration.alert.application.SystemAlertService;
+import ps.qaryati.api.audit.application.AuditLogWriter;
+import ps.qaryati.api.audit.domain.AuditContext;
+import ps.qaryati.api.audit.domain.AuditEvent;
 import ps.qaryati.api.security.authentication.api.dto.LoginRequest;
 import ps.qaryati.api.security.authentication.api.dto.LoginResponse;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
@@ -11,6 +14,7 @@ import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class AuthenticationService
@@ -19,23 +23,27 @@ public class AuthenticationService
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final SystemAlertService alerts;
+    private final AuditLogWriter audit;
 
     public AuthenticationService(
             StaffUserRepository staffUserRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
-            SystemAlertService alerts
+            SystemAlertService alerts,
+            AuditLogWriter audit
     )
     {
         this.staffUserRepository = staffUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.alerts = alerts;
+        this.audit = audit;
     }
 
     @Transactional(noRollbackFor = {
             InvalidCredentialsException.class,
-            AccountLockedException.class
+            AccountLockedException.class,
+            AccountNotActiveException.class
     })
     public LoginResponse login(LoginRequest loginRequest, String correlationId)
     {
@@ -44,20 +52,27 @@ public class AuthenticationService
                 .toLowerCase(Locale.ROOT);
 
         StaffUser staffUser = staffUserRepository.findByEmail(email)
-                .orElseThrow(InvalidCredentialsException::new);
+                .orElseThrow(() ->
+                {
+                    recordRejectedLogin(null, AuditEvent.Outcome.FAILURE, "INVALID_CREDENTIALS", correlationId);
+                    return new InvalidCredentialsException();
+                });
 
         if (staffUser.isLocked())
         {
+            recordRejectedLogin(staffUser.getId(), AuditEvent.Outcome.DENIED, "ACCOUNT_LOCKED", correlationId);
             throw new AccountLockedException();
         }
 
         if (!staffUser.isActive())
         {
+            recordRejectedLogin(staffUser.getId(), AuditEvent.Outcome.DENIED, "ACCOUNT_NOT_ACTIVE", correlationId);
             throw new AccountNotActiveException();
         }
 
         if (!staffUser.isPasswordSet())
         {
+            recordRejectedLogin(staffUser.getId(), AuditEvent.Outcome.DENIED, "PASSWORD_NOT_SET", correlationId);
             throw new InvalidCredentialsException();
         }
 
@@ -65,6 +80,7 @@ public class AuthenticationService
         {
             staffUser.recordFailedLogin(Instant.now());
             staffUserRepository.save(staffUser);
+            recordRejectedLogin(staffUser.getId(), AuditEvent.Outcome.FAILURE, "INVALID_CREDENTIALS", correlationId);
 
             if (staffUser.isLocked())
             {
@@ -79,11 +95,21 @@ public class AuthenticationService
         staffUserRepository.save(staffUser);
 
         String accessToken = jwtTokenService.generateAccessToken(staffUser);
+        audit.write(AuditContext.staff(staffUser.getId(), staffUser.getRole(), correlationId),
+                new AuditEvent("STAFF_LOGIN_SUCCEEDED", "STAFF_USER", staffUser.getId(), "LOGIN_SUCCEEDED"),
+                null, null);
 
         return new LoginResponse(
                 accessToken,
                 staffUser.getRole(),
                 28_800
         );
+    }
+
+    private void recordRejectedLogin(UUID subjectUserId, AuditEvent.Outcome outcome, String reason, String correlationId)
+    {
+        audit.write(AuditContext.system(subjectUserId, correlationId),
+                new AuditEvent("STAFF_LOGIN_FAILED", "STAFF_USER", subjectUserId, reason, outcome),
+                null, null);
     }
 }

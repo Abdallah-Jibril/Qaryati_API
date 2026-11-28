@@ -42,7 +42,7 @@ class PasswordResetConfirmControllerTest
                 .andExpect(jsonPath("$.message").value("Password has been set successfully."))
                 .andExpect(jsonPath("$._links.login.href").value("/api/v1/auth/login"))
                 .andExpect(jsonPath("$._links.login.method").value("POST"));
-        verify(service).confirmPasswordReset(any());
+        verify(service).confirmPasswordReset(any(), anyString());
     }
 
     @Test
@@ -57,7 +57,7 @@ class PasswordResetConfirmControllerTest
     @Test
     void unusableCodeReturnsGenericError() throws Exception
     {
-        doThrow(new InvalidPasswordResetCodeException()).when(service).confirmPasswordReset(any());
+        doThrow(new InvalidPasswordResetCodeException()).when(service).confirmPasswordReset(any(), anyString());
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-AUTH-006"));
     }
@@ -66,7 +66,7 @@ class PasswordResetConfirmControllerTest
     void mismatchAndLongPasswordReturnFieldErrors() throws Exception
     {
         doThrow(new PasswordConfirmationMismatchException()).doThrow(new PasswordTooLongException())
-                .when(service).confirmPasswordReset(any());
+                .when(service).confirmPasswordReset(any(), anyString());
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[0].field").value("confirmPassword"));
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
@@ -78,7 +78,7 @@ class PasswordResetConfirmControllerTest
     {
         doThrow(new DataAccessResourceFailureException("unavailable"))
                 .doThrow(new IllegalStateException("unexpected"))
-                .when(service).confirmPasswordReset(any());
+                .when(service).confirmPasswordReset(any(), anyString());
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(validBody()))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.errorCode").value("QRY-SVC-001"));
