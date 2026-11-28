@@ -36,6 +36,9 @@ import ps.qaryati.api.editorial.contentrequest.application.DraftException;
 import ps.qaryati.api.administration.village.application.VillageAdministrativeStatusException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
+import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentAuthorizationException;
+import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentNotFoundException;
+import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentStateException;
 import ps.qaryati.api.review.reviewcycle.application.ReviewCycleException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
@@ -60,6 +63,33 @@ public class GlobalExceptionHandler
         return createProblem(exception.getStatus(),
                 URI.create("https://api.qaryati.ps/problems/review-cycle"),
                 exception.getMessage(), exception.getCode(), exception, request);
+    }
+
+    private static final URI CITATION_ASSESSMENT_TYPE =
+            URI.create("https://api.qaryati.ps/problems/citation-assessment");
+
+    @ExceptionHandler(CitationAssessmentNotFoundException.class)
+    public ResponseEntity<QaryatiProblem> handleCitationAssessmentNotFound(
+            CitationAssessmentNotFoundException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.NOT_FOUND, CITATION_ASSESSMENT_TYPE,
+                "Citation not found.", "QRY-REF-003", exception, request);
+    }
+
+    @ExceptionHandler(CitationAssessmentStateException.class)
+    public ResponseEntity<QaryatiProblem> handleCitationAssessmentState(
+            CitationAssessmentStateException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(), CITATION_ASSESSMENT_TYPE,
+                exception.getMessage(), exception.getCode(), exception, request);
+    }
+
+    @ExceptionHandler(CitationAssessmentAuthorizationException.class)
+    public ResponseEntity<QaryatiProblem> handleCitationAssessmentAuthorization(
+            CitationAssessmentAuthorizationException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.FORBIDDEN, CITATION_ASSESSMENT_TYPE,
+                exception.getMessage(), "QRY-REF-008", exception, request);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

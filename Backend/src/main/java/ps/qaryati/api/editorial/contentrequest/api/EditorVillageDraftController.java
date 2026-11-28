@@ -11,6 +11,7 @@ import ps.qaryati.api.editorial.contentrequest.api.dto.*;
 import ps.qaryati.api.editorial.contentrequest.application.*;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 import java.net.URI;
+import tools.jackson.databind.node.ObjectNode;
 import java.util.UUID;
 
 @RestController
@@ -20,37 +21,39 @@ public class EditorVillageDraftController
 {
     private final VillageDraftService commands;
     private final VillageDraftQueryService queries;
+    private final DraftHypermediaAssembler hypermedia;
 
     @PatchMapping("/villages/{villageId}")
-    public ResponseEntity<VillageDraftResponse> save(@AuthenticationPrincipal Jwt jwt,
+    public ResponseEntity<ObjectNode> save(@AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID villageId, @Valid @RequestBody SaveVillageDraftRequest body,
             HttpServletRequest request)
     {
         var saved = commands.save(owner(jwt), villageId, body, CorrelationIdFilter.getCorrelationId(request));
+        var response = hypermedia.draft(owner(jwt), saved.draft());
         return saved.created()
-                ? ResponseEntity.created(URI.create("/api/v1/editor/drafts/" + saved.draft().requestId())).body(saved.draft())
-                : ResponseEntity.ok(saved.draft());
+                ? ResponseEntity.created(URI.create("/api/v1/editor/drafts/" + saved.draft().requestId())).body(response)
+                : ResponseEntity.ok(response);
     }
 
     @GetMapping("/drafts")
-    public VillageDraftPageResponse list(@AuthenticationPrincipal Jwt jwt,
+    public ObjectNode list(@AuthenticationPrincipal Jwt jwt,
             @Valid @ModelAttribute VillageDraftSearchRequest search)
     {
-        return queries.list(owner(jwt), search);
+        return hypermedia.page(owner(jwt), queries.list(owner(jwt), search), search);
     }
 
     @GetMapping("/drafts/{requestId}")
-    public VillageDraftResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId)
+    public ObjectNode get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId)
     {
-        return queries.get(owner(jwt), requestId);
+        return hypermedia.draft(owner(jwt), queries.get(owner(jwt), requestId));
     }
 
     @DeleteMapping("/drafts/{requestId}/changes/{changeId}")
-    public VillageDraftResponse remove(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId,
+    public ObjectNode remove(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId,
             @PathVariable UUID changeId, @RequestParam long expectedVersion, HttpServletRequest request)
     {
-        return commands.remove(owner(jwt), requestId, changeId, expectedVersion,
-                CorrelationIdFilter.getCorrelationId(request));
+        return hypermedia.draft(owner(jwt), commands.remove(owner(jwt), requestId, changeId, expectedVersion,
+                CorrelationIdFilter.getCorrelationId(request)));
     }
 
     private static UUID owner(Jwt jwt)
