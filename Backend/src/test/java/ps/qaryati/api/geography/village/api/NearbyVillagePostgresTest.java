@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @Transactional
-class NearbyVillagePostgresTest
+class NearbyVillagePostgresTest extends PostgresIntegrationTest
 {
     private static final String VILLAGES = "/api/v1/geography/villages";
     private static final String NEARBY = VILLAGES + "/nearby";
