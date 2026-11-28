@@ -34,8 +34,12 @@ import ps.qaryati.api.administration.villagesuggestion.application.NewVillageSug
 import ps.qaryati.api.audit.application.AuditLogExportTooLargeException;
 import ps.qaryati.api.editorial.contentrequest.application.DraftException;
 import ps.qaryati.api.administration.village.application.VillageAdministrativeStatusException;
+import ps.qaryati.api.geography.village.application.VillageLocationUnavailableException;
 import ps.qaryati.api.reference.source.application.DuplicateSourceException;
 import ps.qaryati.api.reference.source.application.SourceNotFoundException;
+import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentAuthorizationException;
+import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentNotFoundException;
+import ps.qaryati.api.reference.citationassessment.application.CitationAssessmentStateException;
 import ps.qaryati.api.security.authentication.application.AccountLockedException;
 import ps.qaryati.api.security.authentication.application.AccountNotActiveException;
 import ps.qaryati.api.security.authentication.application.InvalidCredentialsException;
@@ -52,6 +56,33 @@ import java.util.UUID;
 @RestControllerAdvice
 public class GlobalExceptionHandler
 {
+    private static final URI CITATION_ASSESSMENT_TYPE =
+            URI.create("https://api.qaryati.ps/problems/citation-assessment");
+
+    @ExceptionHandler(CitationAssessmentNotFoundException.class)
+    public ResponseEntity<QaryatiProblem> handleCitationAssessmentNotFound(
+            CitationAssessmentNotFoundException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.NOT_FOUND, CITATION_ASSESSMENT_TYPE,
+                "Citation not found.", "QRY-REF-003", exception, request);
+    }
+
+    @ExceptionHandler(CitationAssessmentStateException.class)
+    public ResponseEntity<QaryatiProblem> handleCitationAssessmentState(
+            CitationAssessmentStateException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(), CITATION_ASSESSMENT_TYPE,
+                exception.getMessage(), exception.getCode(), exception, request);
+    }
+
+    @ExceptionHandler(CitationAssessmentAuthorizationException.class)
+    public ResponseEntity<QaryatiProblem> handleCitationAssessmentAuthorization(
+            CitationAssessmentAuthorizationException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.FORBIDDEN, CITATION_ASSESSMENT_TYPE,
+                exception.getMessage(), "QRY-REF-008", exception, request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<QaryatiProblem> handleAccessDenied(
             AccessDeniedException exception, HttpServletRequest request
@@ -479,6 +510,15 @@ public class GlobalExceptionHandler
         return createProblem(exception.getStatus(),
                 URI.create("https://api.qaryati.ps/problems/village-administrative-status"),
                 exception.getMessage(), exception.getErrorCode(), exception, request);
+    }
+
+    @ExceptionHandler(VillageLocationUnavailableException.class)
+    public ResponseEntity<QaryatiProblem> handleVillageLocationUnavailable(
+            VillageLocationUnavailableException exception, HttpServletRequest request)
+    {
+        return createProblem(HttpStatus.CONFLICT,
+                URI.create("https://api.qaryati.ps/problems/village-location-unavailable"),
+                exception.getMessage(), "QRY-VIL-004", exception, request);
     }
 
     @ExceptionHandler(SourceNotFoundException.class)
