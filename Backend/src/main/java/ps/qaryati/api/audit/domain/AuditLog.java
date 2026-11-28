@@ -54,9 +54,9 @@ public class AuditLog
     {
         id = UUID.randomUUID();
         createdAt = occurredAt = Instant.now();
-        actorUserId = context.editor();
+        actorUserId = context.actorUserId();
         actorType = "STAFF_USER";
-        actorRole = "EDITOR";
+        actorRole = context.actorRole();
         villageId = context.village();
         requestId = context.request();
         this.action = event.action();

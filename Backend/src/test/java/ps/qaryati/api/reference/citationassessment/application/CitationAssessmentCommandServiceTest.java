@@ -1,0 +1,93 @@
+package ps.qaryati.api.reference.citationassessment.application;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import ps.qaryati.api.audit.application.AuditLogWriter;
+import ps.qaryati.api.reference.citationassessment.api.dto.AssessCitationRequest;
+import ps.qaryati.api.reference.citationassessment.api.dto.CitationAssessmentDetailResponse;
+import ps.qaryati.api.reference.citationassessment.infrastructure.*;
+import ps.qaryati.api.reference.source.domain.*;
+import ps.qaryati.api.reference.source.infrastructure.SourceCitationRepository;
+import java.time.Instant;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class CitationAssessmentCommandServiceTest
+{
+    private final SourceCitationRepository citations = mock(SourceCitationRepository.class);
+    private final CitationAssessmentQueryRepository queries = mock(CitationAssessmentQueryRepository.class);
+    private final CitationAssessmentMapper mapper = mock(CitationAssessmentMapper.class);
+    private final AuditLogWriter audit = mock(AuditLogWriter.class);
+    private final UUID revisor = UUID.randomUUID(), citationId = UUID.randomUUID();
+    private CitationAssessmentCommandService service;
+
+    @BeforeEach void setUp() { service = new CitationAssessmentCommandService(citations, queries, mapper, audit); }
+
+    @Test void editorSelectedRevisorForActiveCycleCanAssess()
+    {
+        SourceCitation citation = citation();
+        when(citations.findByIdForUpdate(citationId)).thenReturn(Optional.of(citation));
+        when(queries.findContext(citationId)).thenReturn(Optional.of(context(revisor, "PENDING_REVIEW")));
+        CitationAssessmentRow row = mock(CitationAssessmentRow.class);
+        when(queries.findAssignedById(revisor, citationId)).thenReturn(Optional.of(row));
+        when(mapper.toDetail(row)).thenReturn(mock(CitationAssessmentDetailResponse.class));
+        service.assess(revisor, citationId, new AssessCitationRequest(EvidenceStatus.ACCEPTED, null), "correlation");
+        assertEquals(EvidenceStatus.ACCEPTED, citation.getEvidenceStatus());
+        verify(citations).saveAndFlush(citation);
+        verify(audit).write(any(), any(), any(), any());
+    }
+
+    @Test void revisorNotSelectedForActiveCycleCannotAssess()
+    {
+        prepare(citation(), context(UUID.randomUUID(), "PENDING_REVIEW"));
+        AssessCitationRequest request = new AssessCitationRequest(EvidenceStatus.ACCEPTED, null);
+        assertThrows(CitationAssessmentAuthorizationException.class,
+                () -> service.assess(revisor, citationId, request, "correlation"));
+        verify(citations, never()).saveAndFlush(any());
+    }
+
+    @Test void requestMustBePendingReview()
+    {
+        prepare(citation(), context(revisor, "DRAFT"));
+        AssessCitationRequest request = new AssessCitationRequest(EvidenceStatus.ACCEPTED, null);
+        assertEquals("QRY-REF-006", assertThrows(CitationAssessmentStateException.class,
+                () -> service.assess(revisor, citationId, request, "correlation")).getCode());
+    }
+
+    @Test void missingCitationIsReported()
+    {
+        when(citations.findByIdForUpdate(citationId)).thenReturn(Optional.empty());
+        AssessCitationRequest request = new AssessCitationRequest(EvidenceStatus.ACCEPTED, null);
+        assertThrows(CitationAssessmentNotFoundException.class,
+                () -> service.assess(revisor, citationId, request, "correlation"));
+    }
+
+    @Test void reassessmentIsRejected()
+    {
+        SourceCitation citation = citation();
+        citation.assess(EvidenceStatus.ACCEPTED, revisor, null, Instant.now());
+        prepare(citation, context(revisor, "PENDING_REVIEW"));
+        AssessCitationRequest request = new AssessCitationRequest(EvidenceStatus.REJECTED, "No support");
+        assertEquals("QRY-REF-007", assertThrows(CitationAssessmentStateException.class,
+                () -> service.assess(revisor, citationId, request, "correlation")).getCode());
+    }
+
+    @Test void rejectionRequiresMeaningfulNote()
+    {
+        AssessCitationRequest request = new AssessCitationRequest(EvidenceStatus.REJECTED, " ");
+        assertEquals("QRY-REF-005", assertThrows(CitationAssessmentStateException.class,
+                () -> service.assess(revisor, citationId, request, "correlation")).getCode());
+        verifyNoInteractions(citations);
+    }
+
+    private void prepare(SourceCitation citation, CitationAssessmentContext context)
+    {
+        when(citations.findByIdForUpdate(citationId)).thenReturn(Optional.of(citation));
+        when(queries.findContext(citationId)).thenReturn(Optional.of(context));
+    }
+    private static SourceCitation citation() { return new SourceCitation(UUID.randomUUID(), UUID.randomUUID(), null, null, null); }
+    private static CitationAssessmentContext context(UUID reviewer, String status)
+    { return new CitationAssessmentContext(UUID.randomUUID(), UUID.randomUUID(), status, reviewer); }
+}

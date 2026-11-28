@@ -1,0 +1,121 @@
+package ps.qaryati.api.reference.citationassessment.infrastructure;
+
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.boot.test.context.SpringBootTest;
+import ps.qaryati.api.PostgresIntegrationTest;
+import ps.qaryati.api.reference.citationassessment.api.dto.AssessCitationRequest;
+import ps.qaryati.api.reference.citationassessment.application.*;
+import ps.qaryati.api.reference.source.domain.EvidenceStatus;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+class CitationAssessmentPostgresIntegrationTest extends PostgresIntegrationTest
+{
+    @Autowired JdbcTemplate jdbc;
+    @Autowired CitationAssessmentQueryRepository queries;
+    @Autowired CitationAssessmentCommandService commands;
+    private UUID revisor, otherRevisor, citation, request;
+
+    @BeforeEach void seed()
+    {
+        revisor = staff("REVISOR");
+        otherRevisor = staff("REVISOR");
+        UUID governorate = UUID.randomUUID(), village = UUID.randomUUID(), source = UUID.randomUUID();
+        request = UUID.randomUUID();
+        UUID change = UUID.randomUUID();
+        citation = UUID.randomUUID();
+        jdbc.update("insert into governorates(id,arabic_name,english_name,code) values (?,?,?,?)",
+                governorate, "A" + shortId(governorate), "E" + shortId(governorate), shortId(governorate).toUpperCase());
+        jdbc.update("insert into villages(id,governorate_id,arabic_name,english_name,status) values (?,?,?,?,'PUBLISHED')",
+                village, governorate, "Village A", "Village E");
+        jdbc.update("insert into sources(id,type,title,authority_type) values (?,'BOOK',?,'ACADEMIC')",
+                source, "Assessment source " + shortId(source));
+        jdbc.update("""
+                insert into village_content_requests(id,village_id,created_by_staff_id,assigned_editor_id,type,status,
+                    current_review_cycle,title,submitted_at)
+                values (?,?,?,?, 'UPDATE_VILLAGE','PENDING_REVIEW',1,'Review request',CURRENT_TIMESTAMP)
+                """, request, village, revisor, revisor);
+        jdbc.update("""
+                insert into content_changes(id,request_id,operation,target_type,target_record_id,field_name,
+                    old_value,new_value,change_reason,conflict_key)
+                values (?,?,'UPDATE','VILLAGE',?,'historicalOverview','"Old"'::jsonb,'"New"'::jsonb,
+                    'Correction','VILLAGE:test:historicalOverview')
+                """, change, request, village);
+        jdbc.update("""
+                insert into review_cycles(request_id,reviewer_id,cycle_number,status,submitted_at,
+                    content_snapshot,source_snapshot,snapshot_hash)
+                values (?,?,1,'IN_REVIEW',CURRENT_TIMESTAMP,'{}'::jsonb,'{}'::jsonb,?)
+                """, request, revisor, UUID.randomUUID().toString());
+        jdbc.update("insert into source_citations(id,source_id,content_change_id,reference_note) values (?,?,?,?)",
+                citation, source, change, "Page supports the proposed value.");
+    }
+
+    @Test void queueContainsOnlyCitationsForEditorSelectedActiveCycleRevisorAndFiltersStatus()
+    {
+        assertAll(
+                () -> assertEquals(1, queries.findAssigned(revisor, EvidenceStatus.PENDING, 0, 20).getTotalElements()),
+                () -> assertEquals(0, queries.findAssigned(otherRevisor, EvidenceStatus.PENDING, 0, 20).getTotalElements()),
+                () -> assertEquals(0, queries.findAssigned(revisor, EvidenceStatus.ACCEPTED, 0, 20).getTotalElements()));
+        assertEquals("Assessment source", queries.findAssignedById(revisor, citation).orElseThrow()
+                .sourceTitle().substring(0, 17));
+    }
+
+    @Test void assessmentPersistsMetadataAndAuditIdentity()
+    {
+        commands.assess(revisor, citation,
+                new AssessCitationRequest(EvidenceStatus.REJECTED, "  It does not support the value.  "), "integration");
+        Map<String, Object> row = jdbc.queryForMap(
+                "select evidence_status, assessed_by, assessed_at, assessment_note from source_citations where id=?", citation);
+        assertAll(() -> assertEquals("REJECTED", row.get("evidence_status")),
+                () -> assertEquals(revisor, row.get("assessed_by")),
+                () -> assertNotNull(row.get("assessed_at")),
+                () -> assertEquals("It does not support the value.", row.get("assessment_note")),
+                () -> assertEquals("REVISOR", jdbc.queryForObject(
+                        "select actor_role from audit_logs where entity_id=?", String.class, citation)));
+    }
+
+    @Test void databaseLifecycleConstraintRejectsIncompleteAssessment()
+    {
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update source_citations set evidence_status='ACCEPTED' where id=?", citation));
+    }
+
+    @Test void rowLockAllowsOnlyOneConcurrentAssessment() throws Exception
+    {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Object> accepted = () -> assessAfter(start, EvidenceStatus.ACCEPTED, null);
+        Callable<Object> rejected = () -> assessAfter(start, EvidenceStatus.REJECTED, "Unsupported.");
+        Future<Object> first = executor.submit(accepted);
+        Future<Object> second = executor.submit(rejected);
+        start.countDown();
+        List<Object> outcomes = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+        executor.shutdownNow();
+        assertEquals(1, outcomes.stream().filter(CitationAssessmentStateException.class::isInstance).count());
+        assertNotEquals("PENDING", jdbc.queryForObject(
+                "select evidence_status from source_citations where id=?", String.class, citation));
+    }
+
+    private Object assessAfter(CountDownLatch start, EvidenceStatus status, String note) throws InterruptedException
+    {
+        start.await();
+        try { return commands.assess(revisor, citation, new AssessCitationRequest(status, note), "concurrent"); }
+        catch (CitationAssessmentStateException exception) { return exception; }
+    }
+
+    private UUID staff(String role)
+    {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into staff_users(id,created_by_admin_id,full_name,email,password_hash,role)
+                values (?,?,'Assessment Revisor',?,'unused',?)
+                """, id, id, id + "@example.test", role);
+        return id;
+    }
+    private static String shortId(UUID id) { return id.toString().substring(0, 8); }
+}
