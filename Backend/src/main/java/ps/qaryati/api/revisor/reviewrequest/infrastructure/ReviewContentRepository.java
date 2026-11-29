@@ -96,9 +96,9 @@ public class ReviewContentRepository
             return;
         }
 
-        BaseEntity record = entities.find(type, target.id(), LockModeType.PESSIMISTIC_WRITE);
-        if (record == null) throw ReviewCycleException.contentConflict();
-        ObjectNode current = json.valueToTree(record);
+        BaseEntity catalogEntry = entities.find(type, target.id(), LockModeType.PESSIMISTIC_WRITE);
+        if (catalogEntry == null) throw ReviewCycleException.contentConflict();
+        ObjectNode current = json.valueToTree(catalogEntry);
         if (target.type() == TargetType.VILLAGE
                 ? !target.id().equals(villageId) : !villageId.toString().equals(current.path("villageId").asString()))
             throw ReviewCycleException.contentConflict();

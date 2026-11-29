@@ -2,6 +2,8 @@ package ps.qaryati.api.revisor.reviewrequest;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -9,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ps.qaryati.api.editor.villagedraft.application.VillageTargetReader;
+import ps.qaryati.api.editor.villagedraft.domain.TargetType;
 import ps.qaryati.api.PostgresIntegrationTest;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewQueueSort;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ApproveReviewRequest;
@@ -43,6 +47,7 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
     @Autowired ReviewSnapshotService snapshots;
     @Autowired ReviewApprovalService approvals;
     @Autowired WebApplicationContext web;
+    @Autowired VillageTargetReader catalog;
     private final JsonMapper json = JsonMapper.builder().build();
     private UUID reviewer, otherReviewer, village;
 
@@ -107,12 +112,12 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
 
     @Test void appliesSnapshotUpdatesAndAddsExactlyOnce() throws Exception
     {
-        UUID record = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
         var update = nameChange("Village", "Approved village");
-        var add = new ContentChangeSnapshot(UUID.randomUUID(), "ADD", "HISTORICAL_EVENT", record,
+        var add = new ContentChangeSnapshot(UUID.randomUUID(), "ADD", "HISTORICAL_EVENT", eventId,
                 null, null, json.readTree("""
                         {"title":"Founded", "description":"Source-backed date", "startYear":1850, "datePrecision":"EXACT_YEAR"}
-                        """), "Reviewed evidence", record.toString());
+                        """), "Reviewed evidence", eventId.toString());
         var review = seedApproval("UPDATE_VILLAGE", List.of(update, add));
 
         var mvc = MockMvcBuilders.webAppContextSetup(web).addFilters(new CorrelationIdFilter())
@@ -128,14 +133,13 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
                 .andExpect(jsonPath("$.reviewCycleId").value(review.cycleId().toString()))
                 .andExpect(jsonPath("$._links.village.href").value("/api/v1/geography/villages/" + village));
         assertEquals("Approved village", jdbc.queryForObject("select english_name from villages where id=?", String.class, village));
-        assertEquals("Founded", jdbc.queryForObject("select title from historical_events where id=?", String.class, record));
+        assertEquals("Founded", jdbc.queryForObject("select title from historical_events where id=?", String.class, eventId));
         assertEquals("APPROVED", jdbc.queryForObject("select decision from review_cycles where id=?", String.class, review.cycleId()));
         assertEquals(2, jdbc.queryForObject("select count(*) from content_changes where request_id=? and applied_at is not null",
                 Integer.class, review.requestId()));
         assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where request_id=? and action='REVIEW_APPROVED' and correlation_id='approve-test'",
                 Integer.class, review.requestId()));
-        assertEquals("QRY-REV-003", assertThrows(ReviewCycleException.class,
-                () -> approvals.approve(reviewer, review.requestId(), review.input(), "duplicate")).getCode());
+        assertApprovalError("QRY-REV-003", reviewer, review.requestId(), review.input());
     }
 
     @Test void publishesNewVillageAndRejectsUnassignedOrStaleDecisions()
@@ -143,11 +147,9 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         jdbc.update("update villages set status='DRAFT' where id=?", village);
         var review = seedApproval("NEW_VILLAGE", List.of(nameChange("Village", "Newly published")));
 
-        assertEquals("QRY-REV-001", assertThrows(ReviewCycleException.class,
-                () -> approvals.approve(otherReviewer, review.requestId(), review.input(), "unassigned")).getCode());
+        assertApprovalError("QRY-REV-001", otherReviewer, review.requestId(), review.input());
         var stale = new ApproveReviewRequest(UUID.randomUUID(), null);
-        assertEquals("QRY-REV-003", assertThrows(ReviewCycleException.class,
-                () -> approvals.approve(reviewer, review.requestId(), stale, "stale")).getCode());
+        assertApprovalError("QRY-REV-003", reviewer, review.requestId(), stale);
         approvals.approve(reviewer, review.requestId(), review.input(), "publish");
         assertEquals("PUBLISHED", jdbc.queryForObject("select status from villages where id=?", String.class, village));
         assertEquals("Newly published", jdbc.queryForObject("select english_name from villages where id=?", String.class, village));
@@ -161,12 +163,10 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         jdbc.update("insert into conflict_cases(id,village_id,conflict_key) values (?,?,?)",
                 conflict, village, change.conflictKey());
         jdbc.update("insert into conflict_case_changes values (?,?)", conflict, change.changeId());
-        assertEquals("QRY-REV-006", assertThrows(ReviewCycleException.class,
-                () -> approvals.approve(reviewer, review.requestId(), review.input(), "conflict")).getCode());
+        assertApprovalError("QRY-REV-006", reviewer, review.requestId(), review.input());
         jdbc.update("delete from conflict_cases where id=?", conflict);
         jdbc.update("update villages set english_name='Already changed' where id=?", village);
-        assertEquals("QRY-REV-005", assertThrows(ReviewCycleException.class,
-                () -> approvals.approve(reviewer, review.requestId(), review.input(), "changed")).getCode());
+        assertApprovalError("QRY-REV-005", reviewer, review.requestId(), review.input());
         assertEquals("PENDING_REVIEW", jdbc.queryForObject("select status from village_content_requests where id=?",
                 String.class, review.requestId()));
     }
@@ -180,12 +180,199 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
                 json.readTree("{\"title\":\"Incomplete event\"}"), "Incomplete", invalidChild.toString());
         var review = seedApproval("UPDATE_VILLAGE", List.of(update, add));
 
-        assertEquals("QRY-REV-005", assertThrows(ReviewCycleException.class,
-                () -> approvals.approve(reviewer, review.requestId(), review.input(), "rollback")).getCode());
+        assertApprovalError("QRY-REV-005", reviewer, review.requestId(), review.input());
         assertEquals("Village", jdbc.queryForObject("select english_name from villages where id=?", String.class, village));
         assertEquals("IN_REVIEW", jdbc.queryForObject("select status from review_cycles where id=?", String.class, review.cycleId()));
         assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where request_id=? and action='REVIEW_APPROVED'",
                 Integer.class, review.requestId()));
+    }
+
+    @Test void approvesEverySupportedChildRecordUsingItsReviewedId()
+    {
+        var entries = List.of(
+                addition(TargetType.VILLAGE_NAME, """
+                        {"name":"Old name","language":"EN","type":"FORMER","note":null}
+                        """),
+                addition(TargetType.POPULATION_RECORD, """
+                        {"populationValue":3800,"referenceYear":2017,"recordType":"CENSUS"}
+                        """),
+                addition(TargetType.LANDMARK, """
+                        {"arabicName":"عين البلد","type":"SPRING","description":"Village spring"}
+                        """),
+                addition(TargetType.HERITAGE_ITEM, """
+                        {"arabicName":"التطريز","type":"TRADITIONAL_CRAFT","description":"Embroidery"}
+                        """),
+                addition(TargetType.ECONOMIC_ACTIVITY, """
+                        {"arabicName":"زراعة الزيتون","type":"AGRICULTURE","description":"Olive growing"}
+                        """),
+                addition(TargetType.PUBLIC_FACILITY, """
+                        {"arabicName":"مدرسة القرية","type":"SCHOOL"}
+                        """));
+        var review = seedApproval("UPDATE_VILLAGE", entries);
+
+        var result = approvals.approve(reviewer, review.requestId(), review.input(), "child-records");
+
+        assertEquals(entries.size(), result.appliedChanges());
+        for (var entry : entries)
+        {
+            var values = catalog.read(TargetType.valueOf(entry.targetType()), entry.targetRecordId(), village);
+            entry.newValue().properties().forEach(field ->
+                    assertEquals(field.getValue().asString(), values.path(field.getKey()).asString(), field.getKey()));
+        }
+    }
+
+    @Test void appliesNullableAndNumericBaselinesAndUpdatesExistingChild()
+    {
+        jdbc.update("update villages set latitude=32.200000, longitude=35.200000 where id=?", village);
+        UUID eventId = UUID.randomUUID();
+        jdbc.update("""
+                insert into historical_events(id,village_id,title,description,start_year,date_precision)
+                values (?,?,'Historic event','Earlier description',1850,'EXACT_YEAR')
+                """, eventId, village);
+        var review = seedApproval("UPDATE_VILLAGE", List.of(
+                fieldChange(TargetType.VILLAGE, village, "latitude", "32.2", "32.25"),
+                fieldChange(TargetType.VILLAGE, village, "locationDescription", "null", "\"Village center\""),
+                fieldChange(TargetType.HISTORICAL_EVENT, eventId, "startYear", "1850", "1855")));
+
+        approvals.approve(reviewer, review.requestId(), review.input(), "typed-baselines");
+
+        assertEquals("Village center",
+                jdbc.queryForObject("select location_description from villages where id=?", String.class, village));
+        assertEquals(0, jdbc.queryForObject("select latitude from villages where id=?", java.math.BigDecimal.class, village)
+                .compareTo(new java.math.BigDecimal("32.25")));
+        assertEquals(1855, jdbc.queryForObject("select start_year from historical_events where id=?", Integer.class, eventId));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DRAFT", "PENDING_REVIEW"})
+    void publishesNewVillageWithNoAdditionalChangesOrComment(String initialStatus)
+    {
+        jdbc.update("update villages set status=? where id=?", initialStatus, village);
+        var review = seedApproval("NEW_VILLAGE", List.of());
+        var input = new ApproveReviewRequest(review.cycleId(), null);
+
+        var result = approvals.approve(reviewer, review.requestId(), input, "publish-village");
+
+        assertEquals(0, result.appliedChanges());
+        assertEquals("PUBLISHED", jdbc.queryForObject("select status from villages where id=?", String.class, village));
+        assertNull(jdbc.queryForObject("select decision_reason from review_cycles where id=?", String.class, review.cycleId()));
+    }
+
+    @Test void rejectsMissingAndWithdrawnReviewCycles()
+    {
+        var review = seedApproval("UPDATE_VILLAGE", List.of(nameChange("Village", "Reviewed village")));
+        assertApprovalError("QRY-REV-002", reviewer, UUID.randomUUID(), review.input());
+        jdbc.update("update review_cycles set status='WITHDRAWN', withdrawn_at=now() where id=?", review.cycleId());
+        assertApprovalError("QRY-REV-003", reviewer, review.requestId(), review.input());
+        jdbc.update("delete from review_cycles where id=?", review.cycleId());
+        assertApprovalError("QRY-REV-003", reviewer, review.requestId(), review.input());
+    }
+
+    @Test void rejectsAnIncompleteSetOfPendingChanges()
+    {
+        var change = nameChange("Village", "Reviewed village");
+        var review = seedApproval("UPDATE_VILLAGE", List.of(change));
+        jdbc.update("update content_changes set applied_at=now() where id=?", change.changeId());
+
+        assertApprovalError("QRY-REV-005", reviewer, review.requestId(), review.input());
+    }
+
+    @Test void rejectsAnEmptyUpdateAndAnArchivedVillage()
+    {
+        var empty = seedApproval("UPDATE_VILLAGE", List.of());
+        assertApprovalError("QRY-REV-005", reviewer, empty.requestId(), empty.input());
+        var archived = seedApproval("NEW_VILLAGE", List.of());
+        jdbc.update("update villages set status='ARCHIVED' where id=?", village);
+        assertApprovalError("QRY-REV-005", reviewer, archived.requestId(), archived.input());
+        var update = seedApproval("UPDATE_VILLAGE", List.of(nameChange("Village", "Reviewed village")));
+        assertApprovalError("QRY-REV-005", reviewer, update.requestId(), update.input());
+    }
+
+    @Test void rejectsMissingTargetsAndRecordsFromAnotherVillage()
+    {
+        UUID missingEvent = UUID.randomUUID();
+        var missing = seedApproval("UPDATE_VILLAGE", List.of(
+                fieldChange(TargetType.HISTORICAL_EVENT, missingEvent, "title", "\"Historic event\"", "\"Edited title\"")));
+        assertApprovalError("QRY-REV-005", reviewer, missing.requestId(), missing.input());
+
+        UUID otherVillage = UUID.randomUUID();
+        jdbc.update("""
+                insert into villages(id,governorate_id,arabic_name,english_name,status)
+                select ?,governorate_id,'قرية أخرى','Other village','PUBLISHED' from villages where id=?
+                """, otherVillage, village);
+        var otherRoot = seedApproval("UPDATE_VILLAGE", List.of(
+                fieldChange(TargetType.VILLAGE, otherVillage, "englishName", "\"Other village\"", "\"Wrong village\"")));
+        assertApprovalError("QRY-REV-005", reviewer, otherRoot.requestId(), otherRoot.input());
+        UUID unrelatedEvent = UUID.randomUUID();
+        jdbc.update("""
+                insert into historical_events(id,village_id,title,description,start_year,date_precision)
+                values (?,?,'Historic event','Earlier description',1850,'EXACT_YEAR')
+                """, unrelatedEvent, otherVillage);
+        var otherChild = seedApproval("UPDATE_VILLAGE", List.of(
+                fieldChange(TargetType.HISTORICAL_EVENT, unrelatedEvent, "title", "\"Historic event\"", "\"Edited title\"")));
+        assertApprovalError("QRY-REV-005", reviewer, otherChild.requestId(), otherChild.input());
+    }
+
+    @Test void rejectsInvalidSnapshotFieldsAndMismatchedNullOrNumericBaselines()
+    {
+        jdbc.update("update villages set latitude=32.2, longitude=35.2 where id=?", village);
+        for (var change : List.of(
+                fieldChange(TargetType.VILLAGE, village, "status", "\"PUBLISHED\"", "\"ARCHIVED\""),
+                fieldChange(TargetType.VILLAGE, village, "englishName", "\"Village\"", "42"),
+                fieldChange(TargetType.VILLAGE, village, "locationDescription", "\"Outdated description\"", "\"New description\""),
+                fieldChange(TargetType.VILLAGE, village, "latitude", "32.3", "32.4"),
+                fieldChange(TargetType.VILLAGE, village, "latitude", "null", "32.4")))
+        {
+            var review = seedApproval("UPDATE_VILLAGE", List.of(change));
+            assertApprovalError("QRY-REV-005", reviewer, review.requestId(), review.input());
+        }
+    }
+
+    @Test void rejectsAdditionsWithInvalidOrConflictingTargets()
+    {
+        var event = """
+                {"title":"Historic event","description":"Recorded event","startYear":1850,"datePrecision":"EXACT_YEAR"}
+                """;
+        UUID eventId = UUID.randomUUID();
+        jdbc.update("""
+                insert into historical_events(id,village_id,title,description,start_year,date_precision)
+                values (?,?,'Existing event','Stored description',1850,'EXACT_YEAR')
+                """, eventId, village);
+        var duplicate = addition(TargetType.HISTORICAL_EVENT, UUID.randomUUID(), null, event);
+
+        for (var changes : List.of(
+                List.of(addition(TargetType.HISTORICAL_EVENT, null, null, event)),
+                List.of(addition(TargetType.VILLAGE, village, null, event)),
+                List.of(addition(TargetType.HISTORICAL_EVENT, UUID.randomUUID(), "title", event)),
+                List.of(addition(TargetType.HISTORICAL_EVENT, eventId, null, event)),
+                List.of(addition(TargetType.HISTORICAL_EVENT, "42")),
+                List.of(duplicate, addition(TargetType.HISTORICAL_EVENT, duplicate.targetRecordId(), null, event))))
+        {
+            var review = seedApproval("UPDATE_VILLAGE", changes);
+            assertApprovalError("QRY-REV-005", reviewer, review.requestId(), review.input());
+        }
+        assertEquals("Existing event",
+                jdbc.queryForObject("select title from historical_events where id=?", String.class, eventId));
+        assertFalse(catalog.targetExists(TargetType.HISTORICAL_EVENT, duplicate.targetRecordId()));
+    }
+
+    private ContentChangeSnapshot addition(TargetType type, String proposed)
+    {
+        return addition(type, UUID.randomUUID(), null, proposed);
+    }
+
+    private ContentChangeSnapshot addition(TargetType type, UUID targetId, String field, String proposed)
+    {
+        UUID changeId = UUID.randomUUID();
+        return new ContentChangeSnapshot(changeId, "ADD", type.name(), targetId, field,
+                null, json.readTree(proposed), "Verified catalog entry", changeId.toString());
+    }
+
+    private ContentChangeSnapshot fieldChange(TargetType type, UUID targetId, String field,
+                                              String previous, String proposed)
+    {
+        return new ContentChangeSnapshot(UUID.randomUUID(), "UPDATE", type.name(), targetId, field,
+                json.readTree(previous), json.readTree(proposed), "Verified update", targetId + ":" + field);
     }
 
     private ContentChangeSnapshot nameChange(String previous, String proposed)
@@ -193,6 +380,13 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         return new ContentChangeSnapshot(UUID.randomUUID(), "UPDATE", "VILLAGE", village, "englishName",
                 json.getNodeFactory().stringNode(previous), json.getNodeFactory().stringNode(proposed),
                 "Verified name", village + ":name");
+    }
+
+    private void assertApprovalError(String code, UUID actor, UUID requestId, ApproveReviewRequest input)
+    {
+        var failure = assertThrows(ReviewCycleException.class,
+                () -> approvals.approve(actor, requestId, input, "approval-test"));
+        assertEquals(code, failure.getCode());
     }
 
     private record ApprovalFixture(UUID requestId, UUID cycleId)
