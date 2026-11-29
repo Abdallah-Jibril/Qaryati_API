@@ -112,8 +112,9 @@ class VillageSubmissionPostgresIntegrationTest
                 .anyMatch(item -> item.citationId().equals(citationId)));
         assertEquals(1L, jdbc.queryForObject("select count(*) from audit_logs where request_id=? and action='CONTENT_REQUEST_SUBMITTED' and actor_user_id=? and correlation_id='edt06-test' and before_data->>'status'='DRAFT' and after_data->>'status'='PENDING_REVIEW'", Long.class, draft.requestId(), owner));
         assertEquals(409, failure(owner, draft.requestId(), result.version()).getStatus().value());
+        SaveVillageDraftRequest attemptedEdit = json.readValue("{\"requestId\":\"" + draft.requestId() + "\",\"expectedVersion\":" + result.version() + ",\"changes\":[]}", SaveVillageDraftRequest.class);
         assertEquals(409, assertThrows(DraftException.class, () -> drafts.save(owner, village,
-                json.readValue("{\"requestId\":\"" + draft.requestId() + "\",\"expectedVersion\":" + result.version() + ",\"changes\":[]}", SaveVillageDraftRequest.class), "edt06-test")).getStatus().value());
+                attemptedEdit, "edt06-test")).getStatus().value());
     }
 
     @Test void rejectsEmptyIncompleteMissingUnownedAndStale()
@@ -137,10 +138,12 @@ class VillageSubmissionPostgresIntegrationTest
         assertEquals(400, failure(owner, withoutCitation.requestId(), 0).getStatus().value());
         jdbc.update("update village_content_requests set status='CLOSED',closed_at=now() where id=?", withoutCitation.requestId());
         var valid = draft("[" + validChange() + "]");
+        UUID requestId = valid.requestId();
+        UUID unknownRevisor = UUID.randomUUID();
         assertEquals(400, assertThrows(DraftException.class,
-                () -> submissions.submit(owner, valid.requestId(), 0, other, "edt06-test")).getStatus().value());
+                () -> submissions.submit(owner, requestId, 0, other, "edt06-test")).getStatus().value());
         assertEquals(400, assertThrows(DraftException.class,
-                () -> submissions.submit(owner, valid.requestId(), 0, UUID.randomUUID(), "edt06-test")).getStatus().value());
+                () -> submissions.submit(owner, requestId, 0, unknownRevisor, "edt06-test")).getStatus().value());
         jdbc.update("update staff_users set account_status='SUSPENDED' where id=?", revisor);
         assertEquals(400, failure(owner, valid.requestId(), 0).getStatus().value());
         jdbc.update("update staff_users set account_status='ACTIVE', account_locked=true, locked_at=now() where id=?", revisor);
@@ -165,7 +168,8 @@ class VillageSubmissionPostgresIntegrationTest
     {
         var draft = draft("[" + validChange() + "]");
         doThrow(new IllegalStateException("test audit failure")).when(audit).insert(any());
-        assertThrows(RuntimeException.class, () -> submissions.submit(owner, draft.requestId(), 0, revisor, "edt06-test"));
+        UUID requestId = draft.requestId();
+        assertThrows(RuntimeException.class, () -> submissions.submit(owner, requestId, 0, revisor, "edt06-test"));
         assertEquals("DRAFT", jdbc.queryForObject("select status from village_content_requests where id=?", String.class, draft.requestId()));
         assertEquals(0L, jdbc.queryForObject("select version from village_content_requests where id=?", Long.class, draft.requestId()));
     }
@@ -175,7 +179,8 @@ class VillageSubmissionPostgresIntegrationTest
         var draft = draft("[" + validChange() + "]");
         doThrow(new IllegalStateException("cycle write failed")).when(cycles)
                 .create(any(), any(), anyInt(), any(), any());
-        assertThrows(RuntimeException.class, () -> submissions.submit(owner, draft.requestId(), 0, revisor, "edt06-test"));
+        UUID requestId = draft.requestId();
+        assertThrows(RuntimeException.class, () -> submissions.submit(owner, requestId, 0, revisor, "edt06-test"));
         assertEquals("DRAFT", jdbc.queryForObject("select status from village_content_requests where id=?", String.class, draft.requestId()));
         assertEquals(0L, jdbc.queryForObject("select version from village_content_requests where id=?", Long.class, draft.requestId()));
         assertEquals(0, jdbc.queryForObject("select current_review_cycle from village_content_requests where id=?", Integer.class, draft.requestId()));
