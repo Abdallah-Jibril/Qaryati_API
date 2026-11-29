@@ -67,6 +67,28 @@ public class ReviewCycleException extends RuntimeException
     }
 
     /**
+     * Reports that submitted content can no longer be applied to the current records.
+     *
+     * @return the conflict describing an inapplicable change
+     */
+    public static ReviewCycleException contentConflict()
+    {
+        return new ReviewCycleException(HttpStatus.CONFLICT, "QRY-REV-005",
+                "The reviewed changes cannot be applied to the current village data.");
+    }
+
+    /**
+     * Reports a conflict that must be resolved before approval.
+     *
+     * @return the conflict describing why approval is blocked
+     */
+    public static ReviewCycleException unresolvedConflict()
+    {
+        return new ReviewCycleException(HttpStatus.CONFLICT, "QRY-REV-006",
+                "Resolve the outstanding content conflict before approving this request.");
+    }
+
+    /**
      * Returns the status for the review cycle.
      *
      * @return the resulting HTTP status

@@ -1,5 +1,6 @@
 package ps.qaryati.api.editorial.contentrequest.infrastructure;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.Repository;
@@ -32,6 +33,15 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
      * @return the matching village content request if present
      */
     Optional<VillageContentRequest> findById(UUID id);
+
+    /**
+     * Locks the request before a review decision or application of its changes.
+     *
+     * @param id the content request ID
+     * @return the locked request, if present
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<VillageContentRequest> findLockedById(UUID id);
     /**
      * Checks whether the village content request has review history.
      *

@@ -1,6 +1,7 @@
 package ps.qaryati.api.review.reviewcycle.api.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.http.HttpMethod;
 import ps.qaryati.api.review.reviewcycle.api.RevisorReviewQueueController;
 import ps.qaryati.api.review.reviewcycle.domain.snapshot.ContentSnapshot;
 import ps.qaryati.api.review.reviewcycle.domain.snapshot.SourceSnapshot;
@@ -51,7 +52,10 @@ public record ReviewRequestDetailResponse(
     public Map<String, ApiLink> links()
     {
         return Map.of("self", ApiNavigation.item(RevisorReviewQueueController.class, requestId),
-                "queue", ApiNavigation.get(ApiNavigation.route(RevisorReviewQueueController.class)));
+                "queue", ApiNavigation.get(ApiNavigation.route(RevisorReviewQueueController.class)),
+                "approve", new ApiLink(ApiNavigation.route(RevisorReviewQueueController.class)
+                        .pathSegment(requestId.toString(), RevisorReviewQueueController.APPROVAL_SEGMENT)
+                        .build().toUriString(), HttpMethod.PUT.name()));
     }
 
     /**

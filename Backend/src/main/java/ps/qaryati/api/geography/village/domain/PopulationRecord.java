@@ -4,14 +4,12 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Immutable;
 import ps.qaryati.api.shared.domain.BaseEntity;
 import java.util.UUID;
 
 /** Published data is read-only in the editorial draft workflow. */
 @Getter
 @Entity
-@Immutable
 @Table(name = "population_records")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PopulationRecord extends BaseEntity

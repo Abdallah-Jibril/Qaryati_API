@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
@@ -17,10 +18,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueueItemResponse;
+import ps.qaryati.api.review.reviewcycle.api.dto.ApproveReviewRequest;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueuePageResponse;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueueSort;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewRequestDetailResponse;
 import ps.qaryati.api.review.reviewcycle.application.ReviewCycleException;
+import ps.qaryati.api.review.reviewcycle.application.ReviewApprovalService;
 import ps.qaryati.api.review.reviewcycle.application.ReviewCycleQueryService;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
 import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository;
@@ -42,6 +45,7 @@ import java.util.UUID;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class RevisorReviewQueueControllerTest
@@ -55,6 +59,7 @@ class RevisorReviewQueueControllerTest
     {
         @Bean ObjectMapper objectMapper() { return JsonMapper.builder().build(); }
         @Bean ReviewCycleQueryService service() { return mock(ReviewCycleQueryService.class); }
+        @Bean ReviewApprovalService approvals() { return mock(ReviewApprovalService.class); }
         @Bean StaffUserRepository staffUsers() { return mock(StaffUserRepository.class); }
         @Bean static MethodValidationPostProcessor methodValidationPostProcessor()
         { return new MethodValidationPostProcessor(); }
@@ -82,6 +87,38 @@ class RevisorReviewQueueControllerTest
     }
 
     @AfterEach void close() { context.close(); }
+
+    @Test void approvesOnlyForRevisorAndTheSelectedCycle() throws Exception
+    {
+        UUID cycle = UUID.randomUUID();
+        UUID village = UUID.randomUUID();
+        var approvals = context.getBean(ReviewApprovalService.class);
+        var input = new ApproveReviewRequest(cycle, null);
+        Instant now = Instant.parse("2026-11-29T10:00:00Z");
+        when(approvals.approve(eq(reviewer), eq(request), eq(input), anyString()))
+                .thenReturn(new ReviewApprovalService.Approval(cycle, village, reviewer, now, 2));
+        String route = "/api/v1/revisor/review-requests/" + request + "/approve";
+        String body = "{\"reviewCycleId\":\"" + cycle + "\"}";
+
+        mvc.perform(put(route).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(route).header("Authorization", bearer("EDITOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(route).header("Authorization", bearer("REVISOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(route).header("Authorization", bearer("REVISOR"))
+                        .contentType(MediaType.TEXT_PLAIN).content(body))
+                .andExpect(status().isUnsupportedMediaType());
+        mvc.perform(put(route).header("Authorization", bearer("REVISOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.appliedChanges").value(2))
+                .andExpect(jsonPath("$._links.village.href").value("/api/v1/geography/villages/" + village));
+        verify(approvals).approve(eq(reviewer), eq(request), eq(input), anyString());
+    }
 
     private String bearer(String role)
     {

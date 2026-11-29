@@ -43,6 +43,16 @@ public class ContentChange extends BaseEntity
     private Instant appliedAt;
 
     /**
+     * Records when this reviewed change became effective.
+     *
+     * @param when the approval time shared by the request and its cycle
+     */
+    public void markApplied(Instant when)
+    {
+        appliedAt = when;
+    }
+
+    /**
      * Values and rationale used to revise a proposed content change.
      *
      * @param oldValue the old value supplied to this operation

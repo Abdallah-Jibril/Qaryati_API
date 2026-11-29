@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import ps.qaryati.api.shared.domain.BaseEntity;
+import java.time.Instant;
 import java.util.UUID;
 
 /** Editor proposal and its owner, request type, lifecycle, and optimistic version. */
@@ -33,6 +34,20 @@ public class VillageContentRequest extends BaseEntity
     @Version
     @Column(nullable = false)
     private long version;
+
+    @Column(name = "approved_at")
+    private Instant approvedAt;
+
+    /**
+     * Marks the request as approved after its changes have been applied.
+     *
+     * @param when the time the current review was approved
+     */
+    public void recordApproval(Instant when)
+    {
+        status = "APPROVED";
+        approvedAt = when;
+    }
 
     /**
      * Creates a village content request from the supplied values.
