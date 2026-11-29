@@ -3,7 +3,7 @@ package ps.qaryati.api.security.authentication.application;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ps.qaryati.api.administration.alert.application.SystemAlertService;
+import ps.qaryati.api.admin.systemalert.application.SystemAlertService;
 import ps.qaryati.api.audit.application.AuditLogWriter;
 import ps.qaryati.api.audit.domain.AuditContext;
 import ps.qaryati.api.audit.domain.AuditEvent;
