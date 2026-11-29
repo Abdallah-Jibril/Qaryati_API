@@ -50,7 +50,7 @@ class EditorVillageDraftControllerTest
         @Bean VillageDraftService commands() { return mock(VillageDraftService.class); }
         @Bean VillageDraftQueryService queries() { return mock(VillageDraftQueryService.class); }
         @Bean DraftLinkAvailabilityRepository links() { return mock(DraftLinkAvailabilityRepository.class); }
-
+        @Bean VillageSubmissionService submissions() { return mock(VillageSubmissionService.class); }
         @Bean StaffUserRepository staffUsers() { return mock(StaffUserRepository.class); }
     }
 
@@ -116,6 +116,34 @@ class EditorVillageDraftControllerTest
     {
         linkVersion = version;
         return new VillageDraftResponse(request, village, "DRAFT", version, List.of(), Instant.now(), Instant.now());
+    }
+
+    @Test void submitsOwnedDraftWithVersionAndCorrelation() throws Exception
+    {
+        var result = new VillageSubmissionResponse(request, "PENDING_REVIEW", 4, Instant.now());
+        when(context.getBean(VillageSubmissionService.class).submit(owner, request, 3L, village, "edt06-test"))
+                .thenReturn(result);
+        mvc.perform(post("/api/v1/editor/drafts/" + request + "/submit")
+                        .header("Authorization", bearer("EDITOR")).header("X-Correlation-ID", "edt06-test")
+                        .contentType("application/json").content("{\"expectedVersion\":3,\"revisorId\":\"" + village + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.submissionId").value(request.toString()))
+                .andExpect(jsonPath("$.status").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.version").value(4));
+    }
+
+    @Test void submitRequiresAuthenticationRoleAndValidVersion() throws Exception
+    {
+        String path = "/api/v1/editor/drafts/" + request + "/submit";
+        mvc.perform(post(path).contentType("application/json").content("{\"expectedVersion\":0}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(path).header("Authorization", bearer("REVISOR"))
+                        .contentType("application/json").content("{\"expectedVersion\":0}"))
+                .andExpect(status().isForbidden());
+        for (String body : List.of("{}", "{\"expectedVersion\":null}", "{\"expectedVersion\":-1}"))
+            mvc.perform(post(path).header("Authorization", bearer("EDITOR"))
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest());
+        verifyNoInteractions(context.getBean(VillageSubmissionService.class));
     }
 
     @Test void anonymousIsUnauthorized() throws Exception

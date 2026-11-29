@@ -24,7 +24,15 @@ public class EditorVillageDraftController
     private final VillageDraftService commands;
     private final VillageDraftQueryService queries;
     private final DraftHypermediaAssembler hypermedia;
+    private final VillageSubmissionService submissions;
 
+    @PostMapping("/drafts/{draftId}/submit")
+    public VillageSubmissionResponse submit(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID draftId,
+            @Valid @RequestBody SubmitVillageDraftRequest body, HttpServletRequest request)
+    {
+        return submissions.submit(owner(jwt), draftId, body.expectedVersion(), body.revisorId(),
+                CorrelationIdFilter.getCorrelationId(request));
+    }
 
     /**
      * Creates or updates an editor draft after validating the proposed changes, sources, and expected version.

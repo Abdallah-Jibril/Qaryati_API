@@ -25,7 +25,7 @@ public class DraftLinkPolicy
      * @param deletable the deletable supplied to this operation
      */
     public record Access(UUID villageId, long version, boolean published, Set<UUID> appliedChanges,
-                         boolean deletable)
+                         boolean deletable, boolean submittable)
     {
         /**
          * Creates an access with its required collaborators or values.
@@ -72,6 +72,11 @@ public class DraftLinkPolicy
         {
             return deletable && version == returnedVersion;
         }
+
+        public boolean submittable(UUID village, long returnedVersion)
+        {
+            return editable(village, returnedVersion) && submittable && appliedChanges.isEmpty();
+        }
     }
 
     /**
@@ -93,7 +98,7 @@ public class DraftLinkPolicy
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             result.put(id, new Access(root.getVillageId(), root.getVersion(),
                     "PUBLISHED".equals(root.getVillageStatus()), applied,
-                    Boolean.TRUE.equals(root.getDeletable())));
+                    Boolean.TRUE.equals(root.getDeletable()), Boolean.TRUE.equals(root.getSubmittable())));
         });
         return Map.copyOf(result);
     }

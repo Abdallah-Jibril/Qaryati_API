@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import ps.qaryati.api.shared.domain.BaseEntity;
 import java.util.UUID;
+import java.time.Instant;
 
 /** Editor proposal and its owner, request type, lifecycle, and optimistic version. */
 @Getter
@@ -30,6 +31,8 @@ public class VillageContentRequest extends BaseEntity
     private String title;
     @Column(name = "current_review_cycle", nullable = false)
     private int currentReviewCycle;
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
     @Version
     @Column(nullable = false)
     private long version;

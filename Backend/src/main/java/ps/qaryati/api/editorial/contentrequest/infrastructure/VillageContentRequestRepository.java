@@ -6,6 +6,7 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import ps.qaryati.api.editorial.contentrequest.domain.VillageContentRequest;
 import java.util.*;
+import java.time.Instant;
 
 /** Persistence operations for village content request records. */
 public interface VillageContentRequestRepository extends Repository<VillageContentRequest, UUID>
@@ -109,4 +110,18 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
               and r.status = 'DRAFT' and r.type = 'UPDATE_VILLAGE' and r.version = :version
             """)
     int claimVersion(@Param("id") UUID id, @Param("owner") UUID owner, @Param("version") long version);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update VillageContentRequest r
+            set r.status = 'PENDING_REVIEW', r.submittedAt = :submittedAt,
+                r.currentReviewCycle = r.currentReviewCycle + 1,
+                r.version = r.version + 1, r.updatedAt = CURRENT_TIMESTAMP
+            where r.id = :id and r.assignedEditorId = :owner
+              and r.status = 'DRAFT' and r.type = :type and r.version = :version
+              and r.currentReviewCycle = 0
+            """)
+    int submit(@Param("id") UUID id, @Param("owner") UUID owner,
+               @Param("version") long version, @Param("submittedAt") Instant submittedAt,
+               @Param("type") String type);
 }
