@@ -32,6 +32,8 @@ public class VillageDraftService
     private static final String CONTENT_REQUEST_UPDATED = "CONTENT_REQUEST_UPDATED";
     private static final String VILLAGE_CONTENT_REQUEST = "VILLAGE_CONTENT_REQUEST";
     private static final String CHANGE_APPLIED = "QRY-EDT-CHANGE-APPLIED";
+    private static final String DRAFT_UPDATED = "DRAFT_UPDATED";
+    private static final String STALE_VERSION = "QRY-EDT-STALE-VERSION";
     private static final String NEW_VALUE_PATH = ".newValue";
 
     private final VillageContentRequestRepository requests;
@@ -45,6 +47,7 @@ public class VillageDraftService
     private final ObjectMapper json;
     private final AuditLogWriter audit;
     private final StaffUserRepository staffUsers;
+    private final AssignedNewVillageRepository assignedNewVillages;
 
     /**
      * Type and identifier of the record addressed by a draft change.
@@ -131,9 +134,44 @@ public class VillageDraftService
         citations.flush();
         audit.write(new AuditContext(owner, villageId, root.getId(), correlation),
                 new AuditEvent(created ? "CONTENT_REQUEST_CREATED" : CONTENT_REQUEST_UPDATED,
-                        VILLAGE_CONTENT_REQUEST, root.getId(), created ? "DRAFT_CREATED" : "DRAFT_UPDATED"),
+                        VILLAGE_CONTENT_REQUEST, root.getId(), created ? "DRAFT_CREATED" : DRAFT_UPDATED),
                 before, responses.draft(root, current, refs));
         return new SaveResult(created, responses.draft(root, current, refs));
+    }
+
+    /** Completes an Admin-created assignment as a proposal; the village stays unpublished. */
+    public VillageDraftResponse saveAssignedNewVillage(UUID owner, UUID requestId,
+                                                        SaveVillageDraftRequest input, String correlation)
+    {
+        if (input.requestId() != null && !input.requestId().equals(requestId))
+            throw DraftException.invalid("requestId", "Request ID must match the assigned draft.");
+        if (input.expectedVersion() == null || input.expectedVersion() < 0)
+            throw DraftException.invalid(EXPECTED_VERSION, NON_NEGATIVE_VERSION);
+        VillageContentRequest root = owned(owner, requestId);
+        requireAssignedNewVillage(root);
+        targets.requireAssignedDraftVillage(root.getVillageId());
+        var previous = responses.summary(root);
+        if (assignedNewVillages.claimVersion(requestId, owner, input.expectedVersion()) != 1)
+            throw DraftException.conflict(STALE_VERSION);
+        root = owned(owner, requestId);
+        List<ContentChange> current = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
+        List<SourceCitation> refs = loadCitations(current);
+        var before = snapshot(previous, current, refs);
+        List<Plan> plans = prepare(root.getVillageId(), input.changes(), current);
+        for (Plan plan : plans) apply(owner, root, plan, current, refs, correlation);
+        changes.flush();
+        citations.flush();
+        var after = responses.draft(root, current, refs);
+        audit.write(new AuditContext(owner, root.getVillageId(), requestId, correlation),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, DRAFT_UPDATED),
+                before, after);
+        return after;
+    }
+
+    static void requireAssignedNewVillage(VillageContentRequest request)
+    {
+        if (!"NEW_VILLAGE".equals(request.getType()) || !"DRAFT".equals(request.getStatus()))
+            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
     }
 
     /**
@@ -166,7 +204,7 @@ public class VillageDraftService
         citations.flush();
         var after = responses.draft(root, current, refs);
         audit.write(new AuditContext(owner, root.getVillageId(), requestId, correlation),
-                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, "DRAFT_UPDATED"),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, DRAFT_UPDATED),
                 before, after);
         return after;
     }
@@ -205,7 +243,7 @@ public class VillageDraftService
                 new AuditEvent("CONTENT_REQUEST_DELETED", VILLAGE_CONTENT_REQUEST, requestId, "DRAFT_DELETED"),
                 before, null);
         if (requests.deleteClaimed(requestId, owner, root.getVersion()) != 1)
-            throw DraftException.conflict("QRY-EDT-STALE-VERSION");
+            throw DraftException.conflict(STALE_VERSION);
     }
 
     /**
@@ -244,7 +282,7 @@ public class VillageDraftService
     private void claim(UUID owner, UUID id, long version)
     {
         if (requests.claimVersion(id, owner, version) != 1)
-            throw DraftException.conflict("QRY-EDT-STALE-VERSION");
+            throw DraftException.conflict(STALE_VERSION);
     }
     /**
      * Groups the persisted source citations by proposed change ID.

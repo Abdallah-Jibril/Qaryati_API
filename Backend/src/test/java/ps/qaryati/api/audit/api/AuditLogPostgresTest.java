@@ -257,6 +257,36 @@ class AuditLogPostgresTest extends PostgresIntegrationTest
     }
 
     @Test
+    void editorFiltersOwnEntriesAndExportsTheSameSelection() throws Exception
+    {
+        UUID editor = createStaff(StaffRole.EDITOR);
+        UUID other = createStaff(StaffRole.EDITOR);
+        UUID matching = insertEntry(editor, StaffRole.EDITOR, village, ARCHIVED, FROM);
+        insertEntry(editor, StaffRole.EDITOR, village, RESTORED, FROM);
+        insertEntry(editor, StaffRole.EDITOR, null, ARCHIVED, FROM);
+        insertEntry(other, StaffRole.EDITOR, village, ARCHIVED, FROM);
+        String filters = "action=" + ARCHIVED + "&villageId=" + village + "&from=" + FROM + "&to=" + TO;
+        String token = bearerToken(editor);
+
+        mvc.perform(authenticated(ENDPOINT + "?" + filters + "&page=0&size=1", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(TOTAL).value(1))
+                .andExpect(jsonPath(FIRST_ID).value(matching.toString()))
+                .andExpect(jsonPath("$._links.export.href").value(EXPORT + "?format=xlsx&" + filters))
+                .andExpect(jsonPath(NEXT).doesNotExist());
+
+        byte[] file = mvc.perform(authenticated(EXPORT + "?format=xlsx&" + filters, token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = openWorkbook(file))
+        {
+            assertEquals(2, workbook.getSheetAt(0).getPhysicalNumberOfRows());
+            assertEquals(matching.toString(), workbook.getSheetAt(0).getRow(1)
+                    .getCell(ENTRY_ID_COLUMN).getStringCellValue());
+        }
+    }
+
+    @Test
     void exportsColumnHeadersForAnEmptySelection() throws Exception
     {
         String token = bearerToken(createStaff(StaffRole.ADMIN));

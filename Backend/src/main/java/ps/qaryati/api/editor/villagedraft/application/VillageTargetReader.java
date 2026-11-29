@@ -16,6 +16,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class VillageTargetReader
 {
+    private static final String VILLAGE_NOT_EDITABLE = "QRY-EDT-VILLAGE-NOT-EDITABLE";
     private final VillageRepository villages;
     private final VillageNameRepository names;
     private final PopulationRecordRepository populations;
@@ -41,8 +42,25 @@ public class VillageTargetReader
         entityManager.lock(village, jakarta.persistence.LockModeType.PESSIMISTIC_READ);
         entityManager.refresh(village);
         if (!"PUBLISHED".equals(village.getStatus()))
-            throw DraftException.conflict("QRY-EDT-VILLAGE-NOT-EDITABLE");
+            throw DraftException.conflict(VILLAGE_NOT_EDITABLE);
         return village;
+    }
+
+    public Village requireAssignedDraftVillage(UUID id)
+    {
+        Village village = villages.findById(id).orElseThrow(DraftException::notFound);
+        entityManager.lock(village, jakarta.persistence.LockModeType.PESSIMISTIC_READ);
+        entityManager.refresh(village);
+        if (!"DRAFT".equals(village.getStatus()))
+            throw DraftException.conflict(VILLAGE_NOT_EDITABLE);
+        return village;
+    }
+
+    public void requireAssignedDraftVillageForRead(UUID id)
+    {
+        Village village = villages.findById(id).orElseThrow(DraftException::notFound);
+        if (!"DRAFT".equals(village.getStatus()))
+            throw DraftException.conflict(VILLAGE_NOT_EDITABLE);
     }
 
     /**

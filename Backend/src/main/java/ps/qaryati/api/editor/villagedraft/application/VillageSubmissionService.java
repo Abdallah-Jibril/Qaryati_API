@@ -23,6 +23,7 @@ import java.util.*;
 @Transactional
 public class VillageSubmissionService
 {
+    private static final String NEW_VILLAGE = "NEW_VILLAGE";
     private final VillageContentRequestRepository requests;
     private final ContentChangeRepository changes;
     private final SourceCitationRepository citations;
@@ -39,20 +40,28 @@ public class VillageSubmissionService
     public VillageSubmissionResponse submit(UUID editor, UUID draftId, long expectedVersion,
                                             UUID revisorId, String correlation)
     {
-        return submitDraft(editor, draftId, expectedVersion, revisorId, correlation);
+        return submit(editor, draftId, expectedVersion, revisorId, correlation, "UPDATE_VILLAGE");
     }
 
-    private VillageSubmissionResponse submitDraft(UUID editor, UUID draftId, long expectedVersion,
-                                             UUID revisorId, String correlation)
+    public VillageSubmissionResponse submitAssignedNewVillage(UUID editor, UUID draftId, long expectedVersion,
+                                                               UUID revisorId, String correlation)
+    {
+        return submit(editor, draftId, expectedVersion, revisorId, correlation, NEW_VILLAGE);
+    }
+
+    private VillageSubmissionResponse submit(UUID editor, UUID draftId, long expectedVersion,
+                                             UUID revisorId, String correlation, String type)
     {
         VillageContentRequest draft = requests.findByIdAndAssignedEditorId(draftId, editor)
                 .orElseThrow(DraftException::notFound);
         if ("PENDING_REVIEW".equals(draft.getStatus()))
             throw DraftException.conflict("QRY-EDT-ALREADY-SUBMITTED");
-        VillageDraftQueryService.requireDraft(draft);
+        if (NEW_VILLAGE.equals(type)) VillageDraftService.requireAssignedNewVillage(draft);
+        else VillageDraftQueryService.requireDraft(draft);
         if (draft.getVersion() != expectedVersion)
             throw DraftException.conflict("QRY-EDT-STALE-VERSION");
-        targets.requireEditableVillage(draft.getVillageId());
+        if (NEW_VILLAGE.equals(type)) targets.requireAssignedDraftVillage(draft.getVillageId());
+        else targets.requireEditableVillage(draft.getVillageId());
         List<ContentChange> proposal = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(draftId);
         List<SourceCitation> references = proposal.isEmpty() ? List.of() :
                 citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(proposal.stream().map(ContentChange::getId).toList());
@@ -65,7 +74,7 @@ public class VillageSubmissionService
                 snapshotBuilder.sources(references, sources.findAllById(sourceIds)));
         VillageDraftResponse before = mapper.draft(draft, proposal, references);
         Instant submittedAt = Instant.now();
-        if (requests.submit(draftId, editor, expectedVersion, submittedAt, "UPDATE_VILLAGE") != 1)
+        if (requests.submit(draftId, editor, expectedVersion, submittedAt, type) != 1)
             throw DraftException.conflict("QRY-EDT-STALE-VERSION");
         VillageContentRequest submitted = requests.findByIdAndAssignedEditorId(draftId, editor)
                 .orElseThrow(DraftException::notFound);
