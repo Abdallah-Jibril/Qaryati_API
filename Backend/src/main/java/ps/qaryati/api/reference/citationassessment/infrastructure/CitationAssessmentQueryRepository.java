@@ -15,6 +15,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 
+/** Reads citations together with their owning review assignments. */
 @Repository
 @RequiredArgsConstructor
 public class CitationAssessmentQueryRepository
@@ -71,6 +72,15 @@ public class CitationAssessmentQueryRepository
 
     private final JdbcTemplate jdbc;
 
+    /**
+     * Finds assigned for the citation assessment operation.
+     *
+     * @param revisorId the authenticated revisor ID
+     * @param status the status used for validation or filtering
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     * @return the requested page and its pagination totals
+     */
     public Page<CitationAssessmentRow> findAssigned(
             UUID revisorId, EvidenceStatus status, int page, int size)
     {
@@ -83,6 +93,13 @@ public class CitationAssessmentQueryRepository
         return new PageImpl<>(rows, PageRequest.of(page, size), total == null ? 0 : total);
     }
 
+    /**
+     * Finds citation assessment records matching ID.
+     *
+     * @param revisorId the authenticated revisor ID
+     * @param citationId the source citation ID
+     * @return the matching citation assessment row if present
+     */
     public Optional<CitationAssessmentRow> findAssignedById(UUID revisorId, UUID citationId)
     {
         return jdbc.query(
@@ -90,6 +107,12 @@ public class CitationAssessmentQueryRepository
                 this::mapRow, revisorId, citationId).stream().findFirst();
     }
 
+    /**
+     * Finds context for the citation assessment operation.
+     *
+     * @param citationId the source citation ID
+     * @return the matching citation assessment context if present
+     */
     public Optional<CitationAssessmentContext> findContext(UUID citationId)
     {
         String sql = """
@@ -106,6 +129,14 @@ public class CitationAssessmentQueryRepository
                 uuid(rs, "reviewer_id")), citationId).stream().findFirst();
     }
 
+    /**
+     * Maps the citation assignment and joined source fields from the database result.
+     *
+     * @param rs the rs supplied to this operation
+     * @param rowNumber the row number supplied to this operation
+     * @return the resulting citation assessment row
+     * @throws SQLException if the operation cannot be completed
+     */
     private CitationAssessmentRow mapRow(ResultSet rs, int rowNumber) throws SQLException
     {
         return new CitationAssessmentRow(
@@ -122,11 +153,27 @@ public class CitationAssessmentQueryRepository
                 uuid(rs, "assessed_by"), rs.getString("assessment_note"), instant(rs, "assessed_at"));
     }
 
+    /**
+     * Reads a UUID from the named result-set column.
+     *
+     * @param rs the rs supplied to this operation
+     * @param column the column supplied to this operation
+     * @return the identifier of the selected or created record
+     * @throws SQLException if the operation cannot be completed
+     */
     private static UUID uuid(ResultSet rs, String column) throws SQLException
     {
         return rs.getObject(column, UUID.class);
     }
 
+    /**
+     * Reads a nullable timestamp as an instant.
+     *
+     * @param rs the rs supplied to this operation
+     * @param column the column supplied to this operation
+     * @return the resulting instant
+     * @throws SQLException if the operation cannot be completed
+     */
     private static Instant instant(ResultSet rs, String column) throws SQLException
     {
         Timestamp timestamp = rs.getTimestamp(column);

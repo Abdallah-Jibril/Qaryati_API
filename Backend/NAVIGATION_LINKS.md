@@ -3,7 +3,9 @@
 Successful responses from the staff authentication and administration endpoints include a `_links` object. Each link has a relative `href` and the HTTP `method` used to follow it. These additions preserve the existing response fields and status codes. Links do not replace authorization: protected endpoints still require the correct access token and role.
 
 - `GET /api/v1/geography/governorates`: each governorate includes `villages`, a link to the published village list filtered by its ID. The response remains an array, including when it is empty.
-- `GET /api/v1/geography/villages/{id}` includes `self` and, when coordinates are available, `nearby` centered on that village by ID.
+- `GET /api/v1/geography/villages` returns `self`, `prev`, and `next` with the current name and governorate filters and pagination. Each village has a `self` link to its details.
+- `GET /api/v1/geography/villages/{id}` includes `self`, `timeline`, and, when coordinates are available, `nearby` centered on that village by ID.
+- `GET /api/v1/geography/villages/{villageId}/timeline` returns `self` and `village` to navigate between the chronological events and the village details.
 - `GET /api/v1/geography/villages/nearby` accepts either `villageId` or both `latitude` and `longitude`. A village-centered search excludes the selected village. `self`, `prev`, and `next` preserve the selected search center, radius, and page size. Each result links to its published village details. The response includes `Cache-Control: no-store`.
 - `POST /api/v1/auth/login`: an admin receives a `staffUsers` link; editors and revisors receive a `governorates` link. The credentials and token are never included in link URLs.
 - `POST /api/v1/auth/password-reset/request`: `confirm` points to the code confirmation endpoint using `POST`. The response is generic and must not be cached.
@@ -62,4 +64,17 @@ requests, bodies, expected responses and safe isolated test instructions.
 
 ## EDT-05: delete draft
 
-`DELETE /api/v1/editor/drafts/{requestId}?expectedVersion={version}` returns HTTP 204 with no body. The integrated draft assembler adds `delete` to eligible detail and list items and refreshes its version after saves and change removals. The service independently enforces ownership, never-submitted status, optimistic locking and audit preservation. See [EDT05_API_TESTING.md](EDT05_API_TESTING.md).
+`DELETE /api/v1/editor/drafts/{requestId}?expectedVersion={version}` returns HTTP 204 with an empty body and a `Link` header with relation `drafts`. The integrated draft assembler adds `delete` to eligible detail and list items and refreshes its version after saves and change removals. The service independently enforces ownership, never-submitted status, optimistic locking and audit preservation. See [EDT05_API_TESTING.md](EDT05_API_TESTING.md).
+
+## Sources, suggestions, and reviews
+
+| Successful operation | Navigation |
+| --- | --- |
+| List sources | Each source links to its details. The collection `Link` header points to itself. |
+| Get, create, or update a source | `self` points to the resource, and `sources` points to the collection. Creation also returns `Location`. |
+| Suggest a new village | `villages` opens the published catalog. |
+| Suggest a village correction | `village` opens the public record for the submitted correction. |
+| List assigned review requests | Page links preserve `page`, `size`, and `sort`. Each item links to the assigned review's details. |
+| Get an assigned review request | `self` opens the snapshot and `queue` opens the revisor's review list. |
+| List source citations for assessment | Page links preserve the evidence status and pagination. Each citation links to its detail, and its source links to the staff catalog. |
+| Get or assess a citation | `self`, `citations`, and `reviewRequest` link to the related records. `assess` points to the `PUT` action while the assigned citation is pending and disappears once a decision is saved. |

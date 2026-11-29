@@ -5,8 +5,10 @@ import java.net.URISyntaxException;
 import java.util.Locale;
 import java.util.Objects;
 
+/** Normalizes source fields and derives the URL identity used for duplicate detection. */
 public final class SourcePolicy
 {
+    /** Initializes a source policy. */
     private SourcePolicy()
     {
     }
@@ -52,6 +54,12 @@ public final class SourcePolicy
                 );
     }
 
+    /**
+     * Normalizes optional text for the source operation.
+     *
+     * @param value the value to convert or validate
+     * @return the normalize optional text value
+     */
     private static String normalizeOptionalText(String value)
     {
         if (value == null || value.isBlank())
@@ -62,6 +70,12 @@ public final class SourcePolicy
         return normalizeText(value);
     }
 
+    /**
+     * Normalizes text for the source operation.
+     *
+     * @param value the value to convert or validate
+     * @return the normalize text value
+     */
     private static String normalizeText(String value)
     {
         return value.trim()
@@ -69,6 +83,12 @@ public final class SourcePolicy
                 .toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Derives the normalized identity used to compare two source URLs.
+     *
+     * @param url the URL supplied to this operation
+     * @return the resulting URL identity
+     */
     private static UrlIdentity urlIdentity(String url)
     {
         try
@@ -98,6 +118,18 @@ public final class SourcePolicy
         }
     }
 
+    /**
+     * Normalized parts used to compare two source URLs.
+     *
+     * @param scheme the scheme supplied to this operation
+     * @param userInfo the user info supplied to this operation
+     * @param host the host supplied to this operation
+     * @param authorityWithoutParsedHost the authority without parsed host supplied to this operation
+     * @param port the port supplied to this operation
+     * @param path the path supplied to this operation
+     * @param query the query supplied to this operation
+     * @param opaqueSchemeSpecificPart the opaque scheme specific part supplied to this operation
+     */
     private record UrlIdentity(
             String scheme,
             String userInfo,

@@ -74,7 +74,9 @@ class CitationAssessmentControllerTest
     {
         when(queries.list(eq(revisor), any())).thenReturn(new CitationAssessmentPageResponse(List.of(), 0, 20, 0, 0));
         mvc.perform(get("/api/v1/revisor/source-citations").header("Authorization", bearer("REVISOR")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.size").value(20));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$._links.self.href")
+                        .value("/api/v1/revisor/source-citations?status=PENDING&page=0&size=20"));
         verify(queries).list(eq(revisor), argThat(search -> search.status().name().equals("PENDING")));
     }
 

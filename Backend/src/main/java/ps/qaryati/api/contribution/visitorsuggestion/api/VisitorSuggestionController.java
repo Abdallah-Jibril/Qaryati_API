@@ -15,16 +15,26 @@ import ps.qaryati.api.contribution.visitorsuggestion.api.dto.VillageCorrectionSu
 import ps.qaryati.api.contribution.visitorsuggestion.api.dto.SuggestionSubmittedResponse;
 import ps.qaryati.api.contribution.visitorsuggestion.application.VisitorSuggestionCommandService;
 import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionStatus;
+import ps.qaryati.api.geography.village.api.VillageController;
+import ps.qaryati.api.geography.village.api.VillageNavigation;
+import ps.qaryati.api.shared.web.ApiNavigation;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
+import java.util.Map;
 import java.util.UUID;
 
+/** Accepts anonymous village proposals and corrections for later review. */
 @RestController
 @RequestMapping("/api/v1/contribution/visitor-suggestions")
 public class VisitorSuggestionController {
 
     private final VisitorSuggestionCommandService suggestionService;
 
+    /**
+     * Creates a visitor suggestion controller with its required collaborators or values.
+     *
+     * @param suggestionService the visitor suggestion command service used by this component
+     */
     public VisitorSuggestionController(
             VisitorSuggestionCommandService suggestionService
     ) {
@@ -48,7 +58,8 @@ public class VisitorSuggestionController {
         SuggestionSubmittedResponse response =
                 new SuggestionSubmittedResponse(
                         suggestionId,
-                        SuggestionStatus.SUBMITTED
+                        SuggestionStatus.SUBMITTED,
+                        Map.of("villages", ApiNavigation.get(ApiNavigation.route(VillageController.class)))
                 );
 
         return ResponseEntity
@@ -74,7 +85,8 @@ public class VisitorSuggestionController {
         SuggestionSubmittedResponse response =
                 new SuggestionSubmittedResponse(
                         suggestionId,
-                        SuggestionStatus.SUBMITTED
+                        SuggestionStatus.SUBMITTED,
+                        Map.of("village", VillageNavigation.details(request.villageId()))
                 );
 
         return ResponseEntity

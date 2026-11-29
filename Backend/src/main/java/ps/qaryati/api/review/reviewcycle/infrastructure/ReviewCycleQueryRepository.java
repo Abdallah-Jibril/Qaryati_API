@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Persistence operations for review cycle records. */
 @Repository
 public class ReviewCycleQueryRepository
 {
@@ -63,8 +64,22 @@ public class ReviewCycleQueryRepository
 
     private final JdbcTemplate jdbc;
 
+    /**
+     * Creates a review cycle query repository with its required collaborators or values.
+     *
+     * @param jdbc the jdbc template used by this component
+     */
     public ReviewCycleQueryRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /**
+     * Finds assigned queue for the review cycle operation.
+     *
+     * @param reviewerId the assigned revisor ID
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     * @param sort the requested ordering
+     * @return the resulting queue result
+     */
     public QueueResult findAssignedQueue(UUID reviewerId, int page, int size, ReviewQueueSort sort)
     {
         Long total = jdbc.queryForObject(COUNT_ASSIGNED_QUEUE, Long.class, reviewerId);
@@ -78,6 +93,12 @@ public class ReviewCycleQueryRepository
         return new QueueResult(content, total == null ? 0 : total);
     }
 
+    /**
+     * Finds current for the review cycle operation.
+     *
+     * @param requestId the content request ID
+     * @return the matching detail row if present
+     */
     public Optional<DetailRow> findCurrent(UUID requestId)
     {
         String sql = "SELECT r.id request_id,rc.id cycle_id,rc.reviewer_id,rc.cycle_number,r.status request_status,"
@@ -95,6 +116,12 @@ public class ReviewCycleQueryRepository
                 .stream().findFirst();
     }
 
+    /**
+     * Checks whether the content request exists independently of its current review cycle.
+     *
+     * @param requestId the content request ID
+     * @return whether the stated condition holds
+     */
     public boolean requestExists(UUID requestId)
     {
         Boolean exists = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM village_content_requests WHERE id=?)",
@@ -102,7 +129,32 @@ public class ReviewCycleQueryRepository
         return Boolean.TRUE.equals(exists);
     }
 
+    /**
+     * One page of assigned reviews with their matching total.
+     *
+     * @param content the content included in this operation
+     * @param total the total supplied to this operation
+     */
     public record QueueResult(List<ReviewQueueItemResponse> content, long total) {}
+    /**
+     * Current review and stored snapshots before assignment and integrity checks.
+     *
+     * @param requestId the content request ID
+     * @param cycleId the cycle ID ID
+     * @param reviewerId the assigned revisor ID
+     * @param cycleNumber the cycle number supplied to this operation
+     * @param requestStatus the request status supplied to this operation
+     * @param cycleStatus the cycle status supplied to this operation
+     * @param requestType the request type supplied to this operation
+     * @param title the title supplied to this operation
+     * @param villageId the village ID
+     * @param villageArabicName the village arabic name supplied to this operation
+     * @param villageEnglishName the village english name supplied to this operation
+     * @param submittedAt the submitted at supplied to this operation
+     * @param contentJson the content JSON supplied to this operation
+     * @param sourceJson the source JSON supplied to this operation
+     * @param snapshotHash the snapshot hash supplied to this operation
+     */
     public record DetailRow(UUID requestId, UUID cycleId, UUID reviewerId, int cycleNumber,
                             String requestStatus, String cycleStatus, String requestType, String title,
                             UUID villageId, String villageArabicName, String villageEnglishName,

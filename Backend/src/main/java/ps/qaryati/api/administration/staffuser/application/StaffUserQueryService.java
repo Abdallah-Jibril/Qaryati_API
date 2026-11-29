@@ -17,12 +17,18 @@ import ps.qaryati.api.security.authentication.domain.StaffUser;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Reads staff user records within the caller’s applicable scope. */
 @Service
 @Transactional(readOnly = true)
 public class StaffUserQueryService
 {
     private final StaffUserSearchRepository staffUserSearchRepository;
 
+    /**
+     * Creates a staff user query service with its required collaborators or values.
+     *
+     * @param staffUserSearchRepository the staff user search repository used by this component
+     */
     public StaffUserQueryService(
             StaffUserSearchRepository staffUserSearchRepository
     )
@@ -30,6 +36,12 @@ public class StaffUserQueryService
         this.staffUserSearchRepository = staffUserSearchRepository;
     }
 
+    /**
+     * Returns a page of staff accounts matching the administrator’s filters.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resulting staff user page response
+     */
     public StaffUserPageResponse searchStaffUsers(
             StaffUserSearchRequest request
     )
@@ -58,6 +70,12 @@ public class StaffUserQueryService
         return StaffUserMapper.toPageResponse(staffUsers);
     }
 
+    /**
+     * Returns the staff user details for the staff user.
+     *
+     * @param userId the target staff account ID
+     * @return the resulting staff user details response
+     */
     public StaffUserDetailsResponse getStaffUserDetails(UUID userId)
     {
         Objects.requireNonNull(userId, "userId must not be null");

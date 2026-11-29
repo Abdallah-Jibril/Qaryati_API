@@ -24,6 +24,13 @@ public class DraftHypermediaAssembler
     private final ObjectMapper json;
     private final DraftLinkPolicy policy;
 
+    /**
+     * Adds action links permitted by the current draft version and ownership to the detail response.
+     *
+     * @param owner the editor who owns the request
+     * @param draft the draft supplied to this operation
+     * @return the resulting object node
+     */
     public ObjectNode draft(UUID owner, VillageDraftResponse draft)
     {
         ObjectNode result = json.valueToTree(draft);
@@ -44,6 +51,14 @@ public class DraftHypermediaAssembler
         return result;
     }
 
+    /**
+     * Adds navigation for the current page and eligible editor actions for each returned draft.
+     *
+     * @param owner the editor who owns the request
+     * @param page the zero-based page index
+     * @param search the filters and pagination selected by the caller
+     * @return the resulting object node
+     */
     public ObjectNode page(UUID owner, VillageDraftPageResponse page, VillageDraftSearchRequest search)
     {
         ObjectNode result = json.valueToTree(page);
@@ -67,6 +82,25 @@ public class DraftHypermediaAssembler
         return result;
     }
 
+    /**
+     * Builds the drafts link used by the draft hypermedia response.
+     *
+     * @return the applicable relative navigation link or links
+     */
+    static ApiLink draftsLink()
+    {
+        return new ApiLink(path(DRAFTS).build().toUriString(), "GET");
+    }
+
+    /**
+     * Builds navigation links for the draft hypermedia response.
+     *
+     * @param requestId the content request ID
+     * @param villageId the village ID
+     * @param version the record version used for optimistic concurrency
+     * @param access the access supplied to this operation
+     * @return the resulting object node
+     */
     private ObjectNode links(UUID requestId, UUID villageId, long version, Access access)
     {
         ObjectNode links = json.createObjectNode();
@@ -86,17 +120,39 @@ public class DraftHypermediaAssembler
         return links;
     }
 
+    /**
+     * Adds a named navigation link to a JSON response object.
+     *
+     * @param links the links supplied to this operation
+     * @param relation the relation supplied to this operation
+     * @param href the relative path and optional query parameters for the link
+     * @param method the HTTP method for the link
+     */
     private void link(ObjectNode links, String relation, String href, String method)
     {
         links.set(relation, json.valueToTree(new ApiLink(href, method)));
     }
 
+    /**
+     * Builds a relative API route including the current servlet context path.
+     *
+     * @param path the path supplied to this operation
+     * @return the resulting uri components builder
+     */
     private static UriComponentsBuilder path(String path)
     {
         String contextPath = ServletUriComponentsBuilder.fromCurrentContextPath().build().getPath();
         return UriComponentsBuilder.fromPath(Objects.requireNonNullElse(contextPath, "")).path(path);
     }
 
+    /**
+     * Builds the page URL used by the draft hypermedia response.
+     *
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     * @param search the filters and pagination selected by the caller
+     * @return the page URL value
+     */
     private static String pageUrl(int page, int size, VillageDraftSearchRequest search)
     {
         var uri = path(DRAFTS).queryParam("page", page).queryParam("size", size);

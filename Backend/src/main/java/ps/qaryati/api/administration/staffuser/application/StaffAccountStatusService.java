@@ -14,12 +14,19 @@ import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository
 import java.util.Map;
 import java.util.UUID;
 
+/** Applies the workflow rules for staff account status. */
 @Service
 public class StaffAccountStatusService
 {
     private final StaffUserRepository staffUserRepository;
     private final AuditLogWriter auditLogWriter;
 
+    /**
+     * Creates a staff account status service with its required collaborators or values.
+     *
+     * @param staffUserRepository the staff user repository used by this component
+     * @param auditLogWriter the audit log writer used by this component
+     */
     public StaffAccountStatusService(
             StaffUserRepository staffUserRepository,
             AuditLogWriter auditLogWriter
@@ -29,6 +36,15 @@ public class StaffAccountStatusService
         this.auditLogWriter = auditLogWriter;
     }
 
+    /**
+     * Updates the status with the supplied values.
+     *
+     * @param adminId the administrator who initiated the operation
+     * @param userId the target staff account ID
+     * @param status the status used for validation or filtering
+     * @param correlationId the correlation identifier for tracing the request
+     * @return the resulting staff user details response
+     */
     @Transactional
     public StaffUserDetailsResponse updateStatus(
             UUID adminId,

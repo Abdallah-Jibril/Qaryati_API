@@ -271,7 +271,8 @@ class EditorVillageDraftControllerTest
     {
         String url = "/api/v1/editor/drafts/" + request;
         mvc.perform(delete(url + "?expectedVersion=0").header("Authorization", bearer("EDITOR")))
-                .andExpect(status().isNoContent()).andExpect(content().string(""));
+                .andExpect(status().isNoContent()).andExpect(content().string(""))
+                .andExpect(header().string("Link", "</api/v1/editor/drafts>; rel=\"drafts\""));
         verify(commands).deleteDraft(eq(owner), eq(request), eq(0L), anyString());
         mvc.perform(delete(url).header("Authorization", bearer("EDITOR"))).andExpect(status().isBadRequest());
         mvc.perform(delete(url + "?expectedVersion=x").header("Authorization", bearer("EDITOR")))

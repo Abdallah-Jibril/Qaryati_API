@@ -11,6 +11,7 @@ import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository
 import java.util.Optional;
 import java.util.UUID;
 
+/** Checks the token version against the current staff account to reject revoked tokens. */
 @Component
 public class JwtTokenVersionValidator implements OAuth2TokenValidator<Jwt>
 {
@@ -22,11 +23,22 @@ public class JwtTokenVersionValidator implements OAuth2TokenValidator<Jwt>
 
     private final StaffUserRepository staffUserRepository;
 
+    /**
+     * Creates a JWT token version validator with its required collaborators or values.
+     *
+     * @param staffUserRepository the staff user repository used by this component
+     */
     public JwtTokenVersionValidator(StaffUserRepository staffUserRepository)
     {
         this.staffUserRepository = staffUserRepository;
     }
 
+    /**
+     * Checks the input against the JWT token version rules.
+     *
+     * @param jwt the authenticated staff token
+     * @return the resulting o auth2 token validator result
+     */
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt)
     {

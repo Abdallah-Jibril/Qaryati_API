@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+/** Validates and applies staff user changes in the application transaction. */
 @Service
 public class StaffUserCommandService
 {
@@ -29,6 +30,14 @@ public class StaffUserCommandService
     private final PasswordSetupService passwordSetupService;
     private final AuditLogWriter audit;
 
+    /**
+     * Creates a staff user command service with its required collaborators or values.
+     *
+     * @param staffUserSearchRepository the staff user search repository used by this component
+     * @param passwordEncoder the password encoder used by this component
+     * @param passwordSetupService the password setup service used by this component
+     * @param audit the audit log writer used by this component
+     */
     public StaffUserCommandService(
             StaffUserSearchRepository staffUserSearchRepository,
             PasswordEncoder passwordEncoder,
@@ -42,6 +51,14 @@ public class StaffUserCommandService
         this.audit = audit;
     }
 
+    /**
+     * Creates a staff user for the staff user workflow.
+     *
+     * @param adminId the administrator who initiated the operation
+     * @param request the request values validated before applying the operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @return the resulting staff user created response
+     */
     @Transactional
     public StaffUserCreatedResponse createStaffUser(
             UUID adminId,
@@ -80,6 +97,11 @@ public class StaffUserCommandService
         return StaffUserMapper.toCreatedResponse(savedStaffUser);
     }
 
+    /**
+     * Generates a random password for the staff user workflow.
+     *
+     * @return the generate random password value
+     */
     private String generateRandomPassword()
     {
         byte[] randomBytes = new byte[32];

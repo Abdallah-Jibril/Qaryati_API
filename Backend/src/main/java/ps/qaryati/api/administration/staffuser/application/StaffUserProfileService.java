@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/** Applies the workflow rules for staff user profile. */
 @Service
 public class StaffUserProfileService
 {
@@ -25,6 +26,13 @@ public class StaffUserProfileService
     private final PasswordResetCodeRepository resetCodes;
     private final AuditLogWriter auditLogWriter;
 
+    /**
+     * Creates a staff user profile service with its required collaborators or values.
+     *
+     * @param staffUsers the staff user repository used by this component
+     * @param resetCodes the password reset code repository used by this component
+     * @param auditLogWriter the audit log writer used by this component
+     */
     public StaffUserProfileService(
             StaffUserRepository staffUsers,
             PasswordResetCodeRepository resetCodes,
@@ -36,6 +44,15 @@ public class StaffUserProfileService
         this.auditLogWriter = auditLogWriter;
     }
 
+    /**
+     * Updates the profile with the supplied values.
+     *
+     * @param adminId the administrator who initiated the operation
+     * @param userId the target staff account ID
+     * @param request the request values validated before applying the operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @return the resulting staff user updated response
+     */
     @Transactional
     public StaffUserUpdatedResponse updateProfile(
             UUID adminId,

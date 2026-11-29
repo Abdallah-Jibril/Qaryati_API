@@ -11,6 +11,7 @@ import tools.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
 
+/** Reads published baseline values used to validate draft edits. */
 @Component
 @RequiredArgsConstructor
 public class VillageTargetReader
@@ -27,6 +28,12 @@ public class VillageTargetReader
     private final ContentChangeValidator validator;
     private final EntityManager entityManager;
 
+    /**
+     * Requires editable village before continuing the village target reader operation.
+     *
+     * @param id the identifier of the requested record
+     * @return the resulting village
+     */
     public Village requireEditableVillage(UUID id)
     {
         Village village = villages.findById(id).orElseThrow(DraftException::notFound);
@@ -38,6 +45,14 @@ public class VillageTargetReader
         return village;
     }
 
+    /**
+     * Reads the published baseline for the target of a proposed change.
+     *
+     * @param type the type supplied to this operation
+     * @param id the identifier of the requested record
+     * @param villageId the village ID
+     * @return the resulting object node
+     */
     public ObjectNode read(TargetType type, UUID id, UUID villageId)
     {
         Object entity = switch (type)
@@ -58,6 +73,13 @@ public class VillageTargetReader
         return content;
     }
 
+    /**
+     * Checks whether the addressed record belongs to the village.
+     *
+     * @param type the type supplied to this operation
+     * @param id the identifier of the requested record
+     * @return whether the stated condition holds
+     */
     public boolean targetExists(TargetType type, UUID id)
     {
         Class<?> entity = switch (type)
@@ -74,6 +96,12 @@ public class VillageTargetReader
         return entityManager.find(entity, id) != null;
     }
 
+    /**
+     * Checks whether the supplied governorate ID exists.
+     *
+     * @param id the identifier of the requested record
+     * @return whether the stated condition holds
+     */
     public boolean governorateExists(UUID id)
     {
         return entityManager.find(ps.qaryati.api.geography.governorate.domain.Governorate.class, id) != null;

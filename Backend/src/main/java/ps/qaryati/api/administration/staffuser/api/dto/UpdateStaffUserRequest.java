@@ -6,6 +6,12 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Validated input for update staff user.
+ *
+ * @param fullName the full name supplied to this operation
+ * @param email the email supplied to this operation
+ */
 public record UpdateStaffUserRequest(
 
         @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "Full name must not be blank.")
@@ -17,6 +23,11 @@ public record UpdateStaffUserRequest(
         String email
 )
 {
+    /**
+     * Checks whether update provided applies to the update staff user.
+     *
+     * @return whether the stated condition holds
+     */
     @JsonIgnore
     @AssertTrue(message = "Provide a full name or an email address to update.")
     public boolean isUpdateProvided()

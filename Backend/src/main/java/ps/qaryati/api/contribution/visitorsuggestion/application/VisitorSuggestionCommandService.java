@@ -16,6 +16,7 @@ import ps.qaryati.api.geography.village.infrastructure.VillageRepository;
 
 import java.util.UUID;
 
+/** Validates and applies visitor suggestion changes in the application transaction. */
 @Service
 public class VisitorSuggestionCommandService {
 
@@ -24,6 +25,14 @@ public class VisitorSuggestionCommandService {
     private final VillageRepository villageRepository;
     private final VisitorSuggestionAuditRepository auditRepository;
 
+    /**
+     * Creates a visitor suggestion command service with its required collaborators or values.
+     *
+     * @param suggestionRepository the visitor suggestion repository used by this component
+     * @param governorateRepository the governorate repository used by this component
+     * @param villageRepository the village repository used by this component
+     * @param auditRepository the visitor suggestion audit repository used by this component
+     */
     public VisitorSuggestionCommandService(
             VisitorSuggestionRepository suggestionRepository,
             GovernorateRepository governorateRepository,

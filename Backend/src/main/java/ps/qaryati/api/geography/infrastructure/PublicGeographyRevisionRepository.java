@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Builds cache revisions from the same visible fields and database snapshot used by the public reads. */
 @Repository
 @RequiredArgsConstructor
 public class PublicGeographyRevisionRepository
@@ -32,6 +33,11 @@ public class PublicGeographyRevisionRepository
     private final EntityManager entityManager;
     private final VillageRepository villages;
 
+    /**
+     * Computes a fingerprint of the current governorate catalog.
+     *
+     * @return the governorates revision value
+     */
     public String governoratesRevision()
     {
         var rows = revisionsOf(Governorate.class, ID, "code", ARABIC_NAME, ENGLISH_NAME);
@@ -39,6 +45,12 @@ public class PublicGeographyRevisionRepository
         return String.join(",", entityManager.createQuery(rows.query()).getResultList());
     }
 
+    /**
+     * Computes a fingerprint of the ordered first page and the total published village count.
+     *
+     * @param pageSize the maximum number of items per page
+     * @return the published village page revision value
+     */
     public String publishedVillagePageRevision(int pageSize)
     {
         var rows = revisionsOf(Village.class, ID, ARABIC_NAME, ENGLISH_NAME, GOVERNORATE_ID);
@@ -48,6 +60,12 @@ public class PublicGeographyRevisionRepository
         return villages.countByStatus(PUBLISHED) + ":" + String.join(",", page);
     }
 
+    /**
+     * Computes a fingerprint of the public detail fields for a published village.
+     *
+     * @param villageId the village ID
+     * @return the matching published village revision if present
+     */
     public Optional<PublishedVillageRevision> findPublishedVillageRevision(UUID villageId)
     {
         var row = revisionsOf(Village.class, ID, GOVERNORATE_ID, ARABIC_NAME, ENGLISH_NAME, "latitude", "longitude",
@@ -58,6 +76,12 @@ public class PublicGeographyRevisionRepository
         return Optional.ofNullable(revision).map(value -> new PublishedVillageRevision(villageId, value));
     }
 
+    /**
+     * Computes a fingerprint of the historical events only when the village is published.
+     *
+     * @param villageId the village ID
+     * @return the matching published village revision if present
+     */
     public Optional<PublishedVillageRevision> findPublishedTimelineRevision(UUID villageId)
     {
         if (!villages.existsByIdAndStatus(villageId, PUBLISHED))
@@ -71,6 +95,14 @@ public class PublicGeographyRevisionRepository
         return Optional.of(new PublishedVillageRevision(villageId, revision));
     }
 
+    /**
+     * Builds a Criteria projection of a hash computed from the public fields of a record.
+     *
+     * @param <T> the value type used by this declaration
+     * @param entity the entity supplied to this operation
+     * @param fields the fields supplied to this operation
+     * @return the resulting revision query
+     */
     private <T> RevisionQuery<T> revisionsOf(Class<T> entity, String... fields)
     {
         var criteria = entityManager.getCriteriaBuilder();
@@ -85,18 +117,45 @@ public class PublicGeographyRevisionRepository
         return new RevisionQuery<>(criteria, query, row);
     }
 
+    /**
+     * Criteria query that computes an ordered fingerprint from visible geography fields.
+     *
+     * @param <T> the value type used by this declaration
+     * @param criteria the criteria builder used by this component
+     * @param query the query supplied to this operation
+     * @param row the database row to read
+     */
     private record RevisionQuery<T>(CriteriaBuilder criteria, CriteriaQuery<String> query, Root<T> row)
     {
+        /**
+         * Builds an ascending sort expression for a fingerprint query field.
+         *
+         * @param attribute the attribute supplied to this operation
+         * @return the resulting order
+         */
         Order ascending(String attribute)
         {
             return criteria.asc(row.get(attribute));
         }
 
+        /**
+         * Builds an equality predicate on a fingerprint query field.
+         *
+         * @param attribute the attribute supplied to this operation
+         * @param value the value to convert or validate
+         * @return the resulting predicate
+         */
         Predicate equalTo(String attribute, Object value)
         {
             return criteria.equal(row.get(attribute), value);
         }
     }
 
+    /**
+     * Village identity and content fingerprint used as the public cache key.
+     *
+     * @param villageId the village ID
+     * @param revision the revision supplied to this operation
+     */
     public record PublishedVillageRevision(UUID villageId, String revision) {}
 }

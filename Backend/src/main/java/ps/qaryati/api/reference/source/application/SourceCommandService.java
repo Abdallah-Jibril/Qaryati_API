@@ -14,17 +14,29 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Validates and applies source changes in the application transaction. */
 @Service
 @Transactional
 public class SourceCommandService
 {
     private final SourceRepository sourceRepository;
 
+    /**
+     * Creates a source command service with its required collaborators or values.
+     *
+     * @param sourceRepository the source repository used by this component
+     */
     public SourceCommandService(SourceRepository sourceRepository)
     {
         this.sourceRepository = sourceRepository;
     }
 
+    /**
+     * Creates a source for the source workflow.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resulting source detail response
+     */
     public SourceDetailResponse createSource(CreateSourceRequest request)
     {
         Objects.requireNonNull(request, "request must not be null");
@@ -38,6 +50,13 @@ public class SourceCommandService
         return SourceMapper.toDetail(sourceRepository.saveAndFlush(source));
     }
 
+    /**
+     * Updates the source with the supplied values.
+     *
+     * @param sourceId the catalog source ID
+     * @param request the request values validated before applying the operation
+     * @return the resulting source detail response
+     */
     public SourceDetailResponse updateSource(
             UUID sourceId,
             UpdateSourceRequest request
@@ -72,6 +91,12 @@ public class SourceCommandService
         return SourceMapper.toDetail(sourceRepository.saveAndFlush(source));
     }
 
+    /**
+     * Rejects a duplicate source based on normalized identifying fields.
+     *
+     * @param proposedSource the proposed source supplied to this operation
+     * @param candidates the candidates included in this operation
+     */
     private static void rejectDuplicate(
             Source proposedSource,
             List<Source> candidates
@@ -86,6 +111,12 @@ public class SourceCommandService
         }
     }
 
+    /**
+     * Constructs a normalized source catalog entry from the request.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resulting source
+     */
     private static Source sourceFrom(CreateSourceRequest request)
     {
         return new Source(new SourceDetails(
@@ -100,6 +131,12 @@ public class SourceCommandService
         ));
     }
 
+    /**
+     * Constructs a normalized source catalog entry from the request.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resulting source
+     */
     private static Source sourceFrom(UpdateSourceRequest request)
     {
         return new Source(new SourceDetails(

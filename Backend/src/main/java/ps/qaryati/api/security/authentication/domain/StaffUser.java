@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Staff account identity, role, login state, and token version. */
 @Getter
 @Entity
 @Table(name = "staff_users")
@@ -67,6 +68,15 @@ public class StaffUser extends BaseEntity
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    /**
+     * Creates a staff user with its required collaborators or values.
+     *
+     * @param createdByAdminId the created by admin ID ID
+     * @param fullName the full name supplied to this operation
+     * @param email the email supplied to this operation
+     * @param passwordHash the password hash supplied to this operation
+     * @param role the role supplied to this operation
+     */
     public StaffUser(
             UUID createdByAdminId,
             String fullName,
@@ -93,12 +103,26 @@ public class StaffUser extends BaseEntity
         this.tokenVersion = 0;
     }
 
+    /**
+     * Normalizes email for the staff user operation.
+     *
+     * @param email the email supplied to this operation
+     * @return the normalize email value
+     */
     private static String normalizeEmail(String email)
     {
         return requireText(email, "email", 100)
                 .toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Requires text before continuing the staff user operation.
+     *
+     * @param value the value to convert or validate
+     * @param fieldName the field name supplied to this operation
+     * @param maximumLength the maximum length supplied to this operation
+     * @return the require text value
+     */
     private static String requireText(
             String value,
             String fieldName,
@@ -126,16 +150,32 @@ public class StaffUser extends BaseEntity
         return normalizedValue;
     }
 
+    /**
+     * Checks whether active applies to the staff user.
+     *
+     * @return whether the stated condition holds
+     */
     public boolean isActive()
     {
         return accountStatus == AccountStatus.ACTIVE;
     }
 
+    /**
+     * Checks whether locked applies to the staff user.
+     *
+     * @return whether the stated condition holds
+     */
     public boolean isLocked()
     {
         return accountLocked;
     }
 
+    /**
+     * Updates the profile with the supplied values.
+     *
+     * @param fullName the full name supplied to this operation
+     * @param email the email supplied to this operation
+     */
     public void updateProfile(String fullName, String email)
     {
         if (fullName != null)
@@ -148,6 +188,12 @@ public class StaffUser extends BaseEntity
         }
     }
 
+    /**
+     * Sets the new administrative account state.
+     *
+     * @param status the status used for validation or filtering
+     * @return whether the stated condition holds
+     */
     public boolean changeAccountStatus(AccountStatus status)
     {
         Objects.requireNonNull(status, "status must not be null");
@@ -161,12 +207,23 @@ public class StaffUser extends BaseEntity
         return true;
     }
 
+    /**
+     * Sets the account’s new staff role.
+     *
+     * @param role the role supplied to this operation
+     */
     public void changeRole(StaffRole role)
     {
         this.role = Objects.requireNonNull(role, "role must not be null");
         this.tokenVersion++;
     }
 
+    /**
+     * Stores the encoded password, resets lockout state, and advances the token version.
+     *
+     * @param encodedPassword the hashed password to store
+     * @param now the time used for expiry and state checks
+     */
     public void setNewPassword(String encodedPassword, Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);
@@ -182,6 +239,7 @@ public class StaffUser extends BaseEntity
         clearSecurityLock();
     }
 
+    /** Clears the login lock and resets the failed-attempt count. */
     public void clearSecurityLock()
     {
         this.accountLocked = false;
@@ -189,6 +247,11 @@ public class StaffUser extends BaseEntity
         this.failedLoginAttempts = 0;
     }
 
+    /**
+     * Records failed login for the staff user.
+     *
+     * @param now the time used for expiry and state checks
+     */
     public void recordFailedLogin(Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);
@@ -207,6 +270,11 @@ public class StaffUser extends BaseEntity
         }
     }
 
+    /**
+     * Records successful login for the staff user.
+     *
+     * @param now the time used for expiry and state checks
+     */
     public void recordSuccessfulLogin(Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);

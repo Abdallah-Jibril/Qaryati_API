@@ -12,6 +12,17 @@ import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionSourceType
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Validated input for village correction suggestion.
+ *
+ * @param villageId the village ID
+ * @param fieldName the field name supplied to this operation
+ * @param proposedValue the proposed value supplied to this operation
+ * @param sourceType the source type supplied to this operation
+ * @param sourceValue the source value supplied to this operation
+ * @param sourceTitle the source title supplied to this operation
+ * @param explanation the explanation supplied to this operation
+ */
 public record VillageCorrectionSuggestionRequest(
 
         @NotNull
@@ -41,6 +52,11 @@ public record VillageCorrectionSuggestionRequest(
 
 ) {
 
+        /**
+         * Checks whether proposed value valid applies to the village correction suggestion.
+         *
+         * @return whether the stated condition holds
+         */
         @AssertTrue(message = "Invalid correction value")
         public boolean isProposedValueValid() {
 

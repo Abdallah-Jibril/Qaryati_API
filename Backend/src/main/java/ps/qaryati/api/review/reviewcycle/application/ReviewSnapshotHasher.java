@@ -13,16 +13,29 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
 
+/** Canonicalizes snapshot JSON and computes its SHA-256 hash. */
 @Component
 public class ReviewSnapshotHasher
 {
     private final ObjectMapper objectMapper;
 
+    /**
+     * Creates a review snapshot hasher from the supplied values.
+     *
+     * @param objectMapper the object mapper used by this component
+     */
     public ReviewSnapshotHasher(ObjectMapper objectMapper)
     {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Checks whether the review snapshot has h.
+     *
+     * @param content the content supplied to this operation
+     * @param sources the sources supplied to this operation
+     * @return the hash value
+     */
     public String hash(ContentSnapshot content, SourceSnapshot sources)
     {
         ObjectNode envelope = objectMapper.createObjectNode();
@@ -39,6 +52,12 @@ public class ReviewSnapshotHasher
         }
     }
 
+    /**
+     * Serializes snapshot JSON into the stable form used by its digest.
+     *
+     * @param value the value to convert or validate
+     * @return the canonical JSON value
+     */
     public String canonicalJson(JsonNode value)
     {
         try
@@ -51,6 +70,12 @@ public class ReviewSnapshotHasher
         }
     }
 
+    /**
+     * Normalizes the order of JSON object keys before hashing.
+     *
+     * @param value the value to convert or validate
+     * @return the resulting JSON node
+     */
     private JsonNode canonicalize(JsonNode value)
     {
         if (value.isObject())

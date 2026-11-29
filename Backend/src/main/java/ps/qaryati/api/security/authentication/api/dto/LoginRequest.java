@@ -4,6 +4,12 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Validated input for login.
+ *
+ * @param email the email supplied to this operation
+ * @param password the password supplied by the caller
+ */
 public record LoginRequest(
         @NotBlank(message = "Email is required.")
         @Email(message = "Email must be a valid email address.")

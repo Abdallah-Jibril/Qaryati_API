@@ -16,8 +16,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueueItemResponse;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueuePageResponse;
 import ps.qaryati.api.review.reviewcycle.api.dto.ReviewQueueSort;
+import ps.qaryati.api.review.reviewcycle.api.dto.ReviewRequestDetailResponse;
 import ps.qaryati.api.review.reviewcycle.application.ReviewCycleException;
 import ps.qaryati.api.review.reviewcycle.application.ReviewCycleQueryService;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
@@ -107,7 +109,9 @@ class RevisorReviewQueueControllerTest
                 .thenReturn(new ReviewQueuePageResponse(List.of(), 0, 20, 0, 0, ReviewQueueSort.OLDEST));
         mvc.perform(get("/api/v1/revisor/review-requests?sort=OLDEST")
                         .header("Authorization", bearer("REVISOR")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.sort").value("OLDEST"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sort").value("OLDEST"))
+                .andExpect(jsonPath("$._links.self.href")
+                        .value("/api/v1/revisor/review-requests?page=0&size=20&sort=OLDEST"));
         verify(service).queue(reviewer, 0, 20, ReviewQueueSort.OLDEST);
     }
 
@@ -127,5 +131,31 @@ class RevisorReviewQueueControllerTest
         mvc.perform(get("/api/v1/revisor/review-requests/not-a-uuid")
                         .header("Authorization", bearer("REVISOR")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+    }
+
+    @Test void linksTheAssignedQueueAndItsDetailInBothDirections() throws Exception
+    {
+        UUID cycleId = UUID.randomUUID();
+        UUID villageId = UUID.randomUUID();
+        Instant submittedAt = Instant.parse("2026-11-29T10:00:00Z");
+        String base = "/api/v1/revisor/review-requests";
+        var item = new ReviewQueueItemResponse(request, cycleId, 1, villageId, "بيتا", "Beita",
+                "UPDATE_VILLAGE", "Village history", submittedAt);
+        when(service.queue(reviewer, 1, 1, ReviewQueueSort.NEWEST))
+                .thenReturn(new ReviewQueuePageResponse(List.of(item), 1, 1, 3, 3, ReviewQueueSort.NEWEST));
+        when(service.detail(reviewer, request)).thenReturn(new ReviewRequestDetailResponse(request, cycleId, 1,
+                "PENDING_REVIEW", "IN_REVIEW", item.requestType(), item.title(),
+                new ReviewRequestDetailResponse.VillageSummary(villageId, "بيتا", "Beita"), submittedAt,
+                "example-snapshot-hash", null, null));
+
+        mvc.perform(get(base).param("page", "1").param("size", "1").header("Authorization", bearer("REVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0]._links.self.href").value(base + "/" + request))
+                .andExpect(jsonPath("$._links.prev.href").value(base + "?page=0&size=1&sort=NEWEST"))
+                .andExpect(jsonPath("$._links.next.href").value(base + "?page=2&size=1&sort=NEWEST"));
+        mvc.perform(get(base + "/{requestId}", request).header("Authorization", bearer("REVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.self.href").value(base + "/" + request))
+                .andExpect(jsonPath("$._links.queue.href").value(base));
     }
 }

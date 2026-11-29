@@ -9,16 +9,54 @@ import java.util.*;
 /** Read-only, batched eligibility snapshot for EDT-04 hypermedia. */
 public interface DraftLinkAvailabilityRepository extends Repository<VillageContentRequest, UUID>
 {
+    /** Read projection of the state required to build editor links. */
     interface Availability
     {
+        /**
+         * Returns the request ID for the availability.
+         *
+         * @return the identifier of the selected or created record
+         */
         UUID getRequestId();
+        /**
+         * Returns the village ID for the availability.
+         *
+         * @return the identifier of the selected or created record
+         */
         UUID getVillageId();
+        /**
+         * Returns the version for the availability.
+         *
+         * @return the computed numeric value
+         */
         long getVersion();
+        /**
+         * Returns the village status for the availability.
+         *
+         * @return the village status value
+         */
         String getVillageStatus();
+        /**
+         * Returns the applied change ID for the availability.
+         *
+         * @return the identifier of the selected or created record
+         */
         UUID getAppliedChangeId();
+        /**
+         * Returns the deletable for the availability.
+         *
+         * @return whether the stated condition holds
+         */
         Boolean getDeletable();
     }
 
+    /**
+     * Finds available for the draft link availability operation.
+     *
+     * @param owner the editor who owns the request
+     * @param ids the IDs included in this operation
+     * @return the matching results in response order
+     */
     @Query(value = """
             select r.id as "requestId", r.village_id as "villageId", r.version as "version",
                    v.status as "villageStatus", c.id as "appliedChangeId",

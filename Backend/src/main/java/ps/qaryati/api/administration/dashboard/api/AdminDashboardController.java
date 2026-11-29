@@ -18,6 +18,7 @@ import ps.qaryati.api.shared.web.ApiLink;
 
 import java.util.Map;
 
+/** Returns the administrator's activity counters with links to the corresponding filtered queues. */
 @RestController
 @RequestMapping(value = "/api/v1/admin/dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AdminDashboardController
@@ -32,11 +33,21 @@ public class AdminDashboardController
 
     private final AdminDashboardService dashboard;
 
+    /**
+     * Creates an admin dashboard controller with its required collaborators or values.
+     *
+     * @param dashboard the admin dashboard service used by this component
+     */
     public AdminDashboardController(AdminDashboardService dashboard)
     {
         this.dashboard = dashboard;
     }
 
+    /**
+     * Returns dashboard counters and links to filtered lists for the administrator.
+     *
+     * @return the HTTP response with its status, headers, and response body
+     */
     @GetMapping
     public ResponseEntity<AdminDashboardResponse> getDashboard()
     {
@@ -48,11 +59,23 @@ public class AdminDashboardController
                 ));
     }
 
+    /**
+     * Builds the route used by the admin dashboard response.
+     *
+     * @param controller the controller supplied to this operation
+     * @return the resulting uri components builder
+     */
     private static UriComponentsBuilder route(Class<?> controller)
     {
         return MvcUriComponentsBuilder.fromController(UriComponentsBuilder.newInstance(), controller);
     }
 
+    /**
+     * Returns the link for the admin dashboard.
+     *
+     * @param route the uri components builder used by this component
+     * @return the applicable relative navigation link or links
+     */
     private static ApiLink getLink(UriComponentsBuilder route)
     {
         return new ApiLink(route.build().toUriString(), "GET");

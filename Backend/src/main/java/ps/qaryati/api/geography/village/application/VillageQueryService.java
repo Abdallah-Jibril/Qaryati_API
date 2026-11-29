@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Resolves public village reads using published rows. A page revision and its content share one database snapshot. */
 @Service
 @Transactional(readOnly = true)
 public class VillageQueryService {
@@ -54,6 +55,13 @@ public class VillageQueryService {
             .expireAfterWrite(Duration.ofMinutes(5))
             .build();
 
+    /**
+     * Creates a village query service with its required collaborators or values.
+     *
+     * @param villageRepository the village repository used by this component
+     * @param villageNames the village name repository used by this component
+     * @param revisions the public geography revision repository used by this component
+     */
     public VillageQueryService(VillageRepository villageRepository, VillageNameRepository villageNames,
                                PublicGeographyRevisionRepository revisions) {
         this.villageRepository = villageRepository;
@@ -65,6 +73,11 @@ public class VillageQueryService {
     // 1. List All Published Villages
     // =========================================================
 
+    /**
+     * Returns the list published villages for this village.
+     *
+     * @return the matching results in response order
+     */
     public List<VillageSummaryResponse> listPublishedVillages() {
 
         return villageRepository
@@ -79,6 +92,15 @@ public class VillageQueryService {
     // PR #8
     // =========================================================
 
+    /**
+     * Reads a published catalog page or ranks the villages matching a normalized name search.
+     *
+     * @param name the name used for lookup or display
+     * @param governorateId the governorate ID used to scope the operation
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     * @return the requested page and its pagination totals
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<VillageSummaryResponse> searchPublishedVillages(
             String name,
@@ -128,6 +150,12 @@ public class VillageQueryService {
     // PR #10
     // =========================================================
 
+    /**
+     * Reads published details and reuses a cached response while the visible fields match.
+     *
+     * @param id the identifier of the requested record
+     * @return the resulting village details response
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VillageDetailsResponse getPublishedVillageById(UUID id) {
         PublishedVillageRevision revision = revisions.findPublishedVillageRevision(id)
@@ -135,16 +163,33 @@ public class VillageQueryService {
         return detailsCache.get(revision, version -> VillageMapper.toDetails(requirePublishedVillage(version.villageId())));
     }
 
+    /**
+     * Requires published village before continuing the village operation.
+     *
+     * @param id the identifier of the requested record
+     * @return the resulting village
+     */
     private Village requirePublishedVillage(UUID id) {
         return villageRepository
                 .findByIdAndStatus(id, PUBLISHED_STATUS)
                 .orElseThrow(VillageQueryService::villageNotFound);
     }
 
+    /**
+     * Returns the village not found for this village.
+     *
+     * @return the resulting response status exception
+     */
     private static ResponseStatusException villageNotFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Village not found");
     }
 
+    /**
+     * Finds nearby villages for the village operation.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the requested page and its pagination totals
+     */
     public Page<NearbyVillage> findNearbyVillages(NearbyVillageRequest request) {
         Coordinates center = searchCenter(request);
         double radiusKm = request.radiusKm().doubleValue();
@@ -168,6 +213,12 @@ public class VillageQueryService {
         return new PageImpl<>(matches.subList(start, end), pageable, matches.size());
     }
 
+    /**
+     * Resolves a coordinate pair or the location of a published starting village.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resulting coordinates
+     */
     private Coordinates searchCenter(NearbyVillageRequest request) {
         if (request.villageId() == null) {
             return new Coordinates(request.latitude().doubleValue(), request.longitude().doubleValue());
@@ -179,6 +230,13 @@ public class VillageQueryService {
         return new Coordinates(village.getLatitude().doubleValue(), village.getLongitude().doubleValue());
     }
 
+    /**
+     * Calculates the straight-line distance in kilometers using the haversine formula.
+     *
+     * @param center the center supplied to this operation
+     * @param village the village supplied to this operation
+     * @return the resulting double
+     */
     private static double distanceKm(Coordinates center, Village village) {
         double originLatitude = Math.toRadians(center.latitude());
         double targetLatitude = Math.toRadians(village.getLatitude().doubleValue());
@@ -189,9 +247,21 @@ public class VillageQueryService {
         return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(Math.min(1, haversine)));
     }
 
+    /**
+     * Published village paired with its distance from the search center.
+     *
+     * @param village the village supplied to this operation
+     * @param distanceKm the distance kilometers supplied to this operation
+     */
     public record NearbyVillage(Village village, double distanceKm) {
     }
 
+    /**
+     * Latitude and longitude of the selected search center.
+     *
+     * @param latitude the latitude in decimal degrees
+     * @param longitude the longitude in decimal degrees
+     */
     private record Coordinates(double latitude, double longitude) {
     }
 }

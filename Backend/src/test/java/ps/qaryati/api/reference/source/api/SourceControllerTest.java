@@ -92,6 +92,7 @@ class SourceControllerTest
                                 .header(CorrelationIdFilter.HEADER_NAME, "source-list-test")
                 )
                 .andExpect(status().isOk())
+                .andExpect(header().string("Link", "<" + ENDPOINT + ">; rel=\"self\""))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(header().string(
                         CorrelationIdFilter.HEADER_NAME,
@@ -104,6 +105,7 @@ class SourceControllerTest
                 .andExpect(jsonPath("$[0].author").value("Local Historian"))
                 .andExpect(jsonPath("$[0].publisher").value("Village Archive"))
                 .andExpect(jsonPath("$[0].publicationYear").value(1980))
+                .andExpect(jsonPath("$[0]._links.self.href").value(ENDPOINT + "/" + archiveId))
                 .andExpect(jsonPath("$[0].url").doesNotExist())
                 .andExpect(jsonPath("$[0].notes").doesNotExist())
                 .andExpect(jsonPath("$[1].id").value(bookId.toString()))
@@ -144,6 +146,7 @@ class SourceControllerTest
                 .andExpect(jsonPath("$.publisher").value("Village Archive"))
                 .andExpect(jsonPath("$.publicationYear").value(2024))
                 .andExpect(jsonPath("$.url").value("https://example.com/source"))
+                .andExpect(jsonPath("$._links.sources.href").value(ENDPOINT))
                 .andExpect(jsonPath("$.notes").value("Historical reference"))
                 .andExpect(jsonPath("$.createdAt").value("2026-01-10T08:30:00Z"))
                 .andExpect(jsonPath("$.updatedAt").value("2026-02-15T12:45:00Z"));

@@ -23,6 +23,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
+/** Encodes filtered audit events as a formatted Excel workbook. */
 final class AuditLogWorkbook
 {
     private static final String[] HEADERS = {
@@ -31,10 +32,18 @@ final class AuditLogWorkbook
     };
     private static final int[] COLUMN_WIDTHS = {27, 35, 15, 24, 16, 42, 42, 29, 42, 42};
 
+    /** Initializes an audit log workbook. */
     private AuditLogWorkbook()
     {
     }
 
+    /**
+     * Writes the styled audit workbook and returns its Excel bytes.
+     *
+     * @param entries the entries included in this operation
+     * @return the resulting byte[]
+     * @throws IOException if the operation cannot be completed
+     */
     static byte[] encode(List<AuditLogEntry> entries) throws IOException
     {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(100))
@@ -56,6 +65,12 @@ final class AuditLogWorkbook
         }
     }
 
+    /**
+     * Writes header for the audit log workbook.
+     *
+     * @param workbook the workbook supplied to this operation
+     * @param sheet the sheet supplied to this operation
+     */
     private static void writeHeader(SXSSFWorkbook workbook, Sheet sheet)
     {
         XSSFCellStyle style = borderedStyle(workbook, "21584A");
@@ -78,6 +93,13 @@ final class AuditLogWorkbook
         }
     }
 
+    /**
+     * Writes entries for the audit log workbook.
+     *
+     * @param workbook the workbook supplied to this operation
+     * @param sheet the sheet supplied to this operation
+     * @param entries the entries included in this operation
+     */
     private static void writeEntries(SXSSFWorkbook workbook, Sheet sheet, List<AuditLogEntry> entries)
     {
         CellStyle plain = borderedStyle(workbook, "FFFFFF");
@@ -94,6 +116,14 @@ final class AuditLogWorkbook
         }
     }
 
+    /**
+     * Writes entry for the audit log workbook.
+     *
+     * @param row the database row to read
+     * @param entry the entry supplied to this operation
+     * @param style the style supplied to this operation
+     * @param timestampStyle the timestamp style supplied to this operation
+     */
     private static void writeEntry(Row row, AuditLogEntry entry, CellStyle style, CellStyle timestampStyle)
     {
         Cell timestamp = row.createCell(0);
@@ -112,6 +142,13 @@ final class AuditLogWorkbook
         }
     }
 
+    /**
+     * Builds the cell style for alignment and visible table borders.
+     *
+     * @param workbook the workbook supplied to this operation
+     * @param fill the fill supplied to this operation
+     * @return the resulting xssf cell style
+     */
     private static XSSFCellStyle borderedStyle(SXSSFWorkbook workbook, String fill)
     {
         XSSFCellStyle style = workbook.getXSSFWorkbook().createCellStyle();
@@ -131,6 +168,14 @@ final class AuditLogWorkbook
         return style;
     }
 
+    /**
+     * Builds the date-time cell style used in the audit workbook.
+     *
+     * @param workbook the workbook supplied to this operation
+     * @param base the base supplied to this operation
+     * @param dateFormat the date format supplied to this operation
+     * @return the resulting cell style
+     */
     private static CellStyle timestampStyle(SXSSFWorkbook workbook, CellStyle base, short dateFormat)
     {
         CellStyle style = workbook.createCellStyle();

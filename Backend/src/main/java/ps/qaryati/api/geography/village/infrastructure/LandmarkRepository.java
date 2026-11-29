@@ -4,7 +4,15 @@ import org.springframework.data.repository.Repository;
 import ps.qaryati.api.geography.village.domain.Landmark;
 import java.util.*;
 
+/** Persistence operations for landmark records. */
 public interface LandmarkRepository extends Repository<Landmark, UUID>
 {
+    /**
+     * Finds a landmark record that belongs to the specified village.
+     *
+     * @param id the identifier of the requested record
+     * @param villageId the village ID
+     * @return the matching landmark if present
+     */
     Optional<Landmark> findByIdAndVillageId(UUID id, UUID villageId);
 }

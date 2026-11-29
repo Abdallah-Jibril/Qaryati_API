@@ -9,6 +9,16 @@ import jakarta.validation.constraints.Min;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Radius and pagination for a search centered on a published village or coordinate pair.
+ *
+ * @param villageId the village ID
+ * @param latitude the latitude in decimal degrees
+ * @param longitude the longitude in decimal degrees
+ * @param radiusKm the search radius in kilometers
+ * @param page the zero-based page index
+ * @param size the maximum number of items per page
+ */
 public record NearbyVillageRequest(
         UUID villageId,
         @DecimalMin("-90") @DecimalMax("90") BigDecimal latitude,
@@ -20,6 +30,16 @@ public record NearbyVillageRequest(
 {
     private static final BigDecimal DEFAULT_RADIUS_KM = BigDecimal.TEN;
 
+    /**
+     * Creates a nearby village request from the supplied values.
+     *
+     * @param villageId the village ID
+     * @param latitude the latitude in decimal degrees
+     * @param longitude the longitude in decimal degrees
+     * @param radiusKm the search radius in kilometers
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     */
     public NearbyVillageRequest
     {
         radiusKm = radiusKm == null ? DEFAULT_RADIUS_KM : radiusKm;
@@ -27,6 +47,11 @@ public record NearbyVillageRequest(
         size = size == null ? 10 : size;
     }
 
+    /**
+     * Checks whether search center valid applies to the nearby village.
+     *
+     * @return whether the stated condition holds
+     */
     @AssertTrue(message = "Provide either villageId or both latitude and longitude.")
     public boolean isSearchCenterValid()
     {

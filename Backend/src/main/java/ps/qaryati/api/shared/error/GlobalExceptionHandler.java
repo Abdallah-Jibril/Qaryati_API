@@ -54,9 +54,17 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** Translates request and domain failures into the shared problem response. */
 @RestControllerAdvice
 public class GlobalExceptionHandler
 {
+    /**
+     * Maps review cycle to the corresponding problem response.
+     *
+     * @param exception the review cycle exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(ReviewCycleException.class)
     public ResponseEntity<QaryatiProblem> handleReviewCycle(
             ReviewCycleException exception, HttpServletRequest request)
@@ -69,6 +77,13 @@ public class GlobalExceptionHandler
     private static final URI CITATION_ASSESSMENT_TYPE =
             URI.create("https://api.qaryati.ps/problems/citation-assessment");
 
+    /**
+     * Maps citation assessment not found to the corresponding problem response.
+     *
+     * @param exception the citation assessment not found exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(CitationAssessmentNotFoundException.class)
     public ResponseEntity<QaryatiProblem> handleCitationAssessmentNotFound(
             CitationAssessmentNotFoundException exception, HttpServletRequest request)
@@ -77,6 +92,13 @@ public class GlobalExceptionHandler
                 "Citation not found.", "QRY-REF-003", exception, request);
     }
 
+    /**
+     * Maps citation assessment state to the corresponding problem response.
+     *
+     * @param exception the citation assessment state exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(CitationAssessmentStateException.class)
     public ResponseEntity<QaryatiProblem> handleCitationAssessmentState(
             CitationAssessmentStateException exception, HttpServletRequest request)
@@ -85,6 +107,13 @@ public class GlobalExceptionHandler
                 exception.getMessage(), exception.getCode(), exception, request);
     }
 
+    /**
+     * Maps citation assessment authorization to the corresponding problem response.
+     *
+     * @param exception the citation assessment authorization exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(CitationAssessmentAuthorizationException.class)
     public ResponseEntity<QaryatiProblem> handleCitationAssessmentAuthorization(
             CitationAssessmentAuthorizationException exception, HttpServletRequest request)
@@ -93,6 +122,13 @@ public class GlobalExceptionHandler
                 exception.getMessage(), "QRY-REF-008", exception, request);
     }
 
+    /**
+     * Maps access denied to the corresponding problem response.
+     *
+     * @param exception the access denied exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<QaryatiProblem> handleAccessDenied(
             AccessDeniedException exception, HttpServletRequest request
@@ -108,6 +144,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps draft to the corresponding problem response.
+     *
+     * @param exception the draft exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(DraftException.class)
     public ResponseEntity<QaryatiProblem> handleDraft(
             DraftException exception,
@@ -118,6 +161,13 @@ public class GlobalExceptionHandler
                 exception.getMessage(), exception.getCode(), exception, request, exception.getViolations());
     }
 
+    /**
+     * Maps optimistic lock to the corresponding problem response.
+     *
+     * @param exception the object optimistic locking failure exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<QaryatiProblem> handleOptimisticLock(
             ObjectOptimisticLockingFailureException exception, HttpServletRequest request)
@@ -125,6 +175,13 @@ public class GlobalExceptionHandler
         return handleDraft(DraftException.conflict("QRY-EDT-STALE-VERSION"), request);
     }
 
+    /**
+     * Maps malformed request to the corresponding problem response.
+     *
+     * @param exception the exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class
@@ -174,6 +231,13 @@ public class GlobalExceptionHandler
     public static final String VALIDATION_ERROR_CODE = "QRY-VAL-001";
     private static final String VALIDATION_ERROR_DETAIL = "Request validation failed.";
 
+    /**
+     * Maps unsupported content type to the corresponding problem response.
+     *
+     * @param exception the HTTP media type not supported exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<QaryatiProblem> handleUnsupportedContentType(
             HttpMediaTypeNotSupportedException exception,
@@ -190,6 +254,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps validation exception to the corresponding problem response.
+     *
+     * @param exception the method argument not valid exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<QaryatiProblem> handleValidationException(
             MethodArgumentNotValidException exception,
@@ -217,6 +288,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps constraint violation to the corresponding problem response.
+     *
+     * @param exception the constraint violation exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<QaryatiProblem> handleConstraintViolation(
             ConstraintViolationException exception,
@@ -246,6 +324,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps type mismatch to the corresponding problem response.
+     *
+     * @param exception the method argument type mismatch exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<QaryatiProblem> handleTypeMismatch(
             MethodArgumentTypeMismatchException exception,
@@ -270,6 +355,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps invalid password reset code to the corresponding problem response.
+     *
+     * @param exception the invalid password reset code exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(InvalidPasswordResetCodeException.class)
     public ResponseEntity<QaryatiProblem> handleInvalidPasswordResetCode(
             InvalidPasswordResetCodeException exception,
@@ -286,6 +378,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps password too long to the corresponding problem response.
+     *
+     * @param exception the password too long exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(PasswordTooLongException.class)
     public ResponseEntity<QaryatiProblem> handlePasswordTooLong(
             PasswordTooLongException exception,
@@ -307,6 +406,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps password confirmation mismatch to the corresponding problem response.
+     *
+     * @param exception the password confirmation mismatch exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(PasswordConfirmationMismatchException.class)
     public ResponseEntity<QaryatiProblem> handlePasswordConfirmationMismatch(
             PasswordConfirmationMismatchException exception,
@@ -330,6 +436,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps invalid credentials to the corresponding problem response.
+     *
+     * @param exception the invalid credentials exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<QaryatiProblem> handleInvalidCredentials(
             InvalidCredentialsException exception,
@@ -346,6 +459,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps account locked to the corresponding problem response.
+     *
+     * @param exception the account locked exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(AccountLockedException.class)
     public ResponseEntity<QaryatiProblem> handleAccountLocked(
             AccountLockedException exception,
@@ -362,6 +482,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps account not active to the corresponding problem response.
+     *
+     * @param exception the account not active exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(AccountNotActiveException.class)
     public ResponseEntity<QaryatiProblem> handleAccountNotActive(
             AccountNotActiveException exception,
@@ -378,6 +505,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps staff user not found to the corresponding problem response.
+     *
+     * @param exception the staff user not found exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(StaffUserNotFoundException.class)
     public ResponseEntity<QaryatiProblem> handleStaffUserNotFound(
             StaffUserNotFoundException exception,
@@ -394,6 +528,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps staff email already exists to the corresponding problem response.
+     *
+     * @param exception the staff email already exists exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(StaffEmailAlreadyExistsException.class)
     public ResponseEntity<QaryatiProblem> handleStaffEmailAlreadyExists(
             StaffEmailAlreadyExistsException exception,
@@ -410,6 +551,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps staff account not locked to the corresponding problem response.
+     *
+     * @param exception the staff account not locked exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(StaffAccountNotLockedException.class)
     public ResponseEntity<QaryatiProblem> handleStaffAccountNotLocked(
             StaffAccountNotLockedException exception,
@@ -426,6 +574,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps staff account status conflict to the corresponding problem response.
+     *
+     * @param exception the staff account status conflict exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(StaffAccountStatusConflictException.class)
     public ResponseEntity<QaryatiProblem> handleStaffAccountStatusConflict(
             StaffAccountStatusConflictException exception,
@@ -442,6 +597,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps staff role change conflict to the corresponding problem response.
+     *
+     * @param exception the staff role change conflict exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(StaffRoleChangeConflictException.class)
     public ResponseEntity<QaryatiProblem> handleStaffRoleChangeConflict(
             StaffRoleChangeConflictException exception, HttpServletRequest request
@@ -457,6 +619,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps system alert not found to the corresponding problem response.
+     *
+     * @param exception the system alert not found exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(SystemAlertNotFoundException.class)
     public ResponseEntity<QaryatiProblem> handleSystemAlertNotFound(
             SystemAlertNotFoundException exception, HttpServletRequest request)
@@ -467,6 +636,13 @@ public class GlobalExceptionHandler
                 "QRY-ALERT-001", exception, request);
     }
 
+    /**
+     * Maps system alert status conflict to the corresponding problem response.
+     *
+     * @param exception the system alert status conflict exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(SystemAlertStatusConflictException.class)
     public ResponseEntity<QaryatiProblem> handleSystemAlertStatusConflict(
             SystemAlertStatusConflictException exception, HttpServletRequest request)
@@ -477,6 +653,13 @@ public class GlobalExceptionHandler
                 "QRY-ALERT-002", exception, request);
     }
 
+    /**
+     * Maps new village suggestion review to the corresponding problem response.
+     *
+     * @param exception the new village suggestion review exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(NewVillageSuggestionReviewException.class)
     public ResponseEntity<QaryatiProblem> handleNewVillageSuggestionReview(
             NewVillageSuggestionReviewException exception, HttpServletRequest request)
@@ -486,6 +669,13 @@ public class GlobalExceptionHandler
                 exception.getMessage(), exception.getErrorCode(), exception, request);
     }
 
+    /**
+     * Maps data integrity violation to the corresponding problem response.
+     *
+     * @param exception the data integrity violation exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<QaryatiProblem> handleDataIntegrityViolation(
             DataIntegrityViolationException exception,
@@ -513,6 +703,13 @@ public class GlobalExceptionHandler
         return handleUnexpectedException(exception, request);
     }
 
+    /**
+     * Maps village administrative status to the corresponding problem response.
+     *
+     * @param exception the village administrative status exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(VillageAdministrativeStatusException.class)
     public ResponseEntity<QaryatiProblem> handleVillageAdministrativeStatus(
             VillageAdministrativeStatusException exception, HttpServletRequest request)
@@ -522,6 +719,13 @@ public class GlobalExceptionHandler
                 exception.getMessage(), exception.getErrorCode(), exception, request);
     }
 
+    /**
+     * Maps village location unavailable to the corresponding problem response.
+     *
+     * @param exception the village location unavailable exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(VillageLocationUnavailableException.class)
     public ResponseEntity<QaryatiProblem> handleVillageLocationUnavailable(
             VillageLocationUnavailableException exception, HttpServletRequest request)
@@ -531,6 +735,13 @@ public class GlobalExceptionHandler
                 exception.getMessage(), "QRY-VIL-004", exception, request);
     }
 
+    /**
+     * Maps source not found to the corresponding problem response.
+     *
+     * @param exception the source not found exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(SourceNotFoundException.class)
     public ResponseEntity<QaryatiProblem> handleSourceNotFound(
             SourceNotFoundException exception,
@@ -547,6 +758,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps duplicate source to the corresponding problem response.
+     *
+     * @param exception the duplicate source exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(DuplicateSourceException.class)
     public ResponseEntity<QaryatiProblem> handleDuplicateSource(
             DuplicateSourceException exception,
@@ -563,6 +781,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps service unavailable to the corresponding problem response.
+     *
+     * @param exception the exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler({
             DataAccessResourceFailureException.class,
             CannotCreateTransactionException.class
@@ -582,6 +807,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps response status exception to the corresponding problem response.
+     *
+     * @param exception the response status exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<QaryatiProblem> handleResponseStatusException(
             ResponseStatusException exception,
@@ -603,6 +835,13 @@ public class GlobalExceptionHandler
         return handleUnexpectedException(exception, request);
     }
 
+    /**
+     * Maps audit log export too large to the corresponding problem response.
+     *
+     * @param exception the audit log export too large exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(AuditLogExportTooLargeException.class)
     public ResponseEntity<QaryatiProblem> handleAuditLogExportTooLarge(
             AuditLogExportTooLargeException exception, HttpServletRequest request
@@ -618,6 +857,13 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Maps unexpected exception to the corresponding problem response.
+     *
+     * @param exception the exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<QaryatiProblem> handleUnexpectedException(
             Exception exception,
@@ -634,6 +880,17 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Creates a problem for the global exception handler workflow.
+     *
+     * @param status the status used for validation or filtering
+     * @param type the type supplied to this operation
+     * @param detail the detail supplied to this operation
+     * @param errorCode the error code supplied to this operation
+     * @param exception the exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     private ResponseEntity<QaryatiProblem> createProblem(
             HttpStatus status,
             URI type,
@@ -654,6 +911,18 @@ public class GlobalExceptionHandler
         );
     }
 
+    /**
+     * Creates a problem for the global exception handler workflow.
+     *
+     * @param status the status used for validation or filtering
+     * @param type the type supplied to this operation
+     * @param detail the detail supplied to this operation
+     * @param errorCode the error code supplied to this operation
+     * @param exception the exception reported during the request
+     * @param request the request values validated before applying the operation
+     * @param fieldErrors the field errors included in this operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     private ResponseEntity<QaryatiProblem> createProblem(
             HttpStatus status,
             URI type,

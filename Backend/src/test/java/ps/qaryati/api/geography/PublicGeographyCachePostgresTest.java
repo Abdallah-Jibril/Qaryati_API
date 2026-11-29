@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -59,6 +60,15 @@ class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
     }
 
     @Test
+    void publicCatalogAcceptsAnonymousRequestsAndRejectsAnInvalidBearerToken() throws Exception
+    {
+        mvc.perform(get(VILLAGES)).andExpect(status().isOk());
+        mvc.perform(get(VILLAGES).header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("QRY-AUTH-004"));
+    }
+
+    @Test
     void refreshesGovernoratesAfterCommittedInsertsUpdatesAndDeletes() throws Exception
     {
         String originalName = "Test governorate for caching";
@@ -96,7 +106,8 @@ class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
         UUID villageId = village.getId();
         try
         {
-            mvc.perform(get(DETAILS, villageId)).andExpect(jsonPath(overviewPath).value(originalOverview));
+            mvc.perform(get(DETAILS, villageId)).andExpect(jsonPath(overviewPath).value(originalOverview))
+                    .andExpect(jsonPath("$._links.timeline.href").value(VILLAGES + "/" + villageId + "/timeline"));
             update(village, "historicalOverview", updatedOverview);
             mvc.perform(get(DETAILS, villageId)).andExpect(jsonPath(overviewPath).value(updatedOverview));
 
@@ -136,6 +147,8 @@ class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
             long total = villages.countByStatus(published);
             mvc.perform(get(VILLAGES)).andExpect(status().isOk())
                     .andExpect(jsonPath(namePath).value(contains(namePrefix + "10")))
+                    .andExpect(jsonPath("$.content[0]._links.self.href").value(VILLAGES + "/" + firstVillage.getId()))
+                    .andExpect(jsonPath("$._links.next.href").value(VILLAGES + "?page=1&size=10"))
                     .andExpect(jsonPath(TOTAL_ELEMENTS).value(total));
 
             update(firstVillage, ENGLISH_NAME, updatedName);

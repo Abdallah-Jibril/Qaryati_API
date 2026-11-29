@@ -10,16 +10,24 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+/** Normalizes Arabic and English spellings and ranks primary and alternative village names. */
 final class VillageNameSearch
 {
     private static final Pattern MARKS = Pattern.compile("\\p{M}+|\u0640");
     private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final int MIN_TYPO_LENGTH = 4;
 
+    /** Initializes a village name search. */
     private VillageNameSearch()
     {
     }
 
+    /**
+     * Normalizes the supplied value for the village name search operation.
+     *
+     * @param value the value to convert or validate
+     * @return the normalize value
+     */
     static String normalize(String value)
     {
         String folded = Normalizer.normalize(value, Normalizer.Form.NFKD)
@@ -31,6 +39,14 @@ final class VillageNameSearch
         return SEPARATORS.matcher(unmarked).replaceAll(" ").strip();
     }
 
+    /**
+     * Ranks published village candidates by primary and alternative name matches.
+     *
+     * @param query the query supplied to this operation
+     * @param candidates the candidates included in this operation
+     * @param alternativeNames the alternative names supplied to this operation
+     * @return the matching results in response order
+     */
     static List<VillageSummaryResponse> rank(
             String query, List<VillageSummaryResponse> candidates, Map<UUID, List<String>> alternativeNames
     )
@@ -46,6 +62,14 @@ final class VillageNameSearch
                 .toList();
     }
 
+    /**
+     * Selects the strongest score among the village’s searchable names.
+     *
+     * @param query the query supplied to this operation
+     * @param village the village supplied to this operation
+     * @param alternatives the alternatives included in this operation
+     * @return the computed numeric value
+     */
     private static int bestScore(String query, VillageSummaryResponse village, List<String> alternatives)
     {
         // Prefer a primary name when match quality is equal.
@@ -56,6 +80,13 @@ final class VillageNameSearch
         return best;
     }
 
+    /**
+     * Scores normalized names using exact, partial, and near-spelling matches.
+     *
+     * @param query the query supplied to this operation
+     * @param name the name used for lookup or display
+     * @return the computed numeric value
+     */
     private static int score(String query, String name)
     {
         String key = normalize(name);
@@ -71,6 +102,13 @@ final class VillageNameSearch
         return query.length() >= MIN_TYPO_LENGTH && oneEditApart(query, key) ? 1 : 0;
     }
 
+    /**
+     * Tests whether two normalized strings differ by a single insertion, deletion, or substitution.
+     *
+     * @param query the query supplied to this operation
+     * @param name the name used for lookup or display
+     * @return whether the stated condition holds
+     */
     private static boolean oneEditApart(String query, String name)
     {
         int difference = query.length() - name.length();
@@ -100,6 +138,12 @@ final class VillageNameSearch
         return shorter.regionMatches(first, longer, first + 1, shorter.length() - first);
     }
 
+    /**
+     * One village and its score for the current normalized query.
+     *
+     * @param village the village supplied to this operation
+     * @param score the score supplied to this operation
+     */
     private record RankedVillage(VillageSummaryResponse village, int score)
     {
     }

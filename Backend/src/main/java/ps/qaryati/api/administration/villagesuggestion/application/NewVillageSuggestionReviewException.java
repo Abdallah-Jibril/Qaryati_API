@@ -3,12 +3,18 @@ package ps.qaryati.api.administration.villagesuggestion.application;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
+/** Associates a suggestion review failure with an HTTP status and application error code. */
 @Getter
 public class NewVillageSuggestionReviewException extends RuntimeException
 {
     private final HttpStatus status;
     private final String errorCode;
 
+    /**
+     * Creates a new village suggestion review exception with its required collaborators or values.
+     *
+     * @param failure the failure supplied to this operation
+     */
     public NewVillageSuggestionReviewException(Failure failure)
     {
         super(failure.detail);
@@ -16,6 +22,7 @@ public class NewVillageSuggestionReviewException extends RuntimeException
         errorCode = failure.errorCode;
     }
 
+    /** Allowed failure values for new village suggestion review. */
     public enum Failure
     {
         SUGGESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "QRY-SUG-001", "No new-village suggestion exists with the provided ID."),
@@ -29,6 +36,13 @@ public class NewVillageSuggestionReviewException extends RuntimeException
         private final String errorCode;
         private final String detail;
 
+        /**
+         * Creates a failure with its required collaborators or values.
+         *
+         * @param status the status used for validation or filtering
+         * @param errorCode the error code supplied to this operation
+         * @param detail the detail supplied to this operation
+         */
         Failure(HttpStatus status, String errorCode, String detail)
         {
             this.status = status;

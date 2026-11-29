@@ -17,25 +17,48 @@ import ps.qaryati.api.review.reviewcycle.application.ReviewCycleQueryService;
 
 import java.util.UUID;
 
+/** Lists active reviews assigned to the authenticated revisor and returns their verified snapshots. */
 @Validated
 @RestController
 @RequestMapping("/api/v1/revisor/review-requests")
 public class RevisorReviewQueueController
 {
+    public static final int MAX_PAGE = 10000;
     private final ReviewCycleQueryService service;
 
+    /**
+     * Creates a revisor review queue controller with its required collaborators or values.
+     *
+     * @param service the review cycle query service used by this component
+     */
     public RevisorReviewQueueController(ReviewCycleQueryService service) { this.service = service; }
 
+    /**
+     * Lists active reviews assigned to the authenticated revisor in the requested order.
+     *
+     * @param jwt the authenticated staff token
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     * @param sort the requested ordering
+     * @return the resulting review queue page response
+     */
     @GetMapping
     public ReviewQueuePageResponse queue(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "NEWEST") ReviewQueueSort sort)
     {
         return service.queue(UUID.fromString(jwt.getSubject()), page, size, sort);
     }
 
+    /**
+     * Returns a verified snapshot for an active review assigned to the current revisor.
+     *
+     * @param jwt the authenticated staff token
+     * @param requestId the content request ID
+     * @return the resulting review request detail response
+     */
     @GetMapping("/{requestId}")
     public ReviewRequestDetailResponse detail(@AuthenticationPrincipal Jwt jwt,
                                                @PathVariable UUID requestId)

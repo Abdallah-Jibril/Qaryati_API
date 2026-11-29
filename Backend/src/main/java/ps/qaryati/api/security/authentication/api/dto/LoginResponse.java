@@ -7,12 +7,24 @@ import ps.qaryati.api.shared.web.ApiLink;
 
 import java.util.Map;
 
+/**
+ * Access token and role returned after successful staff authentication.
+ *
+ * @param accessToken the access token supplied to this operation
+ * @param role the role supplied to this operation
+ * @param expiresIn the expires in supplied to this operation
+ */
 public record LoginResponse(
         String accessToken,
         StaffRole role,
         long expiresIn
 )
 {
+    /**
+     * Builds navigation links for the login response.
+     *
+     * @return the applicable relative navigation link or links
+     */
     @JsonProperty("_links")
     public Map<String, ApiLink> links()
     {

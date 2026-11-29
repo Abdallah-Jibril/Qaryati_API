@@ -1,5 +1,6 @@
 package ps.qaryati.api.reference.source.domain;
 
+/** Allowed authority type values. */
 public enum AuthorityType
 {
     OFFICIAL,

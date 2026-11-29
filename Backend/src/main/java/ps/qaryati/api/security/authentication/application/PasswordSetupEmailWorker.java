@@ -13,6 +13,7 @@ import ps.qaryati.api.security.authentication.infrastructure.PasswordSetupEmailS
 import java.time.Instant;
 import java.util.Optional;
 
+/** Claims password setup jobs and records delivery outcomes using the retry schedule. */
 @Service
 @EnableScheduling
 @ConditionalOnProperty(name = "PASSWORD_SETUP_ENCRYPTION_KEY")
@@ -25,6 +26,13 @@ public class PasswordSetupEmailWorker
     private final PasswordSetupCodeCipher codeCipher;
     private final PasswordSetupEmailSender emailSender;
 
+    /**
+     * Creates a password setup email worker with its required collaborators or values.
+     *
+     * @param jobService the password setup email job claim service used by this component
+     * @param codeCipher the code cipher supplied to this operation
+     * @param emailSender the email sender supplied to this operation
+     */
     public PasswordSetupEmailWorker(
             PasswordSetupEmailJobClaimService jobService,
             PasswordSetupCodeCipher codeCipher,
@@ -36,6 +44,7 @@ public class PasswordSetupEmailWorker
         this.emailSender = emailSender;
     }
 
+    /** Processes one available email job and records its delivery outcome. */
     @Scheduled(fixedDelay = 5000)
     public void processNext()
     {

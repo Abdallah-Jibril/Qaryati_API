@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import ps.qaryati.api.shared.domain.BaseEntity;
 import java.util.UUID;
 
+/** Editor proposal and its owner, request type, lifecycle, and optimistic version. */
 @Getter
 @Entity
 @Table(name = "village_content_requests")
@@ -33,6 +34,12 @@ public class VillageContentRequest extends BaseEntity
     @Column(nullable = false)
     private long version;
 
+    /**
+     * Creates a village content request from the supplied values.
+     *
+     * @param villageId the village ID
+     * @param editorId the editor account ID
+     */
     public VillageContentRequest(UUID villageId, UUID editorId)
     {
         this.villageId = villageId;
@@ -43,6 +50,16 @@ public class VillageContentRequest extends BaseEntity
         this.title = "Village information draft";
     }
 
+    /**
+     * Creates a private new-village request assigned to the designated editor.
+     *
+     * @param villageId the village ID
+     * @param suggestionId the visitor suggestion ID
+     * @param adminId the administrator who initiated the operation
+     * @param editorId the editor account ID
+     * @param title the title supplied to this operation
+     * @return the resulting village content request
+     */
     public static VillageContentRequest assignedNewVillage(UUID villageId, UUID suggestionId, UUID adminId,
                                                            UUID editorId, String title)
     {

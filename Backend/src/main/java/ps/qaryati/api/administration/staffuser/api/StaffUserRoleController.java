@@ -20,6 +20,7 @@ import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import java.util.UUID;
 
+/** Changes a staff member's role after the service checks account and assignment eligibility. */
 @RestController
 @RequestMapping(
         value = "/api/v1/admin/users/{userId}/role",
@@ -29,11 +30,25 @@ public class StaffUserRoleController
 {
     private final StaffUserRoleService staffUserRoleService;
 
+    /**
+     * Creates a staff user role controller with its required collaborators or values.
+     *
+     * @param staffUserRoleService the staff user role service used by this component
+     */
     public StaffUserRoleController(StaffUserRoleService staffUserRoleService)
     {
         this.staffUserRoleService = staffUserRoleService;
     }
 
+    /**
+     * Changes a staff role after checking account eligibility and open assignments.
+     *
+     * @param userId the target staff account ID
+     * @param request the request values validated before applying the operation
+     * @param jwt the authenticated staff token
+     * @param servletRequest the HTTP request carrying the correlation identifier
+     * @return the HTTP response with its status, headers, and response body
+     */
     @PatchMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StaffUserRoleResponse> updateStaffUserRole(
             @PathVariable UUID userId,

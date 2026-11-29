@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Claims and advances queued email jobs within independent transactions. */
 @Service
 public class PasswordSetupEmailJobClaimService
 {
@@ -27,6 +28,13 @@ public class PasswordSetupEmailJobClaimService
     private final PasswordResetCodeRepository resetCodeRepository;
     private final StaffUserRepository staffUserRepository;
 
+    /**
+     * Creates a password setup email job claim service from the supplied values.
+     *
+     * @param emailJobRepository the password setup email job repository used by this component
+     * @param resetCodeRepository the password reset code repository used by this component
+     * @param staffUserRepository the staff user repository used by this component
+     */
     public PasswordSetupEmailJobClaimService(
             PasswordSetupEmailJobRepository emailJobRepository,
             PasswordResetCodeRepository resetCodeRepository,
@@ -38,6 +46,11 @@ public class PasswordSetupEmailJobClaimService
         this.staffUserRepository = staffUserRepository;
     }
 
+    /**
+     * Claims the next eligible mail job and returns its payload and current attempt.
+     *
+     * @return the matching claimed email job if present
+     */
     @Transactional
     public Optional<ClaimedEmailJob> claimNext()
     {
@@ -122,6 +135,12 @@ public class PasswordSetupEmailJobClaimService
         );
     }
 
+    /**
+     * Marks the password setup email job claim as sent.
+     *
+     * @param jobId the job ID ID
+     * @param attemptNumber the attempt number supplied to this operation
+     */
     @Transactional
     public void markSent(UUID jobId, int attemptNumber)
     {
@@ -144,6 +163,13 @@ public class PasswordSetupEmailJobClaimService
         emailJobRepository.save(job);
     }
 
+    /**
+     * Marks the password setup email job claim as send failure.
+     *
+     * @param jobId the job ID ID
+     * @param attemptNumber the attempt number supplied to this operation
+     * @param retryable the retryable supplied to this operation
+     */
     @Transactional
     public void markSendFailure(
             UUID jobId,
@@ -164,6 +190,13 @@ public class PasswordSetupEmailJobClaimService
         handleSendFailure(job, attemptNumber, retryable);
     }
 
+    /**
+     * Reschedules an eligible retry or marks the current attempt as failed.
+     *
+     * @param job the job supplied to this operation
+     * @param attemptNumber the attempt number supplied to this operation
+     * @param retryable the retryable supplied to this operation
+     */
     private void handleSendFailure(
             PasswordSetupEmailJob job,
             int attemptNumber,
@@ -214,6 +247,13 @@ public class PasswordSetupEmailJobClaimService
         emailJobRepository.save(job);
     }
 
+    /**
+     * Checks whether current attempt applies to the password setup email job claim.
+     *
+     * @param job the job supplied to this operation
+     * @param attemptNumber the attempt number supplied to this operation
+     * @return whether the stated condition holds
+     */
     private boolean isCurrentAttempt(
             PasswordSetupEmailJob job,
             int attemptNumber
@@ -223,6 +263,17 @@ public class PasswordSetupEmailJobClaimService
                 && job.getAttemptCount() == attemptNumber;
     }
 
+    /**
+     * Delivery payload tied to the attempt that claimed the mail job.
+     *
+     * @param jobId the job ID ID
+     * @param attemptNumber the attempt number supplied to this operation
+     * @param recipientEmail the recipient email supplied to this operation
+     * @param encryptedCode the encrypted code supplied to this operation
+     * @param encryptionNonce the encryption nonce supplied to this operation
+     * @param firstAttemptAt the first attempt at supplied to this operation
+     * @param expiresAt the expires at supplied to this operation
+     */
     public record ClaimedEmailJob(
             UUID jobId,
             int attemptNumber,
@@ -233,24 +284,51 @@ public class PasswordSetupEmailJobClaimService
             Instant expiresAt
     )
     {
+        /**
+         * Creates a claimed email job from the supplied values.
+         *
+         * @param jobId the job ID ID
+         * @param attemptNumber the attempt number supplied to this operation
+         * @param recipientEmail the recipient email supplied to this operation
+         * @param encryptedCode the encrypted code supplied to this operation
+         * @param encryptionNonce the encryption nonce supplied to this operation
+         * @param firstAttemptAt the first attempt at supplied to this operation
+         * @param expiresAt the expires at supplied to this operation
+         */
         public ClaimedEmailJob
         {
             encryptedCode = Objects.requireNonNull(encryptedCode, "encryptedCode must not be null").clone();
             encryptionNonce = Objects.requireNonNull(encryptionNonce, "encryptionNonce must not be null").clone();
         }
 
+        /**
+         * Returns the encrypted code for this claimed email job.
+         *
+         * @return the resulting byte[]
+         */
         @Override
         public byte[] encryptedCode()
         {
             return encryptedCode.clone();
         }
 
+        /**
+         * Returns the encryption nonce for this claimed email job.
+         *
+         * @return the resulting byte[]
+         */
         @Override
         public byte[] encryptionNonce()
         {
             return encryptionNonce.clone();
         }
 
+        /**
+         * Compares the claimed email job value with another object.
+         *
+         * @param other the other supplied to this operation
+         * @return whether the stated condition holds
+         */
         @Override
         public boolean equals(Object other)
         {
@@ -281,6 +359,11 @@ public class PasswordSetupEmailJobClaimService
                     && Objects.equals(expiresAt, otherExpiresAt);
         }
 
+        /**
+         * Returns the hash code of the claimed email job value.
+         *
+         * @return the computed numeric value
+         */
         @Override
         public int hashCode()
         {
@@ -289,6 +372,11 @@ public class PasswordSetupEmailJobClaimService
             return 31 * result + Arrays.hashCode(encryptionNonce);
         }
 
+        /**
+         * Returns a diagnostic representation of the claimed email job value.
+         *
+         * @return the to string value
+         */
         @Override
         public String toString()
         {

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Lists system alerts and records administrator decisions about their status. */
 @RestController
 @RequestMapping(value = "/api/v1/admin/alerts", produces = MediaType.APPLICATION_JSON_VALUE)
 public class SystemAlertController
@@ -40,11 +41,25 @@ public class SystemAlertController
 
     private final SystemAlertService alerts;
 
+    /**
+     * Creates a system alert controller with its required collaborators or values.
+     *
+     * @param alerts the system alert service used by this component
+     */
     public SystemAlertController(SystemAlertService alerts)
     {
         this.alerts = alerts;
     }
 
+    /**
+     * Applies an administrator’s alert decision and returns the current alert state.
+     *
+     * @param alertId the system alert ID
+     * @param request the request values validated before applying the operation
+     * @param jwt the authenticated staff token
+     * @param servletRequest the HTTP request carrying the correlation identifier
+     * @return the HTTP response with its status, headers, and response body
+     */
     @PatchMapping(value = "/{alertId}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SystemAlertStatusResponse> updateStatus(
             @PathVariable UUID alertId,
@@ -58,6 +73,12 @@ public class SystemAlertController
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 
+    /**
+     * Lists system alerts using the administrator’s type, status, and pagination filters.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @GetMapping
     public ResponseEntity<SystemAlertPageResponse> list(@Valid @ModelAttribute SystemAlertSearchRequest request)
     {
@@ -81,6 +102,13 @@ public class SystemAlertController
                 ));
     }
 
+    /**
+     * Builds the page link used by the system alert response.
+     *
+     * @param request the request values validated before applying the operation
+     * @param page the zero-based page index
+     * @return the applicable relative navigation link or links
+     */
     private ApiLink pageLink(SystemAlertSearchRequest request, int page)
     {
         String href = UriComponentsBuilder.fromPath(ALERTS_PATH)

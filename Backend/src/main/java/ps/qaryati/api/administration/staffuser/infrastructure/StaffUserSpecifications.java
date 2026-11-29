@@ -10,12 +10,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/** Composes database predicates for an administrator’s staff search filters. */
 public final class StaffUserSpecifications
 {
+    /** Initializes a staff user specifications. */
     private StaffUserSpecifications()
     {
     }
 
+    /**
+     * Builds a database predicate for the staff search criteria.
+     *
+     * @param search the filters and pagination selected by the caller
+     * @param role the role supplied to this operation
+     * @param status the status used for validation or filtering
+     * @return the resulting specification
+     */
     public static Specification<StaffUser> matching(
             String search,
             StaffRole role,
@@ -72,6 +82,12 @@ public final class StaffUserSpecifications
         };
     }
 
+    /**
+     * Escapes SQL LIKE wildcard characters so they are searched as text.
+     *
+     * @param value the value to convert or validate
+     * @return the escape like value
+     */
     private static String escapeLike(String value)
     {
         return value

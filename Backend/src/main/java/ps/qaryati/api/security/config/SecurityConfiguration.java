@@ -27,15 +27,27 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
 
+/** Configures staff JWT validation, password hashing, authorization rules, and security errors. */
 @Configuration
 public class SecurityConfiguration
 {
+    /**
+     * Returns the password encoder for this security.
+     *
+     * @return the resulting password encoder
+     */
     @Bean
     public PasswordEncoder passwordEncoder()
     {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
     }
 
+    /**
+     * Decodes the configured key used to sign and verify staff JWTs.
+     *
+     * @param jwtSecret the JWT secret supplied to this operation
+     * @return the resulting secret key
+     */
     @Bean
     public SecretKey jwtSecretKey(@Value("${JWT_SECRET}") String jwtSecret)
     {
@@ -51,6 +63,12 @@ public class SecurityConfiguration
         return new SecretKeySpec(keyBytes, "HmacSHA256");
     }
 
+    /**
+     * Creates the JWT encoder that signs staff access tokens.
+     *
+     * @param jwtSecretKey the JWT secret key supplied to this operation
+     * @return the resulting JWT encoder
+     */
     @Bean
     public JwtEncoder jwtEncoder(SecretKey jwtSecretKey)
     {
@@ -59,6 +77,13 @@ public class SecurityConfiguration
         );
     }
 
+    /**
+     * Verifies JWT signature, issuer, expiry, and the staff token version.
+     *
+     * @param jwtSecretKey the JWT secret key supplied to this operation
+     * @param tokenVersionValidator the token version validator supplied to this operation
+     * @return the resulting JWT decoder
+     */
     @Bean
     public JwtDecoder jwtDecoder(
             SecretKey jwtSecretKey,
@@ -81,6 +106,11 @@ public class SecurityConfiguration
         return jwtDecoder;
     }
 
+    /**
+     * Returns the JWT authentication converter for this security.
+     *
+     * @return the resulting JWT authentication converter
+     */
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter()
     {
@@ -100,6 +130,14 @@ public class SecurityConfiguration
         return authenticationConverter;
     }
 
+    /**
+     * Sets public routes, required staff roles, and the stateless JWT filter chain.
+     *
+     * @param http the HTTP supplied to this operation
+     * @param jwtAuthenticationConverter the JWT authentication converter supplied to this operation
+     * @param securityProblemHandler the security problem handler supplied to this operation
+     * @return the resulting security filter chain
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,

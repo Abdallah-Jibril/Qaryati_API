@@ -17,18 +17,23 @@ import ps.qaryati.api.shared.domain.BaseEntity;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Operational alert with an affected account and administrator resolution state. */
 @Getter
 @Entity
 @Table(name = "system_alerts")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SystemAlert extends BaseEntity
 {
+    /** Allowed type values for system alert. */
     public enum Type { ACCOUNT_LOCKED, EDITOR_REJECTION_THRESHOLD }
 
+    /** Allowed status values for system alert. */
     public enum Status { OPEN, UNDER_REVIEW, CLOSED }
 
+    /** Allowed severity values for system alert. */
     public enum Severity { MEDIUM, HIGH }
 
+    /** Allowed resolution action values for system alert. */
     public enum ResolutionAction
     {
         NO_ACTION, PASSWORD_RESET_COMPLETED, ACCOUNT_UNLOCKED, WARNING_ISSUED, ACCOUNT_SUSPENDED
@@ -69,6 +74,12 @@ public class SystemAlert extends BaseEntity
     @Column(name = "resolution_note", columnDefinition = "text")
     private String resolutionNote;
 
+    /**
+     * Creates an alert for a staff account that reached the login-failure threshold.
+     *
+     * @param user the user supplied to this operation
+     * @return the resulting system alert
+     */
     public static SystemAlert accountLocked(StaffUser user)
     {
         SystemAlert alert = new SystemAlert();
@@ -80,6 +91,15 @@ public class SystemAlert extends BaseEntity
         return alert;
     }
 
+    /**
+     * Updates the status with the supplied values.
+     *
+     * @param next the next supplied to this operation
+     * @param adminId the administrator who initiated the operation
+     * @param now the time used for expiry and state checks
+     * @param action the action supplied to this operation
+     * @param note the text recording the reason or source details
+     */
     public void updateStatus(Status next, UUID adminId, Instant now, ResolutionAction action, String note)
     {
         if (status == Status.OPEN && next == Status.UNDER_REVIEW)

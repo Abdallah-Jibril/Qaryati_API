@@ -16,6 +16,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.UUID;
 
+/** Creates a verification code and enqueues its encrypted email payload. */
 @Service
 @ConditionalOnProperty(name = "PASSWORD_SETUP_ENCRYPTION_KEY")
 public class PasswordSetupServiceImpl implements PasswordSetupService
@@ -27,6 +28,14 @@ public class PasswordSetupServiceImpl implements PasswordSetupService
     private final PasswordSetupCodeCipher codeCipher;
     private final PasswordEncoder passwordEncoder;
 
+    /**
+     * Creates a password setup service impl with its required collaborators or values.
+     *
+     * @param passwordResetCodeRepository the password reset code repository used by this component
+     * @param emailJobRepository the password setup email job repository used by this component
+     * @param codeCipher the code cipher supplied to this operation
+     * @param passwordEncoder the password encoder used by this component
+     */
     public PasswordSetupServiceImpl(
             PasswordResetCodeRepository passwordResetCodeRepository,
             PasswordSetupEmailJobRepository emailJobRepository,
@@ -40,6 +49,11 @@ public class PasswordSetupServiceImpl implements PasswordSetupService
         this.passwordEncoder = passwordEncoder;
     }
 
+    /**
+     * Creates a reset code and stores an encrypted delivery job for the staff member.
+     *
+     * @param staffUserId the staff user ID ID
+     */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void scheduleInitialPasswordSetup(UUID staffUserId)
@@ -71,6 +85,11 @@ public class PasswordSetupServiceImpl implements PasswordSetupService
         emailJobRepository.save(emailJob);
     }
 
+    /**
+     * Generates a verification code for the password setup service impl workflow.
+     *
+     * @return the generate verification code value
+     */
     private String generateVerificationCode()
     {
         int code = secureRandom.nextInt(1_000_000);

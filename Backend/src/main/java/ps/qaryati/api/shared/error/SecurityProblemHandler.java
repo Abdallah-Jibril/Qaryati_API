@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 
+/** Writes structured authentication and access-denied responses from Spring Security. */
 @Component
 public class SecurityProblemHandler
         implements AuthenticationEntryPoint, AccessDeniedHandler
@@ -29,11 +30,24 @@ public class SecurityProblemHandler
 
     private final ObjectMapper objectMapper;
 
+    /**
+     * Creates a security problem handler with its required collaborators or values.
+     *
+     * @param objectMapper the object mapper used by this component
+     */
     public SecurityProblemHandler(ObjectMapper objectMapper)
     {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Returns a Bearer challenge and a structured HTTP 401 error.
+     *
+     * @param request the request values validated before applying the operation
+     * @param response the HTTP response to populate
+     * @param exception the authentication exception reported during the request
+     * @throws IOException if the operation cannot be completed
+     */
     @Override
     public void commence(
             HttpServletRequest request,
@@ -53,6 +67,14 @@ public class SecurityProblemHandler
         );
     }
 
+    /**
+     * Returns the structured HTTP 403 error for an authenticated caller without access.
+     *
+     * @param request the request values validated before applying the operation
+     * @param response the HTTP response to populate
+     * @param exception the access denied exception reported during the request
+     * @throws IOException if the operation cannot be completed
+     */
     @Override
     public void handle(
             HttpServletRequest request,
@@ -70,6 +92,17 @@ public class SecurityProblemHandler
         );
     }
 
+    /**
+     * Writes problem for the security problem handler.
+     *
+     * @param request the request values validated before applying the operation
+     * @param response the HTTP response to populate
+     * @param status the status used for validation or filtering
+     * @param type the type supplied to this operation
+     * @param detail the detail supplied to this operation
+     * @param errorCode the error code supplied to this operation
+     * @throws IOException if the operation cannot be completed
+     */
     private void writeProblem(
             HttpServletRequest request,
             HttpServletResponse response,

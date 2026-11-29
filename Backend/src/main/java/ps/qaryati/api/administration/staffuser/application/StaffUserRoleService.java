@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Applies the workflow rules for staff user role. */
 @Service
 @RequiredArgsConstructor
 public class StaffUserRoleService
@@ -30,6 +31,16 @@ public class StaffUserRoleService
     private final ReviewCycleRepository reviewCycles;
     private final AuditLogWriter auditLogWriter;
 
+    /**
+     * Updates the role with the supplied values.
+     *
+     * @param adminId the administrator who initiated the operation
+     * @param tokenVersion the token version supplied to this operation
+     * @param userId the target staff account ID
+     * @param newRole the new role supplied to this operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @return the resulting staff user role response
+     */
     @Transactional
     public StaffUserRoleResponse updateRole(
             UUID adminId, long tokenVersion, UUID userId, StaffRole newRole, String correlationId
