@@ -1,0 +1,78 @@
+package ps.qaryati.api.editorial.contentrequest.api;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.UriComponentsBuilder;
+import ps.qaryati.api.editorial.contentrequest.api.dto.*;
+import ps.qaryati.api.shared.web.ApiLink;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.Objects;
+import java.util.UUID;
+
+/** Navigation for owned Admin assignments; no published village link is advertised. */
+@Component
+@RequiredArgsConstructor
+public class AssignedNewVillageHypermediaAssembler
+{
+    private static final String PATH = "/api/v1/editor/new-village-assignments";
+    private final ObjectMapper json;
+
+    public ObjectNode draft(VillageDraftResponse draft)
+    {
+        ObjectNode result = json.valueToTree(draft);
+        ObjectNode links = resourceLinks(draft.requestId());
+        if (!draft.changes().isEmpty()
+                && draft.changes().stream().allMatch(change -> !change.citations().isEmpty()))
+        {
+            link(links, "submit", path(PATH + "/{id}/submit")
+                    .buildAndExpand(draft.requestId()).toUriString(), "POST");
+            link(links, "revisors", path("/api/v1/editor/revisors").toUriString(), "GET");
+        }
+        result.set("_links", links);
+        return result;
+    }
+
+    public ObjectNode page(VillageDraftPageResponse page, VillageDraftSearchRequest search)
+    {
+        ObjectNode result = json.valueToTree(page);
+        var content = result.withArray("content");
+        for (int i = 0; i < page.content().size(); i++)
+            ((ObjectNode) content.get(i)).set("_links", resourceLinks(page.content().get(i).requestId()));
+        ObjectNode links = json.createObjectNode();
+        link(links, "self", pageUrl(page.page(), page.size(), search), "GET");
+        if (page.page() > 0) link(links, "prev", pageUrl(page.page() - 1, page.size(), search), "GET");
+        if (page.page() < 10000 && page.page() + 1 < page.totalPages())
+            link(links, "next", pageUrl(page.page() + 1, page.size(), search), "GET");
+        result.set("_links", links);
+        return result;
+    }
+
+    private ObjectNode resourceLinks(UUID requestId)
+    {
+        ObjectNode links = json.createObjectNode();
+        String self = path(PATH + "/{id}").buildAndExpand(requestId).toUriString();
+        link(links, "self", self, "GET");
+        link(links, "update", self, "PATCH");
+        link(links, "assignments", path(PATH).toUriString(), "GET");
+        return links;
+    }
+
+    private void link(ObjectNode links, String relation, String href, String method)
+    { links.set(relation, json.valueToTree(new ApiLink(href, method))); }
+
+    private static UriComponentsBuilder path(String path)
+    {
+        String context = ServletUriComponentsBuilder.fromCurrentContextPath().build().getPath();
+        return UriComponentsBuilder.fromPath(Objects.requireNonNullElse(context, "")).path(path);
+    }
+
+    private static String pageUrl(int page, int size, VillageDraftSearchRequest search)
+    {
+        var uri = path(PATH).queryParam("page", page).queryParam("size", size);
+        if (search.villageId() != null) uri.queryParam("villageId", search.villageId());
+        return uri.build().toUriString();
+    }
+}

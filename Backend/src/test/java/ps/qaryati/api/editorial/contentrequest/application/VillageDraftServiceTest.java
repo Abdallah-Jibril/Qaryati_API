@@ -33,6 +33,7 @@ class VillageDraftServiceTest
     private final VillageTargetReader targets = mock(VillageTargetReader.class);
     private final AuditLogWriter audit = mock(AuditLogWriter.class);
     private final StaffUserRepository staffUsers = mock(StaffUserRepository.class);
+    private final AssignedNewVillageRepository assignedNewVillages = mock(AssignedNewVillageRepository.class);
     private final VillageContentRequest root = new VillageContentRequest(village, owner);
     private final List<ContentChange> rows = new ArrayList<>();
     private VillageDraftService service;
@@ -42,7 +43,8 @@ class VillageDraftServiceTest
         ReflectionTestUtils.setField(root, "id", request);
         var validator = new ContentChangeValidator();
         service = new VillageDraftService(requests, changes, citations, sources, targets, validator,
-                Validation.buildDefaultValidatorFactory().getValidator(), new VillageDraftMapper(json), json, audit, staffUsers);
+                Validation.buildDefaultValidatorFactory().getValidator(), new VillageDraftMapper(json), json, audit,
+                staffUsers, assignedNewVillages);
         when(staffUsers.findLockedById(owner)).thenReturn(Optional.of(
                 new StaffUser(owner, "Test Editor", "editor@example.test", "unused-hash", StaffRole.EDITOR)));
         when(requests.findByIdAndAssignedEditorId(request, owner)).thenReturn(Optional.of(root));
@@ -64,6 +66,48 @@ class VillageDraftServiceTest
         });
         when(targets.read(TargetType.VILLAGE, village, village)).thenReturn(
                 json.createObjectNode().put("historicalOverview", "Published").put("englishName", "Village"));
+    }
+
+    @Test void assignedNewVillageUsesExistingProposalPipelineWithoutPublishing()
+    {
+        ReflectionTestUtils.setField(root, "type", "NEW_VILLAGE");
+        when(assignedNewVillages.claimVersion(request, owner, 0)).thenAnswer(call -> {
+            ReflectionTestUtils.setField(root, "version", 1L);
+            return 1;
+        });
+        var saved = service.saveAssignedNewVillage(owner, request,
+                new SaveVillageDraftRequest(null, 0L, List.of()), "edt10-test");
+        assertEquals(request, saved.requestId());
+        assertEquals("DRAFT", saved.status());
+        assertEquals(1L, saved.version());
+        verify(targets).requireAssignedDraftVillage(village);
+        verify(assignedNewVillages).claimVersion(request, owner, 0);
+        verify(audit).write(any(), argThat(event -> "CONTENT_REQUEST_UPDATED".equals(event.action())), any(), any());
+        verifyNoInteractions(sources);
+    }
+
+    @Test void assignedNewVillageRejectsWrongTypeAndStaleVersion()
+    {
+        assertEquals("QRY-EDT-NOT-DRAFT", assertThrows(DraftException.class,
+                () -> service.saveAssignedNewVillage(owner, request,
+                        new SaveVillageDraftRequest(null, 0L, List.of()), "edt10-test")).getCode());
+        ReflectionTestUtils.setField(root, "type", "NEW_VILLAGE");
+        assertEquals("QRY-EDT-STALE-VERSION", assertThrows(DraftException.class,
+                () -> service.saveAssignedNewVillage(owner, request,
+                        new SaveVillageDraftRequest(null, 0L, List.of()), "edt10-test")).getCode());
+        verifyNoInteractions(audit);
+    }
+
+    @Test void assignedNewVillageRejectsMismatchedRequestAndMissingVersionBeforeMutation()
+    {
+        ReflectionTestUtils.setField(root, "type", "NEW_VILLAGE");
+        var mismatched = new SaveVillageDraftRequest(UUID.randomUUID(), 0L, List.of());
+        assertEquals(400, assertThrows(DraftException.class, () ->
+                service.saveAssignedNewVillage(owner, request, mismatched, "edt10-test")).getStatus().value());
+        var missingVersion = new SaveVillageDraftRequest(null, null, List.of());
+        assertEquals(400, assertThrows(DraftException.class, () ->
+                service.saveAssignedNewVillage(owner, request, missingVersion, "edt10-test")).getStatus().value());
+        verifyNoInteractions(assignedNewVillages, audit);
     }
     private SaveVillageDraftRequest payload(String changesJson, boolean create)
     {

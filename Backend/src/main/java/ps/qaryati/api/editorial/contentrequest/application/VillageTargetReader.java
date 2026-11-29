@@ -45,6 +45,23 @@ public class VillageTargetReader
         return village;
     }
 
+    public Village requireAssignedDraftVillage(UUID id)
+    {
+        Village village = villages.findById(id).orElseThrow(DraftException::notFound);
+        entityManager.lock(village, jakarta.persistence.LockModeType.PESSIMISTIC_READ);
+        entityManager.refresh(village);
+        if (!"DRAFT".equals(village.getStatus()))
+            throw DraftException.conflict("QRY-EDT-VILLAGE-NOT-EDITABLE");
+        return village;
+    }
+
+    public void requireAssignedDraftVillageForRead(UUID id)
+    {
+        Village village = villages.findById(id).orElseThrow(DraftException::notFound);
+        if (!"DRAFT".equals(village.getStatus()))
+            throw DraftException.conflict("QRY-EDT-VILLAGE-NOT-EDITABLE");
+    }
+
     /**
      * Reads the published baseline for the target of a proposed change.
      *
