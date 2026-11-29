@@ -47,8 +47,31 @@ public class ReviewCycle extends BaseEntity
      */
     public void recordApproval(String comment, Instant when)
     {
-        status = "APPROVED";
-        decision = status;
+        recordDecision("APPROVED", comment, when);
+    }
+
+    /**
+     * Records rejection and its required reason on the existing cycle.
+     *
+     * @param comment the revisor's explanation
+     * @param when the time of rejection
+     */
+    public void recordRejection(String comment, Instant when)
+    {
+        recordDecision("REJECTED", comment, when);
+    }
+
+    /**
+     * Updates the decision fields while preserving the cycle's snapshot.
+     *
+     * @param outcome the final cycle status and decision
+     * @param comment the reviewer's explanation
+     * @param when the decision timestamp
+     */
+    private void recordDecision(String outcome, String comment, Instant when)
+    {
+        status = outcome;
+        decision = outcome;
         decisionReason = comment;
         decidedAt = when;
     }

@@ -51,6 +51,12 @@ public class VillageContentRequest extends BaseEntity
         approvedAt = when;
     }
 
+    /** Marks the original request as rejected and retains its current cycle for history. */
+    public void recordRejection()
+    {
+        status = "REJECTED";
+    }
+
     /**
      * Creates a village content request from the supplied values.
      *

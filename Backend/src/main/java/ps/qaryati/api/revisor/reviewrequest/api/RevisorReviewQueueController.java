@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,8 +23,11 @@ import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewQueueSort;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewRequestDetailResponse;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ApproveReviewRequest;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewApprovalResponse;
+import ps.qaryati.api.revisor.reviewrequest.api.dto.RejectReviewRequest;
+import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewRejectionResponse;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewApprovalService;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleQueryService;
+import ps.qaryati.api.revisor.reviewrequest.application.ReviewRejectionService;
 import ps.qaryati.api.visitor.geography.village.api.VillageNavigation;
 import ps.qaryati.api.shared.web.ApiNavigation;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
@@ -31,7 +35,7 @@ import ps.qaryati.api.shared.web.CorrelationIdFilter;
 import java.util.Map;
 import java.util.UUID;
 
-/** Lists active reviews assigned to the authenticated revisor and returns their verified snapshots. */
+/** Exposes assigned reviews, their verified snapshots, and revisor decisions. */
 @Validated
 @RestController
 @RequestMapping("/api/v1/revisor/review-requests")
@@ -39,19 +43,24 @@ public class RevisorReviewQueueController
 {
     public static final int MAX_PAGE = 10000;
     public static final String APPROVAL_SEGMENT = "approve";
+    public static final String REJECTION_SEGMENT = "reject";
     private final ReviewCycleQueryService service;
     private final ReviewApprovalService approvals;
+    private final ReviewRejectionService rejections;
 
     /**
      * Creates a revisor review queue controller with its required collaborators or values.
      *
      * @param service the review cycle query service used by this component
      * @param approvals the command service for approving a frozen review
+     * @param rejections the command service for rejecting a frozen review
      */
-    public RevisorReviewQueueController(ReviewCycleQueryService service, ReviewApprovalService approvals)
+    public RevisorReviewQueueController(ReviewCycleQueryService service, ReviewApprovalService approvals,
+                                        ReviewRejectionService rejections)
     {
         this.service = service;
         this.approvals = approvals;
+        this.rejections = rejections;
     }
 
     /**
@@ -108,5 +117,27 @@ public class RevisorReviewQueueController
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new ReviewApprovalResponse(requestId, result.cycleId(), result.villageId(), "APPROVED",
                         result.reviewerId(), result.decidedAt(), result.appliedChanges(), links));
+    }
+
+    /**
+     * Rejects the reviewed cycle and returns its recorded explanation.
+     *
+     * @param jwt the authenticated revisor identity
+     * @param requestId the content request ID
+     * @param rejection the cycle ID and required comment
+     * @param request the HTTP request carrying the correlation ID
+     * @return the rejection and a link to the remaining reviews
+     */
+    @PatchMapping(value = "/{requestId}/" + REJECTION_SEGMENT, consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ReviewRejectionResponse> reject(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID requestId, @Valid @RequestBody RejectReviewRequest rejection,
+            HttpServletRequest request)
+    {
+        var result = rejections.reject(UUID.fromString(jwt.getSubject()), requestId, rejection,
+                CorrelationIdFilter.getCorrelationId(request));
+        var queue = ApiNavigation.get(ApiNavigation.route(RevisorReviewQueueController.class));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new ReviewRejectionResponse(requestId, result.cycleId(), "REJECTED",
+                        result.reviewerId(), result.decidedAt(), result.reviewComment(), Map.of("queue", queue)));
     }
 }

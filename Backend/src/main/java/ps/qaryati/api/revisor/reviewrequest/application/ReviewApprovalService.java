@@ -10,14 +10,11 @@ import ps.qaryati.api.audit.domain.AuditContext;
 import ps.qaryati.api.audit.domain.AuditEvent;
 import ps.qaryati.api.editor.villagedraft.domain.ContentChange;
 import ps.qaryati.api.editor.villagedraft.infrastructure.ContentChangeRepository;
-import ps.qaryati.api.editor.villagedraft.infrastructure.ReviewCycleRepository;
-import ps.qaryati.api.editor.villagedraft.infrastructure.VillageContentRequestRepository;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 import ps.qaryati.api.visitor.geography.village.infrastructure.VillageRepository;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ApproveReviewRequest;
 import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.ContentChangeSnapshot;
 import ps.qaryati.api.revisor.reviewrequest.infrastructure.ReviewContentRepository;
-import ps.qaryati.api.revisor.reviewrequest.infrastructure.ReviewCycleQueryRepository;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
 
 import java.time.Instant;
@@ -25,18 +22,16 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static ps.qaryati.api.revisor.reviewrequest.application.ReviewDecisionGuard.PENDING;
+
 /** Applies a verified review and records the decision in the same transaction. */
 @Service
 @RequiredArgsConstructor
 public class ReviewApprovalService
 {
-    private static final String PENDING = "PENDING_REVIEW";
     private static final String APPROVAL_EVENT = "REVIEW_APPROVED";
 
-    private final VillageContentRequestRepository requests;
-    private final ReviewCycleRepository cycles;
-    private final ReviewCycleQueryRepository queries;
-    private final ReviewSnapshotService snapshots;
+    private final ReviewDecisionGuard decisions;
     private final VillageRepository villages;
     private final ContentChangeRepository changes;
     private final ReviewContentRepository content;
@@ -55,16 +50,10 @@ public class ReviewApprovalService
     @Transactional
     public Approval approve(UUID revisorId, UUID requestId, ApproveReviewRequest approval, String correlationId)
     {
-        var request = requests.findLockedById(requestId).orElseThrow(ReviewCycleException::notFound);
-        var cycle = cycles.findLockedByRequestIdAndCycleNumber(requestId, request.getCurrentReviewCycle())
-                .orElseThrow(ReviewCycleException::inactive);
-        if (!revisorId.equals(cycle.getReviewerId())) throw ReviewCycleException.forbidden();
-        if (!approval.reviewCycleId().equals(cycle.getId()) || !PENDING.equals(request.getStatus())
-                || !"IN_REVIEW".equals(cycle.getStatus()))
-            throw ReviewCycleException.inactive();
-
-        var row = queries.findCurrent(requestId).orElseThrow(ReviewCycleException::inactive);
-        var reviewed = snapshots.verify(row.contentJson(), row.sourceJson(), row.snapshotHash()).content().changes();
+        var review = decisions.lockAndVerify(revisorId, requestId, approval.reviewCycleId());
+        var request = review.request();
+        var cycle = review.cycle();
+        var reviewed = review.content().changes();
         var pending = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId).stream()
                 .filter(change -> change.getAppliedAt() == null).toList();
         var changeIds = reviewed.stream().map(ContentChangeSnapshot::changeId).collect(Collectors.toSet());

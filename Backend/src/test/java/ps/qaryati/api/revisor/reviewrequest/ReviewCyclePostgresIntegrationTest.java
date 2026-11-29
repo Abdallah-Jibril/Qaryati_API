@@ -16,9 +16,11 @@ import ps.qaryati.api.editor.villagedraft.domain.TargetType;
 import ps.qaryati.api.PostgresIntegrationTest;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewQueueSort;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ApproveReviewRequest;
+import ps.qaryati.api.revisor.reviewrequest.api.dto.RejectReviewRequest;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleException;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewApprovalService;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleQueryService;
+import ps.qaryati.api.revisor.reviewrequest.application.ReviewRejectionService;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewSnapshotService;
 import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.ContentChangeSnapshot;
 import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.ContentSnapshot;
@@ -30,6 +32,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,10 +45,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
 {
+    private static final String REJECTED = "REJECTED";
+    private static final String REQUEST_STATUS_SQL = "select status from village_content_requests where id=?";
     @Autowired JdbcTemplate jdbc;
     @Autowired ReviewCycleQueryService queries;
     @Autowired ReviewSnapshotService snapshots;
     @Autowired ReviewApprovalService approvals;
+    @Autowired ReviewRejectionService rejections;
     @Autowired WebApplicationContext web;
     @Autowired VillageTargetReader catalog;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -71,7 +77,7 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         UUID oldest = request("PENDING_REVIEW", reviewer, "IN_REVIEW", Instant.parse("2026-01-01T00:00:00Z"), false);
         UUID newest = request("PENDING_REVIEW", reviewer, "IN_REVIEW", Instant.parse("2026-01-03T00:00:00Z"), false);
         request("PENDING_REVIEW", otherReviewer, "IN_REVIEW", Instant.parse("2026-01-04T00:00:00Z"), false);
-        request("REJECTED", reviewer, "REJECTED", Instant.parse("2026-01-05T00:00:00Z"), false);
+        request(REJECTED, reviewer, REJECTED, Instant.parse("2026-01-05T00:00:00Z"), false);
         request("PENDING_REVIEW", reviewer, "WITHDRAWN", Instant.parse("2026-01-06T00:00:00Z"), false);
 
         var newestPage = queries.queue(reviewer, 0, 1, ReviewQueueSort.NEWEST);
@@ -105,7 +111,7 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         UUID missingRequest = UUID.randomUUID();
         assertEquals("QRY-REV-002", assertThrows(ReviewCycleException.class,
                 () -> queries.detail(reviewer, missingRequest)).getCode());
-        UUID inactive = request("REJECTED", reviewer, "REJECTED", Instant.now(), false);
+        UUID inactive = request(REJECTED, reviewer, REJECTED, Instant.now(), false);
         assertEquals("QRY-REV-003", assertThrows(ReviewCycleException.class,
                 () -> queries.detail(reviewer, inactive)).getCode());
     }
@@ -167,7 +173,7 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         jdbc.update("delete from conflict_cases where id=?", conflict);
         jdbc.update("update villages set english_name='Already changed' where id=?", village);
         assertApprovalError("QRY-REV-005", reviewer, review.requestId(), review.input());
-        assertEquals("PENDING_REVIEW", jdbc.queryForObject("select status from village_content_requests where id=?",
+        assertEquals("PENDING_REVIEW", jdbc.queryForObject(REQUEST_STATUS_SQL,
                 String.class, review.requestId()));
     }
 
@@ -185,6 +191,81 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         assertEquals("IN_REVIEW", jdbc.queryForObject("select status from review_cycles where id=?", String.class, review.cycleId()));
         assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where request_id=? and action='REVIEW_APPROVED'",
                 Integer.class, review.requestId()));
+    }
+
+    @Test void rejectsOnceWithoutApplyingChangesAndAlertsAtTheEditorThreshold()
+    {
+        UUID editor = staff("EDITOR");
+        jdbc.update("update staff_users set rejected_submission_count=9 where id=?", editor);
+        var change = nameChange("Village", "Proposed name");
+        var review = seedApproval("UPDATE_VILLAGE", List.of(change));
+        UUID requestId = review.requestId();
+        UUID cycleId = review.cycleId();
+        jdbc.update("update village_content_requests set assigned_editor_id=? where id=?", editor, requestId);
+        var before = queries.detail(reviewer, requestId);
+        var rejection = new RejectReviewRequest(cycleId, "The source does not support the proposed name.");
+
+        var result = rejections.reject(reviewer, requestId, rejection, "reject-test");
+
+        assertEquals(cycleId, result.cycleId());
+        assertEquals(rejection.reviewComment(), result.reviewComment());
+        assertEquals(REJECTED, jdbc.queryForObject(REQUEST_STATUS_SQL,
+                String.class, requestId));
+        assertEquals(Map.of("status", REJECTED, "decision", REJECTED, "decision_reason",
+                        rejection.reviewComment(), "snapshot_hash", before.snapshotHash()),
+                jdbc.queryForMap("select status,decision,decision_reason,snapshot_hash from review_cycles where id=?", cycleId));
+        assertNull(jdbc.queryForObject("select applied_at from content_changes where id=?", Instant.class, change.changeId()));
+        assertEquals("Village", jdbc.queryForObject("select english_name from villages where id=?", String.class, village));
+        assertEquals(0, queries.queue(reviewer, 0, 20, ReviewQueueSort.NEWEST).totalElements());
+
+        var duplicate = assertThrows(ReviewCycleException.class,
+                () -> rejections.reject(reviewer, requestId, rejection, "duplicate-test"));
+        assertEquals("QRY-REV-003", duplicate.getCode());
+        assertApprovalError("QRY-REV-003", reviewer, requestId, review.input());
+        assertEquals(10, jdbc.queryForObject("select rejected_submission_count from staff_users where id=?", Integer.class, editor));
+        assertEquals("ACTIVE", jdbc.queryForObject("select account_status from staff_users where id=?", String.class, editor));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from system_alerts where target_user_id=? and type='EDITOR_REJECTION_THRESHOLD'
+                """, Integer.class, editor));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from audit_logs where request_id=? and action='REVIEW_REJECTED'
+                and actor_user_id=? and subject_user_id=? and correlation_id='reject-test'
+                and after_data->>'reviewComment'=?
+                """, Integer.class, requestId, reviewer, editor, rejection.reviewComment()));
+    }
+
+    @Test void rejectsDecisionsForAnotherRevisorOrAnOutdatedCycle()
+    {
+        var review = seedApproval("UPDATE_VILLAGE", List.of(nameChange("Village", "Submitted name")));
+        UUID requestId = review.requestId();
+        var current = new RejectReviewRequest(review.cycleId(), "Verify the source.");
+        var outdated = new RejectReviewRequest(UUID.randomUUID(), current.reviewComment());
+
+        var forbidden = assertThrows(ReviewCycleException.class,
+                () -> rejections.reject(otherReviewer, requestId, current, "other-revisor"));
+        assertEquals("QRY-REV-001", forbidden.getCode());
+        var conflict = assertThrows(ReviewCycleException.class,
+                () -> rejections.reject(reviewer, requestId, outdated, "outdated-cycle"));
+        assertEquals("QRY-REV-003", conflict.getCode());
+        assertEquals("PENDING_REVIEW", queries.detail(reviewer, requestId).requestStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void recordsRejectionWhenTheAssignedEditorIsUnavailable(boolean unassigned)
+    {
+        var review = seedApproval("UPDATE_VILLAGE", List.of(nameChange("Village", "Revised name")));
+        UUID assignedUser = unassigned ? null : reviewer;
+        jdbc.update("update village_content_requests set assigned_editor_id=? where id=?",
+                assignedUser, review.requestId());
+
+        rejections.reject(reviewer, review.requestId(),
+                new RejectReviewRequest(review.cycleId(), "Verify the source."), "reject-unavailable-editor");
+
+        assertEquals(REJECTED, jdbc.queryForObject(REQUEST_STATUS_SQL,
+                String.class, review.requestId()));
+        assertEquals(0, jdbc.queryForObject("select rejected_submission_count from staff_users where id=?",
+                Integer.class, reviewer));
     }
 
     @Test void approvesEverySupportedChildRecordUsingItsReviewedId()
@@ -442,9 +523,9 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
                         + "values (?,?,?,?,'UPDATE_VILLAGE',?,1,'Review request',?)",
                 request, village, reviewer, reviewer, requestStatus, submittedAt.atOffset(ZoneOffset.UTC));
         var bundle = bundle();
-        String decision = "REJECTED".equals(cycleStatus) ? "REJECTED" : null;
-        String reason = "REJECTED".equals(cycleStatus) ? "Correction required" : null;
-        Instant decided = "REJECTED".equals(cycleStatus) ? submittedAt.plusSeconds(1) : null;
+        String decision = REJECTED.equals(cycleStatus) ? REJECTED : null;
+        String reason = REJECTED.equals(cycleStatus) ? "Correction required" : null;
+        Instant decided = REJECTED.equals(cycleStatus) ? submittedAt.plusSeconds(1) : null;
         Instant withdrawn = "WITHDRAWN".equals(cycleStatus) ? submittedAt.plusSeconds(1) : null;
         jdbc.update("insert into review_cycles(request_id,reviewer_id,cycle_number,status,submitted_at,decision,decision_reason,decided_at,withdrawn_at,content_snapshot,source_snapshot,snapshot_hash) "
                         + "values (?,?,1,?,?,?,?,?,?,?::jsonb,?::jsonb,?)",
