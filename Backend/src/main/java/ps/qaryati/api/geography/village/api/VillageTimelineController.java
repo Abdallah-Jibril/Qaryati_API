@@ -25,7 +25,7 @@ public class VillageTimelineController
     private static final String VILLAGE_PATH = MvcUriComponentsBuilder
             .fromController(UriComponentsBuilder.newInstance(), VillageController.class)
             .build().toUriString();
-    static final String TIMELINE_SEGMENT = "timeline";
+    private static final String TIMELINE_SEGMENT = "timeline";
 
     private final VillageTimelineService timelines;
 

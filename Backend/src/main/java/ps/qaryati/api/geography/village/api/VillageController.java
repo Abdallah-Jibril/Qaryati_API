@@ -18,13 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ps.qaryati.api.geography.village.api.dto.NearbyVillagePageResponse;
 import ps.qaryati.api.geography.village.api.dto.NearbyVillageRequest;
-import ps.qaryati.api.geography.village.api.dto.PublishedVillagePageResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.application.VillageQueryService;
 import ps.qaryati.api.geography.village.domain.Village;
 import ps.qaryati.api.shared.web.ApiLink;
-import ps.qaryati.api.shared.web.ApiNavigation;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -69,7 +67,7 @@ public class VillageController {
      * @return the HTTP response with its status, headers, and response body
      */
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Page<VillageSummaryResponse>> listPublishedVillages(
+    public ResponseEntity<VillageCatalogPage> listPublishedVillages(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) UUID governorateId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -84,9 +82,15 @@ public class VillageController {
                         size
                 );
 
-        Map<String, ApiLink> links = ApiNavigation.pages(page, villages.getTotalPages(), Integer.MAX_VALUE,
-                target -> VillageNavigation.list(name, governorateId, target, size));
-        return ResponseEntity.ok(new PublishedVillagePageResponse(villages, links));
+        Map<String, ApiLink> links = new LinkedHashMap<>();
+        links.put("self", VillageNavigation.catalogPage(name, governorateId, page, size));
+        if (villages.hasPrevious()) {
+            links.put("prev", VillageNavigation.catalogPage(name, governorateId, page - 1, size));
+        }
+        if (villages.hasNext()) {
+            links.put("next", VillageNavigation.catalogPage(name, governorateId, page + 1, size));
+        }
+        return ResponseEntity.ok(new VillageCatalogPage(villages, links));
     }
 
     // =========================================================

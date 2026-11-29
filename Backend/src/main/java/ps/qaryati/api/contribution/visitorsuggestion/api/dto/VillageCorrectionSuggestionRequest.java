@@ -8,6 +8,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionSourceType;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -37,6 +42,7 @@ public record VillageCorrectionSuggestionRequest(
         String fieldName,
 
         @NotBlank
+        @JsonDeserialize(using = ProposedValueDeserializer.class)
         String proposedValue,
 
         @NotNull
@@ -66,6 +72,10 @@ public record VillageCorrectionSuggestionRequest(
                 }
 
                 String value = proposedValue.trim();
+
+                if (fieldName.equals("arabicName") || fieldName.equals("englishName")) {
+                        return value.length() <= 100;
+                }
 
                 if (!fieldName.equals("latitude")
                         && !fieldName.equals("longitude")
@@ -107,6 +117,24 @@ public record VillageCorrectionSuggestionRequest(
 
                 } catch (NumberFormatException exception) {
                         return false;
+                }
+        }
+
+        /** Requires the proposed correction to be a JSON string. */
+        static final class ProposedValueDeserializer extends ValueDeserializer<String> {
+                /**
+                 * Reads a proposed value without coercing a number, boolean, or other JSON type.
+                 *
+                 * @param parser the parser positioned at the proposed value
+                 * @param context the context used to report invalid input
+                 * @return the proposed correction text
+                 */
+                @Override
+                public String deserialize(JsonParser parser, DeserializationContext context) {
+                        if (!parser.hasToken(JsonToken.VALUE_STRING)) {
+                                return context.reportInputMismatch(String.class, "proposedValue must be a JSON string");
+                        }
+                        return parser.getString();
                 }
         }
 }

@@ -5,12 +5,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import ps.qaryati.api.contribution.visitorsuggestion.api.dto.VillageCorrectionSuggestionRequest;
 import ps.qaryati.api.contribution.visitorsuggestion.application.VisitorSuggestionCommandService;
+import ps.qaryati.api.shared.error.GlobalExceptionHandler;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import java.util.UUID;
@@ -41,6 +43,7 @@ class VisitorSuggestionControllerTest {
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
                 .build();
     }
@@ -60,6 +63,53 @@ class VisitorSuggestionControllerTest {
                   "explanation": "Test explanation"
                 }
                 """.formatted(UUID.randomUUID());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {NEW_VILLAGE_ENDPOINT, CORRECTION_ENDPOINT})
+    void shouldReportUnreadableBodiesAndUnsupportedMedia(String endpoint) throws Exception {
+        String valid = endpoint.equals(NEW_VILLAGE_ENDPOINT) ? validNewVillageRequest() : validCorrectionRequest();
+        for (String body : new String[]{"", "{", valid.replace("\"URL\"", "\"INVALID\""),
+                valid.replace("\"URL\"", "\"url\""),
+                valid.replaceFirst("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", "not-a-uuid")}) {
+            mockMvc.perform(post(endpoint).contentType(MediaType.APPLICATION_JSON)
+                            .header("X-Correlation-ID", "qa-invalid-body").content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(header().string("X-Correlation-ID", "qa-invalid-body"))
+                    .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"))
+                    .andExpect(jsonPath("$.correlationId").value("qa-invalid-body"));
+        }
+        mockMvc.perform(post(endpoint).contentType(MediaType.TEXT_PLAIN).content(valid))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        verifyNoInteractions(suggestionService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12.5", "true", "{}", "[]"})
+    void shouldRejectNonStringCorrectionValues(String token) throws Exception {
+        String body = validCorrectionRequest().replace("\"Corrected Village Name\"", token);
+        mockMvc.perform(post(CORRECTION_ENDPOINT).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        verifyNoInteractions(suggestionService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"arabicName", "englishName"})
+    void shouldValidateCorrectedNameLengthAfterTrimming(String fieldName) throws Exception {
+        String body = validCorrectionRequest().replace("englishName", fieldName);
+        mockMvc.perform(post(CORRECTION_ENDPOINT).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("Corrected Village Name", " " + "a".repeat(101) + " ")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("proposedValueValid"));
+        verifyNoInteractions(suggestionService);
+
+        when(suggestionService.submitCorrection(any(), anyString())).thenReturn(UUID.randomUUID());
+        mockMvc.perform(post(CORRECTION_ENDPOINT).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("Corrected Village Name", " " + "a".repeat(100) + " ")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$._links.village.method").value("GET"));
     }
 
     private String validCorrectionRequest() {

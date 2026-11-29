@@ -49,7 +49,7 @@ public record VillageDetailsResponse(
     public Map<String, ApiLink> links() {
         ApiLink self = VillageNavigation.details(id);
         ApiLink timeline = VillageNavigation.timeline(id);
-        if (latitude == null) {
+        if (latitude == null || longitude == null) {
             return Map.of("self", self, "timeline", timeline);
         }
         var search = new NearbyVillageRequest(id, null, null, null, null, null);

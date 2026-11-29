@@ -1,6 +1,5 @@
 package ps.qaryati.api.geography.village.api;
 
-import org.springframework.http.HttpMethod;
 import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 import ps.qaryati.api.geography.village.api.dto.NearbyVillageRequest;
@@ -39,46 +38,68 @@ public final class VillageNavigation
      * Builds the historical timeline link for the village.
      *
      * @param villageId the village ID
-     * @return the applicable relative navigation link or links
+     * @return the relative timeline link
      */
     public static ApiLink timeline(UUID villageId)
     {
-        String href = UriComponentsBuilder.fromPath(details(villageId).href())
-                .pathSegment(VillageTimelineController.TIMELINE_SEGMENT).build().toUriString();
-        return new ApiLink(href, HttpMethod.GET.name());
+        String href = MvcUriComponentsBuilder.fromMethodName(UriComponentsBuilder.newInstance(),
+                VillageTimelineController.class, "getPublishedVillageTimeline", villageId)
+                .build().toUriString();
+        return new ApiLink(href, "GET");
     }
 
     /**
-     * Builds a catalog page link with the supplied name and governorate filters.
+     * Links to the public catalog, optionally filtered by governorate.
      *
-     * @param name the name used for lookup or display
-     * @param governorateId the governorate ID used to scope the operation
-     * @param page the zero-based page index
-     * @param size the maximum number of items per page
-     * @return the applicable relative navigation link or links
+     * @param governorateId the governorate to filter by, or {@code null} for all governorates
+     * @return the relative catalog link
      */
-    public static ApiLink list(String name, UUID governorateId, int page, int size)
+    public static ApiLink catalog(UUID governorateId)
+    {
+        return new ApiLink(catalogUri(governorateId).build().toUriString(), "GET");
+    }
+
+    /**
+     * Starts a catalog URI and applies the optional governorate filter.
+     *
+     * @param governorateId the governorate to filter by, or {@code null} for all governorates
+     * @return the builder for the relative catalog URI
+     */
+    private static UriComponentsBuilder catalogUri(UUID governorateId)
     {
         UriComponentsBuilder uri = UriComponentsBuilder.fromPath(VILLAGES_PATH);
-        if (name != null)
-        {
-            uri.queryParam("name", "{name}");
-        }
-        if (governorateId != null)
-        {
+        if (governorateId != null) {
             uri.queryParam("governorateId", governorateId);
         }
-        String href = uri.queryParam("page", page).queryParam("size", size).encode()
-                .buildAndExpand(name == null ? Map.of() : Map.of("name", name)).toUriString();
-        return new ApiLink(href, HttpMethod.GET.name());
+        return uri;
+    }
+
+    /**
+     * Links to a catalog page with the supplied name and governorate filters.
+     *
+     * @param name the optional village search term
+     * @param governorateId the optional governorate filter
+     * @param page the zero-based page index
+     * @param size the requested page size
+     * @return the relative catalog page link
+     */
+    static ApiLink catalogPage(String name, UUID governorateId, int page, int size)
+    {
+        UriComponentsBuilder uri = catalogUri(governorateId)
+                .queryParam("page", page).queryParam("size", size);
+        if (name != null) {
+            uri.queryParam("name", "{name}");
+        }
+        return new ApiLink(uri.encode().buildAndExpand(name == null ? Map.of() : Map.of("name", name))
+                .toUriString(), "GET");
     }
 
     /**
      * Builds a proximity-search page link that preserves the center and radius.
      *
-     * @param request the request values validated before applying the operation
+     * @param request the validated search origin, radius, and page size
      * @param page the zero-based page index
-     * @return the applicable relative navigation link or links
+     * @return the relative proximity-search page link
      */
     public static ApiLink nearby(NearbyVillageRequest request, int page)
     {

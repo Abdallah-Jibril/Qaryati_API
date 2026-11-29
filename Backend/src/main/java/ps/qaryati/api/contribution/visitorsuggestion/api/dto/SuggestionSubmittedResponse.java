@@ -5,7 +5,6 @@ import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionStatus;
 import ps.qaryati.api.shared.web.ApiLink;
 
 import java.util.Map;
-
 import java.util.UUID;
 
 /**
