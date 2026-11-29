@@ -48,6 +48,7 @@ public interface DraftLinkAvailabilityRepository extends Repository<VillageConte
          * @return whether the stated condition holds
          */
         Boolean getDeletable();
+        Boolean getSubmittable();
     }
 
     /**
@@ -63,7 +64,14 @@ public interface DraftLinkAvailabilityRepository extends Repository<VillageConte
                    (r.created_by_staff_id = :owner and r.current_review_cycle = 0
                      and not exists (select 1 from review_cycles rc where rc.request_id = r.id)
                      and not exists (select 1 from content_changes applied
-                                     where applied.request_id = r.id and applied.applied_at is not null)) as "deletable"
+                                     where applied.request_id = r.id and applied.applied_at is not null)) as "deletable",
+                   (exists (select 1 from content_changes proposed where proposed.request_id = r.id)
+                     and not exists (select 1 from content_changes missing
+                                     where missing.request_id = r.id
+                                       and not exists (select 1 from source_citations sc
+                                                       where sc.content_change_id = missing.id))
+                     and not exists (select 1 from content_changes applied
+                                     where applied.request_id = r.id and applied.applied_at is not null)) as "submittable"
             from village_content_requests r
             left join villages v on v.id = r.village_id
             left join content_changes c on c.request_id = r.id and c.applied_at is not null

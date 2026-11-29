@@ -23,9 +23,10 @@ public class DraftLinkPolicy
      * @param published the published supplied to this operation
      * @param appliedChanges the applied changes included in this operation
      * @param deletable the deletable supplied to this operation
+     * @param submittable whether the draft has changes with citations and no applied changes
      */
     public record Access(UUID villageId, long version, boolean published, Set<UUID> appliedChanges,
-                         boolean deletable)
+                         boolean deletable, boolean submittable)
     {
         /**
          * Creates an access with its required collaborators or values.
@@ -72,6 +73,18 @@ public class DraftLinkPolicy
         {
             return deletable && version == returnedVersion;
         }
+
+        /**
+         * Checks whether the displayed draft can be submitted for review.
+         *
+         * @param village the village shown in the response
+         * @param returnedVersion the draft version shown in the response
+         * @return whether the submit link can be displayed
+         */
+        public boolean submittable(UUID village, long returnedVersion)
+        {
+            return editable(village, returnedVersion) && submittable && appliedChanges.isEmpty();
+        }
     }
 
     /**
@@ -93,7 +106,7 @@ public class DraftLinkPolicy
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             result.put(id, new Access(root.getVillageId(), root.getVersion(),
                     "PUBLISHED".equals(root.getVillageStatus()), applied,
-                    Boolean.TRUE.equals(root.getDeletable())));
+                    Boolean.TRUE.equals(root.getDeletable()), Boolean.TRUE.equals(root.getSubmittable())));
         });
         return Map.copyOf(result);
     }

@@ -117,6 +117,12 @@ public class DraftHypermediaAssembler
         if (access.deletable(version))
             link(links, "delete", path(DRAFTS + "/{id}")
                     .queryParam("expectedVersion", version).buildAndExpand(requestId).toUriString(), "DELETE");
+        if (access.submittable(villageId, version))
+        {
+            link(links, "submit", path(DRAFTS + "/{id}/submit")
+                    .buildAndExpand(requestId).toUriString(), "POST");
+            link(links, "revisors", path("/api/v1/editor/revisors").toUriString(), "GET");
+        }
         return links;
     }
 

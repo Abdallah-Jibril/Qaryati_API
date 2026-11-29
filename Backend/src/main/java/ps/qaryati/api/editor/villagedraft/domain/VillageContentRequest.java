@@ -31,6 +31,8 @@ public class VillageContentRequest extends BaseEntity
     private String title;
     @Column(name = "current_review_cycle", nullable = false)
     private int currentReviewCycle;
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
     @Version
     @Column(nullable = false)
     private long version;
