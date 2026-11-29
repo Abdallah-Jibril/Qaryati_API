@@ -52,7 +52,7 @@ public class VillageController {
     // =========================================================
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Page<VillageSummaryResponse>> listPublishedVillages(
+    public ResponseEntity<VillageCatalogPage> listPublishedVillages(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) UUID governorateId,
             @RequestParam(defaultValue = "0") @Min(0) int page,

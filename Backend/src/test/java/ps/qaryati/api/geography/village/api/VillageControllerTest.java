@@ -133,15 +133,15 @@ class VillageControllerTest {
                 null, null, 0, 10
         )).thenReturn(villages);
 
-        ResponseEntity<Page<VillageSummaryResponse>> response =
+        ResponseEntity<VillageCatalogPage> response =
                 villageController.listPublishedVillages(
                         null, null, 0, 10
                 );
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getTotalElements());
-        assertEquals(village, response.getBody().getContent().get(0));
+        assertEquals(1, response.getBody().totalElements());
+        assertEquals(village, response.getBody().content().get(0));
 
         verify(villageQueryService)
                 .searchPublishedVillages(null, null, 0, 10);
@@ -157,15 +157,15 @@ class VillageControllerTest {
                 null, null, 0, 10
         )).thenReturn(emptyPage);
 
-        ResponseEntity<Page<VillageSummaryResponse>> response =
+        ResponseEntity<VillageCatalogPage> response =
                 villageController.listPublishedVillages(
                         null, null, 0, 10
                 );
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertTrue(response.getBody().isEmpty());
-        assertEquals(0, response.getBody().getTotalElements());
+        assertTrue(response.getBody().empty());
+        assertEquals(0, response.getBody().totalElements());
 
         verify(villageQueryService)
                 .searchPublishedVillages(null, null, 0, 10);
@@ -181,14 +181,14 @@ class VillageControllerTest {
                 "Beita", null, 0, 10
         )).thenReturn(villages);
 
-        ResponseEntity<Page<VillageSummaryResponse>> response =
+        ResponseEntity<VillageCatalogPage> response =
                 villageController.listPublishedVillages(
                         "Beita", null, 0, 10
                 );
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getTotalElements());
+        assertEquals(1, response.getBody().totalElements());
 
         verify(villageQueryService)
                 .searchPublishedVillages("Beita", null, 0, 10);
@@ -204,7 +204,7 @@ class VillageControllerTest {
                 null, governorateId, 0, 10
         )).thenReturn(villages);
 
-        ResponseEntity<Page<VillageSummaryResponse>> response =
+        ResponseEntity<VillageCatalogPage> response =
                 villageController.listPublishedVillages(
                         null, governorateId, 0, 10
                 );
@@ -214,7 +214,7 @@ class VillageControllerTest {
 
         assertEquals(
                 governorateId,
-                response.getBody().getContent().get(0).governorateId()
+                response.getBody().content().get(0).governorateId()
         );
 
         verify(villageQueryService)
@@ -235,17 +235,17 @@ class VillageControllerTest {
                 null, null, 1, 5
         )).thenReturn(villages);
 
-        ResponseEntity<Page<VillageSummaryResponse>> response =
+        ResponseEntity<VillageCatalogPage> response =
                 villageController.listPublishedVillages(
                         null, null, 1, 5
                 );
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getNumber());
-        assertEquals(5, response.getBody().getSize());
-        assertEquals(12, response.getBody().getTotalElements());
-        assertEquals(3, response.getBody().getTotalPages());
+        assertEquals(1, response.getBody().number());
+        assertEquals(5, response.getBody().size());
+        assertEquals(12, response.getBody().totalElements());
+        assertEquals(3, response.getBody().totalPages());
 
         verify(villageQueryService)
                 .searchPublishedVillages(null, null, 1, 5);
@@ -261,14 +261,14 @@ class VillageControllerTest {
                 "Beita", governorateId, 0, 10
         )).thenReturn(villages);
 
-        ResponseEntity<Page<VillageSummaryResponse>> response =
+        ResponseEntity<VillageCatalogPage> response =
                 villageController.listPublishedVillages(
                         "Beita", governorateId, 0, 10
                 );
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getTotalElements());
+        assertEquals(1, response.getBody().totalElements());
 
         verify(villageQueryService)
                 .searchPublishedVillages(
