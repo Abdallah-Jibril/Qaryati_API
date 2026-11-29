@@ -19,12 +19,14 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewQueueItemResponse;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ApproveReviewRequest;
+import ps.qaryati.api.revisor.reviewrequest.api.dto.RejectReviewRequest;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewQueuePageResponse;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewQueueSort;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewRequestDetailResponse;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleException;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewApprovalService;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleQueryService;
+import ps.qaryati.api.revisor.reviewrequest.application.ReviewRejectionService;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
 import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository;
 import ps.qaryati.api.security.config.JwtTokenVersionValidator;
@@ -45,6 +47,7 @@ import java.util.UUID;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -60,6 +63,7 @@ class RevisorReviewQueueControllerTest
         @Bean ObjectMapper objectMapper() { return JsonMapper.builder().build(); }
         @Bean ReviewCycleQueryService service() { return mock(ReviewCycleQueryService.class); }
         @Bean ReviewApprovalService approvals() { return mock(ReviewApprovalService.class); }
+        @Bean ReviewRejectionService rejections() { return mock(ReviewRejectionService.class); }
         @Bean StaffUserRepository staffUsers() { return mock(StaffUserRepository.class); }
         @Bean static MethodValidationPostProcessor methodValidationPostProcessor()
         { return new MethodValidationPostProcessor(); }
@@ -118,6 +122,46 @@ class RevisorReviewQueueControllerTest
                 .andExpect(jsonPath("$.appliedChanges").value(2))
                 .andExpect(jsonPath("$._links.village.href").value("/api/v1/geography/villages/" + village));
         verify(approvals).approve(eq(reviewer), eq(request), eq(input), anyString());
+    }
+
+    @Test void rejectionRequiresRevisorAndValidCycleAndComment() throws Exception
+    {
+        UUID cycle = UUID.randomUUID();
+        String route = "/api/v1/revisor/review-requests/" + request + "/reject";
+        var rejection = new RejectReviewRequest(cycle, "Confirm the year against the cited source.");
+        var rejections = context.getBean(ReviewRejectionService.class);
+        var json = context.getBean(ObjectMapper.class);
+        String valid = json.writeValueAsString(rejection);
+        when(rejections.reject(reviewer, request, rejection, "reject-test"))
+                .thenReturn(new ReviewRejectionService.Rejection(cycle, reviewer, Instant.EPOCH, rejection.reviewComment()));
+
+        mvc.perform(patch(route).contentType(MediaType.APPLICATION_JSON).content(valid))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch(route).header("Authorization", bearer("EDITOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content(valid))
+                .andExpect(status().isForbidden());
+        String token = bearer("REVISOR");
+        for (var invalid : List.of(new RejectReviewRequest(null, rejection.reviewComment()),
+                new RejectReviewRequest(cycle, null), new RejectReviewRequest(cycle, "  "),
+                new RejectReviewRequest(cycle, "x".repeat(501))))
+        {
+            mvc.perform(patch(route).header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(invalid)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        }
+        mvc.perform(patch(route).header("Authorization", token).contentType(MediaType.TEXT_PLAIN).content(valid))
+                .andExpect(status().isUnsupportedMediaType());
+        verifyNoInteractions(rejections);
+
+        mvc.perform(patch(route).header("Authorization", token).header(CorrelationIdFilter.HEADER_NAME, "reject-test")
+                        .contentType(MediaType.APPLICATION_JSON).content(valid.replace("Confirm", "  Confirm")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.requestId").value(request.toString()))
+                .andExpect(jsonPath("$.reviewCycleId").value(cycle.toString()))
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.reviewComment").value(rejection.reviewComment()))
+                .andExpect(jsonPath("$._links.queue.href").value("/api/v1/revisor/review-requests"));
+        verify(rejections).reject(reviewer, request, rejection, "reject-test");
     }
 
     private String bearer(String role)
@@ -193,6 +237,8 @@ class RevisorReviewQueueControllerTest
         mvc.perform(get(base + "/{requestId}", request).header("Authorization", bearer("REVISOR")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._links.self.href").value(base + "/" + request))
-                .andExpect(jsonPath("$._links.queue.href").value(base));
+                .andExpect(jsonPath("$._links.queue.href").value(base))
+                .andExpect(jsonPath("$._links.reject.href").value(base + "/" + request + "/reject"))
+                .andExpect(jsonPath("$._links.reject.method").value("PATCH"));
     }
 }

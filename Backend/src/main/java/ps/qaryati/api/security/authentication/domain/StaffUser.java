@@ -282,4 +282,10 @@ public class StaffUser extends BaseEntity
         failedLoginAttempts = 0;
         lastLoginAt = now;
     }
+
+    /** Counts one rejected submission for the editor rejection alert rule. */
+    public void recordRejectedSubmission()
+    {
+        rejectedSubmissionCount++;
+    }
 }

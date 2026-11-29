@@ -53,9 +53,21 @@ public record ReviewRequestDetailResponse(
     {
         return Map.of("self", ApiNavigation.item(RevisorReviewQueueController.class, requestId),
                 "queue", ApiNavigation.get(ApiNavigation.route(RevisorReviewQueueController.class)),
-                "approve", new ApiLink(ApiNavigation.route(RevisorReviewQueueController.class)
-                        .pathSegment(requestId.toString(), RevisorReviewQueueController.APPROVAL_SEGMENT)
-                        .build().toUriString(), HttpMethod.PUT.name()));
+                "approve", decisionLink(RevisorReviewQueueController.APPROVAL_SEGMENT, HttpMethod.PUT),
+                "reject", decisionLink(RevisorReviewQueueController.REJECTION_SEGMENT, HttpMethod.PATCH));
+    }
+
+    /**
+     * Builds a decision link for this request.
+     *
+     * @param action the mapped decision segment
+     * @param method the HTTP method for the decision
+     * @return the link to the decision endpoint
+     */
+    private ApiLink decisionLink(String action, HttpMethod method)
+    {
+        return new ApiLink(ApiNavigation.route(RevisorReviewQueueController.class)
+                .pathSegment(requestId.toString(), action).build().toUriString(), method.name());
     }
 
     /**
