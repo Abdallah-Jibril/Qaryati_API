@@ -121,7 +121,7 @@ class EditorVillageDraftControllerTest
     @Test void submitsOwnedDraftWithVersionAndCorrelation() throws Exception
     {
         var result = new VillageSubmissionResponse(request, "PENDING_REVIEW", 4, Instant.now());
-        when(context.getBean(VillageSubmissionService.class).submit(eq(owner), eq(request), eq(3L), eq(village), eq("edt06-test")))
+        when(context.getBean(VillageSubmissionService.class).submit(owner, request, 3L, village, "edt06-test"))
                 .thenReturn(result);
         mvc.perform(post("/api/v1/editor/drafts/" + request + "/submit")
                         .header("Authorization", bearer("EDITOR")).header("X-Correlation-ID", "edt06-test")
