@@ -26,10 +26,11 @@ public record VillageDetailsResponse(
     @JsonProperty("_links")
     public Map<String, ApiLink> links() {
         ApiLink self = VillageNavigation.details(id);
-        if (latitude == null) {
-            return Map.of("self", self);
+        ApiLink timeline = VillageNavigation.timeline(id);
+        if (latitude == null || longitude == null) {
+            return Map.of("self", self, "timeline", timeline);
         }
         var search = new NearbyVillageRequest(id, null, null, null, null, null);
-        return Map.of("self", self, "nearby", VillageNavigation.nearby(search, search.page()));
+        return Map.of("self", self, "timeline", timeline, "nearby", VillageNavigation.nearby(search, search.page()));
     }
 }
