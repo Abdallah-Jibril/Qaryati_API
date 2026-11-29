@@ -1,6 +1,7 @@
 package ps.qaryati.api.revisor.reviewrequest.api.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import ps.qaryati.api.revisor.reviewrequest.api.RevisorNewVillageDraftController;
 import ps.qaryati.api.revisor.reviewrequest.api.RevisorReviewQueueController;
 import ps.qaryati.api.shared.web.ApiLink;
 import ps.qaryati.api.shared.web.ApiNavigation;
@@ -42,6 +43,10 @@ public record ReviewQueueItemResponse(
     @JsonProperty("_links")
     public Map<String, ApiLink> links()
     {
-        return Map.of("self", ApiNavigation.item(RevisorReviewQueueController.class, requestId));
+        var self = ApiNavigation.item(RevisorReviewQueueController.class, requestId);
+        if ("NEW_VILLAGE".equals(requestType))
+            return Map.of("self", self,
+                    "newVillageDraft", ApiNavigation.item(RevisorNewVillageDraftController.class, villageId));
+        return Map.of("self", self);
     }
 }

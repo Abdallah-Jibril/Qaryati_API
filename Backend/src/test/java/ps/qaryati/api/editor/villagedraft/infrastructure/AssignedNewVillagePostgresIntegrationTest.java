@@ -127,6 +127,30 @@ class AssignedNewVillagePostgresIntegrationTest
                 .filter(item -> request.equals(item.requestId())).count());
         assertEquals("NEW_VILLAGE", reviews.detail(revisor, request).requestType());
         assertEquals("DRAFT", jdbc.queryForObject("select status from villages where id=?", String.class, village));
+
+        jdbc.update("update sources set title=? where id=?", "Updated catalog title", source);
+        var assignedReviewer = jwt().jwt(token -> token.subject(revisor.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_REVISOR"));
+        String reviewPath = "/api/v1/revisor/new-village-drafts/" + village;
+        mvc.perform(get("/api/v1/revisor/review-requests").with(assignedReviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0]._links.newVillageDraft.href").value(reviewPath));
+        mvc.perform(get(reviewPath).with(assignedReviewer))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.requestId").value(request.toString()))
+                .andExpect(jsonPath("$.villageId").value(village.toString()))
+                .andExpect(jsonPath("$.preparedByEditorId").value(owner.toString()))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.reviewStatus").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.contentSnapshot.changes[0].newValue").value("Documented history"))
+                .andExpect(jsonPath("$.sources[0].sourceId").value(source.toString()))
+                .andExpect(jsonPath("$.sources[0].title").value("Evidence"))
+                .andExpect(jsonPath("$._links.self.href").value(reviewPath))
+                .andExpect(jsonPath("$._links.approve.method").value("PUT"))
+                .andExpect(jsonPath("$._links.reject.method").value("PATCH"));
+        mvc.perform(get("/api/v1/geography/villages/{villageId}", village))
+                .andExpect(status().isNotFound());
     }
 
     @Test void controllerRejectsMissingWrongRoleAndMalformedIdentityBeforeQuery()
