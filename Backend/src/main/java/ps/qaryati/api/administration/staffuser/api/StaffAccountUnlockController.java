@@ -19,6 +19,7 @@ import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
 import java.util.UUID;
 
+/** Clears a staff account's login lock and returns a link to its updated account details. */
 @RestController
 @RequestMapping(
         value = "/api/v1/admin/users/{userId}/unlock",
@@ -28,11 +29,25 @@ public class StaffAccountUnlockController
 {
     private final StaffAccountUnlockService staffAccountUnlockService;
 
+    /**
+     * Creates a staff account unlock controller with its required collaborators or values.
+     *
+     * @param staffAccountUnlockService the staff account unlock service used by this component
+     */
     public StaffAccountUnlockController(StaffAccountUnlockService staffAccountUnlockService)
     {
         this.staffAccountUnlockService = staffAccountUnlockService;
     }
 
+    /**
+     * Clears a staff account’s lock and returns navigation to the updated account.
+     *
+     * @param userId the target staff account ID
+     * @param request the request values validated before applying the operation
+     * @param jwt the authenticated staff token
+     * @param servletRequest the HTTP request carrying the correlation identifier
+     * @return the HTTP response with its status, headers, and response body
+     */
     @PatchMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StaffAccountUnlockResponse> unlockStaffAccount(
             @PathVariable UUID userId,

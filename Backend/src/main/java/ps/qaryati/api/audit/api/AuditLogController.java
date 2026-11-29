@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Provides role-scoped audit history and exports the same filtered records as an Excel workbook. */
 @RestController
 @RequestMapping(value = "/api/v1/audit-logs", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AuditLogController
@@ -42,11 +43,24 @@ public class AuditLogController
 
     private final AuditLogQueryService auditLogs;
 
+    /**
+     * Creates an audit log controller with its required collaborators or values.
+     *
+     * @param auditLogs the audit log query service used by this component
+     */
     public AuditLogController(AuditLogQueryService auditLogs)
     {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Returns a filtered page of audit events visible to the authenticated staff member.
+     *
+     * @param request the request values validated before applying the operation
+     * @param pagination the pagination supplied to this operation
+     * @param jwt the authenticated staff token
+     * @return the HTTP response with its status, headers, and response body
+     */
     @GetMapping
     public ResponseEntity<AuditLogPageResponse> list(
             @Valid @ModelAttribute AuditLogSearchRequest request,
@@ -78,6 +92,15 @@ public class AuditLogController
         ));
     }
 
+    /**
+     * Downloads audit events matching the same role scope and filters as the JSON listing.
+     *
+     * @param request the request values validated before applying the operation
+     * @param options the options supplied to this operation
+     * @param jwt the authenticated staff token
+     * @return the Excel download and its attachment headers
+     * @throws IOException if the operation cannot be completed
+     */
     @GetMapping(value = EXPORT_PATH, produces = XLSX)
     public ResponseEntity<byte[]> export(
             @Valid @ModelAttribute AuditLogSearchRequest request,
@@ -99,6 +122,14 @@ public class AuditLogController
                 .body(AuditLogWorkbook.encode(entries));
     }
 
+    /**
+     * Builds the page link used by the audit log response.
+     *
+     * @param request the request values validated before applying the operation
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     * @return the applicable relative navigation link or links
+     */
     private ApiLink pageLink(AuditLogSearchRequest request, int page, int size)
     {
         String href = withFilters(UriComponentsBuilder.fromPath(AUDIT_LOGS_PATH), request)
@@ -108,6 +139,13 @@ public class AuditLogController
         return new ApiLink(href, "GET");
     }
 
+    /**
+     * Returns the audit log with the supplied filters.
+     *
+     * @param uri the uri components builder used by this component
+     * @param request the request values validated before applying the operation
+     * @return the resulting uri components builder
+     */
     private UriComponentsBuilder withFilters(UriComponentsBuilder uri, AuditLogSearchRequest request)
     {
         return uri

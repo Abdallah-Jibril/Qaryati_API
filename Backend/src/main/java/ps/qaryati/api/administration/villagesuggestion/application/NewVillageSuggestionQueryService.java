@@ -17,16 +17,29 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
+/** Reads new village suggestion records within the caller’s applicable scope. */
 @Service
 public class NewVillageSuggestionQueryService
 {
     private final VisitorSuggestionRepository suggestions;
 
+    /**
+     * Creates a new village suggestion query service with its required collaborators or values.
+     *
+     * @param suggestions the visitor suggestion repository used by this component
+     */
     public NewVillageSuggestionQueryService(VisitorSuggestionRepository suggestions)
     {
         this.suggestions = suggestions;
     }
 
+    /**
+     * Lists matching new village suggestion records for the request.
+     *
+     * @param request the request values validated before applying the operation
+     * @param reviewLink the review link supplied to this operation
+     * @return the requested page and its pagination totals
+     */
     @Transactional(readOnly = true)
     public Page<NewVillageSuggestionsResponse.Item> list(NewVillageSuggestionSearchRequest request,
                                                         Function<UUID, ApiLink> reviewLink)
@@ -36,6 +49,13 @@ public class NewVillageSuggestionQueryService
                 .map(suggestion -> toItem(suggestion, reviewLink));
     }
 
+    /**
+     * Maps the supplied new village suggestion data to item form.
+     *
+     * @param suggestion the suggestion supplied to this operation
+     * @param reviewLink the review link supplied to this operation
+     * @return the resulting item
+     */
     private NewVillageSuggestionsResponse.Item toItem(VisitorSuggestion suggestion, Function<UUID, ApiLink> reviewLink)
     {
         Map<String, ApiLink> links = suggestion.getStatus() == SuggestionStatus.SUBMITTED

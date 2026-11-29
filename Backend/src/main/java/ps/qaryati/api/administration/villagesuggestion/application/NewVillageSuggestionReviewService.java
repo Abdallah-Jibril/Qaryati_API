@@ -29,6 +29,7 @@ import java.util.UUID;
 
 import static ps.qaryati.api.administration.villagesuggestion.application.NewVillageSuggestionReviewException.Failure.*;
 
+/** Records a suggestion decision and creates an editor draft atomically when an assignment is accepted. */
 @Service
 @RequiredArgsConstructor
 public class NewVillageSuggestionReviewService
@@ -42,6 +43,16 @@ public class NewVillageSuggestionReviewService
     private final VillageContentRequestRepository drafts;
     private final AuditLogWriter audit;
 
+    /**
+     * Locks the submitted suggestion and records rejection or creates an editor draft in the same transaction.
+     *
+     * @param adminId the administrator who initiated the operation
+     * @param suggestionId the visitor suggestion ID
+     * @param request the request values validated before applying the operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @param suggestionsPath the suggestions path supplied to this operation
+     * @return the resulting new village suggestion reviewed response
+     */
     @Transactional
     public NewVillageSuggestionReviewedResponse review(UUID adminId, UUID suggestionId,
                                                       ReviewNewVillageSuggestionRequest request, String correlationId,
@@ -93,6 +104,12 @@ public class NewVillageSuggestionReviewService
                 links(suggestionsPath, suggestion.getStatus()));
     }
 
+    /**
+     * Creates a draft village for the new village suggestion review workflow.
+     *
+     * @param suggestion the suggestion supplied to this operation
+     * @return the resulting village
+     */
     private Village createDraftVillage(VisitorSuggestion suggestion)
     {
         String arabicName = suggestion.getSuggestedArabicName();
@@ -115,12 +132,27 @@ public class NewVillageSuggestionReviewService
                 suggestion.getLatitude(), suggestion.getLongitude(), suggestion.getLocationDescription()));
     }
 
+    /**
+     * Writes audit for the new village suggestion review.
+     *
+     * @param context the caller, target, and tracing data for the operation
+     * @param suggestion the suggestion supplied to this operation
+     * @param action the action supplied to this operation
+     * @param after the state after the recorded action
+     */
     private void writeAudit(AuditContext context, VisitorSuggestion suggestion, String action, Map<String, ?> after)
     {
         audit.write(context, new AuditEvent(action, "VISITOR_SUGGESTION", suggestion.getId(), action),
                 Map.of(STATUS, SuggestionStatus.SUBMITTED), after);
     }
 
+    /**
+     * Builds navigation links for the new village suggestion review response.
+     *
+     * @param suggestionsPath the suggestions path supplied to this operation
+     * @param status the status used for validation or filtering
+     * @return the applicable relative navigation link or links
+     */
     private Map<String, ApiLink> links(String suggestionsPath, SuggestionStatus status)
     {
         return Map.of(

@@ -9,6 +9,18 @@ import org.hibernate.validator.constraints.URL;
 import ps.qaryati.api.reference.source.domain.AuthorityType;
 import ps.qaryati.api.reference.source.domain.SourceType;
 
+/**
+ * Validated input for create source.
+ *
+ * @param type the type supplied to this operation
+ * @param title the title supplied to this operation
+ * @param authorityType the authority type supplied to this operation
+ * @param author the author supplied to this operation
+ * @param publisher the publisher supplied to this operation
+ * @param publicationYear the publication year supplied to this operation
+ * @param url the URL supplied to this operation
+ * @param notes the notes supplied to this operation
+ */
 public record CreateSourceRequest(
         @NotNull(message = "Type is required.")
         SourceType type,

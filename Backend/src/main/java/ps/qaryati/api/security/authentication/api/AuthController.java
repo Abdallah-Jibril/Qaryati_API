@@ -21,6 +21,7 @@ import ps.qaryati.api.security.authentication.application.PasswordResetConfirmSe
 import ps.qaryati.api.security.authentication.application.PasswordResetRequestService;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
+/** Authenticates staff and handles the two-step password reset workflow. Reset requests use a generic response. */
 @RestController
 @RequestMapping(
         value = "/api/v1/auth",
@@ -32,6 +33,13 @@ public class AuthController
     private final PasswordResetConfirmService passwordResetConfirmService;
     private final PasswordResetRequestService passwordResetRequestService;
 
+    /**
+     * Creates an auth controller with its required collaborators or values.
+     *
+     * @param authenticationService the authentication service used by this component
+     * @param passwordResetConfirmService the password reset confirm service used by this component
+     * @param passwordResetRequestService the password reset request service used by this component
+     */
     public AuthController(
             AuthenticationService authenticationService,
             PasswordResetConfirmService passwordResetConfirmService,
@@ -43,6 +51,13 @@ public class AuthController
         this.passwordResetRequestService = passwordResetRequestService;
     }
 
+    /**
+     * Validates staff credentials and returns the signed access token for the account’s current role.
+     *
+     * @param loginRequest the login request supplied to this operation
+     * @param servletRequest the HTTP request carrying the correlation identifier
+     * @return the HTTP response with its status, headers, and response body
+     */
     @PostMapping(
             value = "/login",
             consumes = MediaType.APPLICATION_JSON_VALUE
@@ -58,6 +73,13 @@ public class AuthController
         return ResponseEntity.ok(loginResponse);
     }
 
+    /**
+     * Consumes a valid reset code and sets the new password before returning a link to sign in.
+     *
+     * @param request the request values validated before applying the operation
+     * @param servletRequest the HTTP request carrying the correlation identifier
+     * @return the HTTP response with its status, headers, and response body
+     */
     @PostMapping(
             value = "/password-reset/confirm",
             consumes = MediaType.APPLICATION_JSON_VALUE
@@ -75,6 +97,13 @@ public class AuthController
         );
     }
 
+    /**
+     * Accepts a password reset request using the same response for registered and unknown addresses.
+     *
+     * @param request the request values validated before applying the operation
+     * @param servletRequest the HTTP request carrying the correlation identifier
+     * @return the HTTP response with its status, headers, and response body
+     */
     @PostMapping(
             value = "/password-reset/request",
             consumes = MediaType.APPLICATION_JSON_VALUE

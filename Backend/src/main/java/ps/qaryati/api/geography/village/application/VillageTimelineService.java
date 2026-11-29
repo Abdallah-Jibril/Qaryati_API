@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
+/** Applies the workflow rules for village timeline. */
 @Service
 @RequiredArgsConstructor
 public class VillageTimelineService
@@ -28,6 +29,12 @@ public class VillageTimelineService
             .expireAfterWrite(Duration.ofMinutes(5))
             .build();
 
+    /**
+     * Reads the event list for a published village and reuses the cached list while its revision matches.
+     *
+     * @param villageId the village ID
+     * @return the matching results in response order
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<Event> timeline(UUID villageId)
     {
@@ -36,6 +43,12 @@ public class VillageTimelineService
         return timelineCache.get(revision, version -> loadEvents(version.villageId()));
     }
 
+    /**
+     * Loads and maps historical events in stable chronological order.
+     *
+     * @param villageId the village ID
+     * @return the matching results in response order
+     */
     private List<Event> loadEvents(UUID villageId)
     {
         return events.findAllByVillageIdOrderByStartYearAscIdAsc(villageId)

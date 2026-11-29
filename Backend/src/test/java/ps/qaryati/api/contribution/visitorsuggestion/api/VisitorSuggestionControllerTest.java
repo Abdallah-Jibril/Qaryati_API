@@ -160,6 +160,7 @@ class VisitorSuggestionControllerTest {
                                 .content(validNewVillageRequest())
                 )
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$._links.villages.href").value("/api/v1/geography/villages"))
                 .andExpect(jsonPath("$.id").value(suggestionId.toString()))
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
 
@@ -234,6 +235,7 @@ class VisitorSuggestionControllerTest {
                                 .content(validCorrectionRequest())
                 )
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$._links.village.method").value("GET"))
                 .andExpect(jsonPath("$.id").value(suggestionId.toString()))
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
 

@@ -7,12 +7,25 @@ import ps.qaryati.api.shared.web.ApiLink;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * API representation of village summary.
+ *
+ * @param id the identifier of the requested record
+ * @param arabicName the arabic name supplied to this operation
+ * @param englishName the english name supplied to this operation
+ * @param governorateId the governorate ID used to scope the operation
+ */
 public record VillageSummaryResponse(
         UUID id,
         String arabicName,
         String englishName,
         UUID governorateId
 ) {
+    /**
+     * Builds navigation links for the village summary response.
+     *
+     * @return the applicable relative navigation link or links
+     */
     @JsonProperty("_links")
     public Map<String, ApiLink> links() {
         return Map.of("self", VillageNavigation.details(id));

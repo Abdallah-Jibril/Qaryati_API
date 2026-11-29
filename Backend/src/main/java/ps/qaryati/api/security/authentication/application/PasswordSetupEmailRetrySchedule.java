@@ -5,12 +5,23 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Calculates when the next mail delivery attempt becomes eligible. */
 public final class PasswordSetupEmailRetrySchedule
 {
+    /** Initializes a password setup email retry schedule. */
     private PasswordSetupEmailRetrySchedule()
     {
     }
 
+    /**
+     * Calculates the next eligible delivery time for the failed attempt.
+     *
+     * @param firstAttemptAt the first attempt at supplied to this operation
+     * @param attemptCount the attempt count supplied to this operation
+     * @param expiresAt the expires at supplied to this operation
+     * @param now the time used for expiry and state checks
+     * @return the matching instant if present
+     */
     public static Optional<Instant> nextAttemptAt(
             Instant firstAttemptAt,
             int attemptCount,

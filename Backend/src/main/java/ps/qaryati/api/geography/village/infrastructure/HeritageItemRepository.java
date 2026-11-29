@@ -4,7 +4,15 @@ import org.springframework.data.repository.Repository;
 import ps.qaryati.api.geography.village.domain.HeritageItem;
 import java.util.*;
 
+/** Persistence operations for heritage item records. */
 public interface HeritageItemRepository extends Repository<HeritageItem, UUID>
 {
+    /**
+     * Finds a heritage item record that belongs to the specified village.
+     *
+     * @param id the identifier of the requested record
+     * @param villageId the village ID
+     * @return the matching heritage item if present
+     */
     Optional<HeritageItem> findByIdAndVillageId(UUID id, UUID villageId);
 }

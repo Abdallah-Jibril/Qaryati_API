@@ -13,6 +13,7 @@ import ps.qaryati.api.geography.infrastructure.PublicGeographyRevisionRepository
 import java.time.Duration;
 import java.util.List;
 
+/** Reads governorate records within the caller’s applicable scope. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -25,6 +26,11 @@ public class GovernorateQueryService
             .expireAfterWrite(Duration.ofMinutes(15))
             .build();
 
+    /**
+     * Returns the list governorates for this governorate.
+     *
+     * @return the matching results in response order
+     */
     public List<GovernorateSummaryResponse> listGovernorates()
     {
         return governoratesCache.get(revisions.governoratesRevision(), key -> governorateRepository

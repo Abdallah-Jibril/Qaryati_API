@@ -6,6 +6,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
 
+/**
+ * Validated input for create staff user.
+ *
+ * @param fullName the full name supplied to this operation
+ * @param email the email supplied to this operation
+ * @param role the role supplied to this operation
+ */
 public record CreateStaffUserRequest(
 
         @NotBlank(message = "Full name is required.")

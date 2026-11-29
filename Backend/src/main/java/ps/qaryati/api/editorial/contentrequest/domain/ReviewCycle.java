@@ -10,6 +10,7 @@ import ps.qaryati.api.shared.domain.BaseEntity;
 
 import java.util.UUID;
 
+/** A numbered review of one submitted content request. */
 @Entity
 @Table(name = "review_cycles")
 @Getter

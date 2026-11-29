@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
+/** Applies the workflow rules for authentication. */
 @Service
 public class AuthenticationService
 {
@@ -25,6 +26,15 @@ public class AuthenticationService
     private final SystemAlertService alerts;
     private final AuditLogWriter audit;
 
+    /**
+     * Creates an authentication service with its required collaborators or values.
+     *
+     * @param staffUserRepository the staff user repository used by this component
+     * @param passwordEncoder the password encoder used by this component
+     * @param jwtTokenService the JWT token service used by this component
+     * @param alerts the system alert service used by this component
+     * @param audit the audit log writer used by this component
+     */
     public AuthenticationService(
             StaffUserRepository staffUserRepository,
             PasswordEncoder passwordEncoder,
@@ -40,6 +50,13 @@ public class AuthenticationService
         this.audit = audit;
     }
 
+    /**
+     * Verifies credentials, updates login state, and issues an access token for an eligible staff member.
+     *
+     * @param loginRequest the login request supplied to this operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @return the resulting login response
+     */
     @Transactional(noRollbackFor = {
             InvalidCredentialsException.class,
             AccountLockedException.class,
@@ -106,6 +123,14 @@ public class AuthenticationService
         );
     }
 
+    /**
+     * Records the rejected attempt and the account state relevant to the audit entry.
+     *
+     * @param subjectUserId the subject user ID ID
+     * @param outcome the outcome supplied to this operation
+     * @param reason the reason recorded for the action
+     * @param correlationId the correlation identifier for tracing the request
+     */
     private void recordRejectedLogin(UUID subjectUserId, AuditEvent.Outcome outcome, String reason, String correlationId)
     {
         audit.write(AuditContext.system(subjectUserId, correlationId),

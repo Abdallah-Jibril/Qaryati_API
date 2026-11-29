@@ -10,12 +10,19 @@ import org.springframework.stereotype.Service;
 
 import java.util.Objects;
 
+/** Defines how the application handles password setup email sender. */
 @Service
 public class PasswordSetupEmailSender
 {
     private final JavaMailSender mailSender;
     private final String senderEmail;
 
+    /**
+     * Creates a password setup email sender with its required collaborators or values.
+     *
+     * @param mailSender the mail sender supplied to this operation
+     * @param senderEmail the sender email supplied to this operation
+     */
     public PasswordSetupEmailSender(
             JavaMailSender mailSender,
             @Value("${MAIL_USERNAME:}") String senderEmail
@@ -25,6 +32,12 @@ public class PasswordSetupEmailSender
         this.senderEmail = senderEmail;
     }
 
+    /**
+     * Sends the verification code and expiry instructions to the staff email address.
+     *
+     * @param recipientEmail the recipient email supplied to this operation
+     * @param code the code that identifies or verifies the record
+     */
     public void sendPasswordSetupCode(String recipientEmail, String code)
     {
         Objects.requireNonNull(recipientEmail, "recipientEmail must not be null");
@@ -68,6 +81,12 @@ public class PasswordSetupEmailSender
         }
     }
 
+    /**
+     * Builds the email content for the password setup email.
+     *
+     * @param code the code that identifies or verifies the record
+     * @return the build email content value
+     */
     private String buildEmailContent(String code)
     {
         return """

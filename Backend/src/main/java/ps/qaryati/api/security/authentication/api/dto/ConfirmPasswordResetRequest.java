@@ -5,6 +5,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Validated input for confirm password reset.
+ *
+ * @param email the email supplied to this operation
+ * @param code the code that identifies or verifies the record
+ * @param newPassword the new password supplied to this operation
+ * @param confirmPassword the confirm password supplied to this operation
+ */
 public record ConfirmPasswordResetRequest(
 
         @NotBlank(message = "Email is required.")

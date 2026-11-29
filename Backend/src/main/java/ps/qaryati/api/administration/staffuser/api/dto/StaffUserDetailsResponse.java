@@ -10,6 +10,17 @@ import ps.qaryati.api.shared.web.ApiLink;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * API representation of staff user details.
+ *
+ * @param id the identifier of the requested record
+ * @param fullName the full name supplied to this operation
+ * @param email the email supplied to this operation
+ * @param role the role supplied to this operation
+ * @param status the status used for validation or filtering
+ * @param locked the locked supplied to this operation
+ * @param returnedWorkCount the returned work count supplied to this operation
+ */
 public record StaffUserDetailsResponse(
         UUID id,
         String fullName,
@@ -22,6 +33,11 @@ public record StaffUserDetailsResponse(
         Integer returnedWorkCount
 )
 {
+    /**
+     * Builds navigation links for the staff user details response.
+     *
+     * @return the applicable relative navigation link or links
+     */
     @JsonProperty("_links")
     public Map<String, ApiLink> links()
     {

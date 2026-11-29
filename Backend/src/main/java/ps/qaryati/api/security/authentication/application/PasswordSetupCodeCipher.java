@@ -10,6 +10,7 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Objects;
 
+/** Encrypts verification codes while they await delivery in the mail queue. */
 public class PasswordSetupCodeCipher
 {
     private static final int KEY_LENGTH_BYTES = 32;
@@ -19,6 +20,11 @@ public class PasswordSetupCodeCipher
     private final SecretKey secretKey;
     private final SecureRandom secureRandom = new SecureRandom();
 
+    /**
+     * Creates a password setup code cipher from the supplied values.
+     *
+     * @param keyBytes the key bytes supplied to this operation
+     */
     public PasswordSetupCodeCipher(byte[] keyBytes)
     {
         Objects.requireNonNull(keyBytes, "keyBytes must not be null");
@@ -33,6 +39,12 @@ public class PasswordSetupCodeCipher
         this.secretKey = new SecretKeySpec(keyBytes.clone(), "AES");
     }
 
+    /**
+     * Encrypts a setup code and returns its ciphertext and nonce for queued delivery.
+     *
+     * @param code the code that identifies or verifies the record
+     * @return the resulting encrypted code
+     */
     public EncryptedCode encrypt(String code)
     {
         Objects.requireNonNull(code, "code must not be null");
@@ -65,6 +77,13 @@ public class PasswordSetupCodeCipher
         }
     }
 
+    /**
+     * Decrypts a setup code using the ciphertext and nonce recorded with the job.
+     *
+     * @param ciphertext the ciphertext supplied to this operation
+     * @param nonce the nonce supplied to this operation
+     * @return the decrypt value
+     */
     public String decrypt(byte[] ciphertext, byte[] nonce)
     {
         Objects.requireNonNull(ciphertext, "ciphertext must not be null");
@@ -93,26 +112,54 @@ public class PasswordSetupCodeCipher
         }
     }
 
+    /**
+     * Ciphertext and nonce produced when encrypting a verification code.
+     *
+     * @param ciphertext the ciphertext supplied to this operation
+     * @param nonce the nonce supplied to this operation
+     */
     public record EncryptedCode(byte[] ciphertext, byte[] nonce)
     {
+        /**
+         * Creates an encrypted code from the supplied values.
+         *
+         * @param ciphertext the ciphertext supplied to this operation
+         * @param nonce the nonce supplied to this operation
+         */
         public EncryptedCode
         {
             ciphertext = ciphertext.clone();
             nonce = nonce.clone();
         }
 
+        /**
+         * Returns the ciphertext for this encrypted code.
+         *
+         * @return the resulting byte[]
+         */
         @Override
         public byte[] ciphertext()
         {
             return ciphertext.clone();
         }
 
+        /**
+         * Returns the nonce for this encrypted code.
+         *
+         * @return the resulting byte[]
+         */
         @Override
         public byte[] nonce()
         {
             return nonce.clone();
         }
 
+        /**
+         * Compares the encrypted code value with another object.
+         *
+         * @param other the other supplied to this operation
+         * @return whether the stated condition holds
+         */
         @Override
         public boolean equals(Object other)
         {
@@ -130,12 +177,22 @@ public class PasswordSetupCodeCipher
                     && Arrays.equals(nonce, otherNonce);
         }
 
+        /**
+         * Returns the hash code of the encrypted code value.
+         *
+         * @return the computed numeric value
+         */
         @Override
         public int hashCode()
         {
             return 31 * Arrays.hashCode(ciphertext) + Arrays.hashCode(nonce);
         }
 
+        /**
+         * Returns a diagnostic representation of the encrypted code value.
+         *
+         * @return the to string value
+         */
         @Override
         public String toString()
         {

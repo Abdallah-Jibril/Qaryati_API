@@ -13,7 +13,19 @@ import java.util.*;
 public class ContentChangeValidator
 {
     private static final String NOTES_FIELD = "notes";
+    /** Supported data types for proposed field values. */
     private enum Kind { TEXT, INTEGER, LONG, DECIMAL, UUID, ENUM }
+    /**
+     * Field-specific bounds and choices for validating a proposed value.
+     *
+     * @param kind the kind supplied to this operation
+     * @param length the length supplied to this operation
+     * @param min the permitted lower bound
+     * @param max the permitted upper bound
+     * @param precision the precision supplied to this operation
+     * @param scale the scale supplied to this operation
+     * @param choices the choices included in this operation
+     */
     private record Rule(Kind kind, int length, BigDecimal min, BigDecimal max,
                         int precision, int scale, Set<String> choices) {}
     private static final Map<TargetType, Map<String, Rule>> FIELDS = new EnumMap<>(TargetType.class);
@@ -61,27 +73,80 @@ public class ContentChangeValidator
         choice(TargetType.PUBLIC_FACILITY, "type", "SCHOOL KINDERGARTEN CLINIC HOSPITAL MOSQUE CHURCH MUNICIPALITY VILLAGE_COUNCIL COMMUNITY_CENTER OTHER");
     }
 
+    /**
+     * Registers field validation rules for an editable target type.
+     *
+     * @param type the type supplied to this operation
+     * @param name the name used for lookup or display
+     * @param rule the rule supplied to this operation
+     */
     private static void put(TargetType type, String name, Rule rule) { FIELDS.get(type).put(name, rule); }
+    /**
+     * Defines a rule for a text value and its permitted length.
+     *
+     * @param type the type supplied to this operation
+     * @param length the length supplied to this operation
+     * @param names the names supplied to this operation
+     */
     private static void text(TargetType type, int length, String... names)
     {
         for (String name : names) put(type, name, new Rule(Kind.TEXT, length, null, null, 0, 0, Set.of()));
     }
+    /**
+     * Defines the allowed range of an integer field.
+     *
+     * @param type the type supplied to this operation
+     * @param names the names supplied to this operation
+     */
     private static void integer(TargetType type, String... names)
     {
         for (String name : names) put(type, name, new Rule(Kind.INTEGER, 0, null, null, 0, 0, Set.of()));
     }
+    /**
+     * Defines the allowed values of an enumerated field.
+     *
+     * @param type the type supplied to this operation
+     * @param name the name used for lookup or display
+     * @param choices the choices supplied to this operation
+     */
     private static void choice(TargetType type, String name, String choices)
     {
         put(type, name, new Rule(Kind.ENUM, 0, null, null, 0, 0, Set.of(choices.split(" "))));
     }
+    /**
+     * Defines the precision and bounds of a decimal field.
+     *
+     * @param type the type supplied to this operation
+     * @param name the name used for lookup or display
+     * @param min the permitted lower bound
+     * @param max the permitted upper bound
+     * @param precision the precision supplied to this operation
+     * @param scale the scale supplied to this operation
+     */
     private static void decimal(TargetType type, String name, String min, String max, int precision, int scale)
     {
         put(type, name, new Rule(Kind.DECIMAL, 0, new BigDecimal(min),
                 max == null ? null : new BigDecimal(max), precision, scale, Set.of()));
     }
 
+    /**
+     * Returns the editable field rules for the supplied target type.
+     *
+     * @param type the type supplied to this operation
+     * @return the resulting set
+     */
     public Set<String> fields(TargetType type) { return Collections.unmodifiableSet(FIELDS.get(type).keySet()); }
 
+    /**
+     * Checks value against the content change rules.
+     *
+     * @param type the type supplied to this operation
+     * @param field the field supplied to this operation
+     * @param value the value to convert or validate
+     * @param addition the addition supplied to this operation
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     */
     public void validateValue(TargetType type, String field, JsonNode value, boolean addition,
                               String path, List<FieldViolation> errors)
     {
@@ -106,17 +171,37 @@ public class ContentChangeValidator
         if (!valid) error(errors, path, "Invalid type, format, length, or range for " + field + ".");
     }
 
+    /**
+     * Checks that the proposed JSON value represents a valid UUID.
+     *
+     * @param value the value to convert or validate
+     * @return whether the stated condition holds
+     */
     private static boolean validUuid(String value)
     {
         try { return UUID.fromString(value).toString().equalsIgnoreCase(value); }
         catch (IllegalArgumentException _) { return false; }
     }
+    /**
+     * Checks whether a numeric value satisfies the configured bounds.
+     *
+     * @param value the value to convert or validate
+     * @param rule the rule supplied to this operation
+     * @return whether the stated condition holds
+     */
     private static boolean inRange(JsonNode value, Rule rule)
     {
         BigDecimal number = value.decimalValue();
         return (rule.min() == null || number.compareTo(rule.min()) >= 0)
                 && (rule.max() == null || number.compareTo(rule.max()) <= 0);
     }
+    /**
+     * Checks the numeric bounds and scale of a proposed decimal value.
+     *
+     * @param value the value to convert or validate
+     * @param rule the rule supplied to this operation
+     * @return whether the stated condition holds
+     */
     private static boolean validDecimal(BigDecimal value, Rule rule)
     {
         BigDecimal normalized = value.stripTrailingZeros();
@@ -127,6 +212,13 @@ public class ContentChangeValidator
                 && (rule.max() != null || value.signum() > 0);
     }
 
+    /**
+     * Checks the composed record after applying the proposed field values.
+     *
+     * @param content the content supplied to this operation
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     */
     public void validateEffective(ObjectNode content, String path, List<FieldViolation> errors)
     {
         ordered(content, "fromYear", "toYear", path, errors);
@@ -134,6 +226,15 @@ public class ContentChangeValidator
         // Missing coordinate partners / range endpoints are completeness concerns for EDT-06.
         // Each supplied coordinate and each available pair is validated during draft saving.
     }
+    /**
+     * Checks that the paired values satisfy their required order.
+     *
+     * @param content the content supplied to this operation
+     * @param from the inclusive lower bound
+     * @param to the inclusive upper bound
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     */
     private static void ordered(ObjectNode content, String from, String to, String path, List<FieldViolation> errors)
     {
         JsonNode first = content.get(from);
@@ -142,10 +243,25 @@ public class ContentChangeValidator
                 && first.decimalValue().compareTo(last.decimalValue()) > 0)
             error(errors, path, from + " must not exceed " + to + ".");
     }
+    /**
+     * Adds a field-level validation violation to the current list.
+     *
+     * @param errors the errors included in this operation
+     * @param path the path supplied to this operation
+     * @param message the message supplied to this operation
+     */
     public static void error(List<FieldViolation> errors, String path, String message)
     {
         errors.add(new FieldViolation(path, message, "INVALID_VALUE"));
     }
+    /**
+     * Reads an optional textual value from the proposed record.
+     *
+     * @param value the value to convert or validate
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     * @return the optional text value
+     */
     public static String optionalText(JsonNode value, String path, List<FieldViolation> errors)
     {
         if (value == null || value.isNull()) return null;

@@ -14,6 +14,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 
+/** Defines how the application handles source. */
 @Getter
 @Entity
 @Table(name = "sources")
@@ -46,11 +47,21 @@ public class Source extends BaseEntity
     @Column(name = "notes")
     private String notes;
 
+    /**
+     * Creates a source with its required collaborators or values.
+     *
+     * @param details the details supplied to this operation
+     */
     public Source(SourceDetails details)
     {
         update(details);
     }
 
+    /**
+     * Updates the source record with the supplied values.
+     *
+     * @param details the details supplied to this operation
+     */
     public void update(SourceDetails details)
     {
         java.util.Objects.requireNonNull(details, "details must not be null");
@@ -78,6 +89,14 @@ public class Source extends BaseEntity
         this.notes = normalizedNotes;
     }
 
+    /**
+     * Requires text before continuing the source operation.
+     *
+     * @param value the value to convert or validate
+     * @param fieldName the field name supplied to this operation
+     * @param maximumLength the maximum length supplied to this operation
+     * @return the require text value
+     */
     private static String requireText(
             String value,
             String fieldName,
@@ -101,6 +120,14 @@ public class Source extends BaseEntity
         return normalizedValue;
     }
 
+    /**
+     * Requires value before continuing the source operation.
+     *
+     * @param <T> the value type used by this declaration
+     * @param value the value to convert or validate
+     * @param fieldName the field name supplied to this operation
+     * @return the resulting t
+     */
     private static <T> T requireValue(T value, String fieldName)
     {
         if (value == null)
@@ -111,6 +138,14 @@ public class Source extends BaseEntity
         return value;
     }
 
+    /**
+     * Normalizes optional text for the source operation.
+     *
+     * @param value the value to convert or validate
+     * @param fieldName the field name supplied to this operation
+     * @param maximumLength the maximum length supplied to this operation
+     * @return the normalize optional text value
+     */
     private static String normalizeOptionalText(
             String value,
             String fieldName,
@@ -134,6 +169,12 @@ public class Source extends BaseEntity
         return normalizedValue;
     }
 
+    /**
+     * Normalizes optional text for the source operation.
+     *
+     * @param value the value to convert or validate
+     * @return the normalize optional text value
+     */
     private static String normalizeOptionalText(String value)
     {
         if (value == null || value.isBlank())
@@ -144,6 +185,12 @@ public class Source extends BaseEntity
         return value.trim();
     }
 
+    /**
+     * Checks publication year against the source rules.
+     *
+     * @param publicationYear the publication year supplied to this operation
+     * @return the resulting integer
+     */
     private static Integer validatePublicationYear(Integer publicationYear)
     {
         if (publicationYear != null
@@ -157,6 +204,12 @@ public class Source extends BaseEntity
         return publicationYear;
     }
 
+    /**
+     * Normalizes URL for the source operation.
+     *
+     * @param url the URL supplied to this operation
+     * @return the normalize URL value
+     */
     private static String normalizeUrl(String url)
     {
         String normalizedUrl = normalizeOptionalText(url, "url", 2048);

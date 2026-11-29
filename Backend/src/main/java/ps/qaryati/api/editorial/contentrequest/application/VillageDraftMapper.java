@@ -8,12 +8,20 @@ import ps.qaryati.api.reference.source.domain.SourceCitation;
 import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 
+/** Maps draft, change, and citation records into the editor’s response model. */
 @Component
 @RequiredArgsConstructor
 public class VillageDraftMapper
 {
     private final ObjectMapper mapper;
 
+    /**
+     * Maps a proposed change and its citations to the editor’s response model.
+     *
+     * @param change the change supplied to this operation
+     * @param citations the citations included in this operation
+     * @return the resulting content change response
+     */
     public ContentChangeResponse change(ContentChange change, List<SourceCitation> citations)
     {
         return new ContentChangeResponse(change.getId(), change.getOperation(), change.getTargetType(),
@@ -23,12 +31,26 @@ public class VillageDraftMapper
                 citations.stream().map(this::citation).toList());
     }
 
+    /**
+     * Maps a citation record to the details shown with a proposed change.
+     *
+     * @param citation the citation supplied to this operation
+     * @return the resulting source citation response
+     */
     public SourceCitationResponse citation(SourceCitation citation)
     {
         return new SourceCitationResponse(citation.getId(), citation.getSourceId(), citation.getReferenceNote(),
                 citation.getPageNumber(), citation.getSectionName());
     }
 
+    /**
+     * Assembles the draft response with its ordered changes and citations.
+     *
+     * @param request the request values validated before applying the operation
+     * @param changes the changes included in this operation
+     * @param citations the citations included in this operation
+     * @return the resulting village draft response
+     */
     public VillageDraftResponse draft(VillageContentRequest request, List<ContentChange> changes,
                                       List<SourceCitation> citations)
     {
@@ -38,6 +60,12 @@ public class VillageDraftMapper
                 request.getCreatedAt(), request.getUpdatedAt());
     }
 
+    /**
+     * Builds the compact draft representation used in the editor’s list.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resulting village draft summary response
+     */
     public VillageDraftSummaryResponse summary(VillageContentRequest request)
     {
         return new VillageDraftSummaryResponse(request.getId(), request.getVillageId(), request.getStatus(),

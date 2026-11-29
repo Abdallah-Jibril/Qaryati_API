@@ -32,6 +32,7 @@ import java.util.UUID;
 
 import static ps.qaryati.api.geography.village.application.VillageQueryService.DEFAULT_PAGE_SIZE;
 
+/** Exposes the public village catalog, name search, details, and geographic proximity search. */
 @Validated
 @RestController
 @RequestMapping("/api/v1/geography/villages")
@@ -42,6 +43,11 @@ public class VillageController {
 
     private final VillageQueryService villageQueryService;
 
+    /**
+     * Creates a village controller with its required collaborators or values.
+     *
+     * @param villageQueryService the village query service used by this component
+     */
     public VillageController(VillageQueryService villageQueryService) {
         this.villageQueryService = villageQueryService;
     }
@@ -51,6 +57,15 @@ public class VillageController {
     // PR #8
     // =========================================================
 
+    /**
+     * Lists or searches published villages and preserves the request filters in paging links.
+     *
+     * @param name the name used for lookup or display
+     * @param governorateId the governorate ID used to scope the operation
+     * @param page the zero-based page index
+     * @param size the maximum number of items per page
+     * @return the HTTP response with its status, headers, and response body
+     */
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<VillageCatalogPage> listPublishedVillages(
             @RequestParam(required = false) String name,
@@ -83,6 +98,12 @@ public class VillageController {
     // PR #10
     // =========================================================
 
+    /**
+     * Returns public details of a published village with timeline navigation and optional proximity navigation.
+     *
+     * @param id the identifier of the requested record
+     * @return the HTTP response with its status, headers, and response body
+     */
     @GetMapping(value = DETAILS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<VillageDetailsResponse> getPublishedVillageById(
             @PathVariable UUID id
@@ -94,6 +115,12 @@ public class VillageController {
         return ResponseEntity.ok(village);
     }
 
+    /**
+     * Returns published villages within the requested radius in order of distance.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the HTTP response with its status, headers, and response body
+     */
     @GetMapping(value = NEARBY_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<NearbyVillagePageResponse> findNearbyVillages(@Valid @ModelAttribute NearbyVillageRequest request) {
         Page<VillageQueryService.NearbyVillage> page = villageQueryService.findNearbyVillages(request);
@@ -111,6 +138,12 @@ public class VillageController {
         ));
     }
 
+    /**
+     * Builds the village summary and rounded distance returned by proximity search.
+     *
+     * @param nearby the nearby supplied to this operation
+     * @return the resulting item
+     */
     private static NearbyVillagePageResponse.Item nearbyItem(VillageQueryService.NearbyVillage nearby) {
         Village village = nearby.village();
         return new NearbyVillagePageResponse.Item(

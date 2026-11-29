@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+/** Visitor proposal stored for administrator review before any published data changes. */
 @Getter
 @Entity
 @Table(name = "visitor_suggestions")
@@ -84,12 +85,23 @@ public class VisitorSuggestion extends BaseEntity {
     @Column(name = "reviewed_at")
     private Instant reviewedAt;
 
+    /**
+     * Marks the submitted suggestion as accepted by the reviewing administrator.
+     *
+     * @param now the time used for expiry and state checks
+     */
     public void accept(Instant now)
     {
         status = SuggestionStatus.ACCEPTED;
         reviewedAt = now;
     }
 
+    /**
+     * Rejects the selected item during the visitor suggestion operation.
+     *
+     * @param reason the reason recorded for the action
+     * @param now the time used for expiry and state checks
+     */
     public void reject(String reason, Instant now)
     {
         status = SuggestionStatus.REJECTED;

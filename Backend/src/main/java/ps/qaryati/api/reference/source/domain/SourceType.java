@@ -1,5 +1,6 @@
 package ps.qaryati.api.reference.source.domain;
 
+/** Allowed source type values. */
 public enum SourceType
 {
     BOOK,

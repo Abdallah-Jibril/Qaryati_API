@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/** Returns chronological historical events for a published village, including approximate years and ranges. */
 @RestController
 @RequiredArgsConstructor
 public class VillageTimelineController
@@ -28,6 +29,12 @@ public class VillageTimelineController
 
     private final VillageTimelineService timelines;
 
+    /**
+     * Returns a published village’s historical events in chronological order.
+     *
+     * @param villageId the village ID
+     * @return the resulting village timeline response
+     */
     @GetMapping(value = "/api/v1/geography/villages/{villageId}/" + TIMELINE_SEGMENT,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public VillageTimelineResponse getPublishedVillageTimeline(@PathVariable UUID villageId)

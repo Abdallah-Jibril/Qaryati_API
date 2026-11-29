@@ -54,6 +54,15 @@ public class AuditLog
     @Column(name = "correlation_id", nullable = false, length = 100)
     private String correlationId;
 
+    /**
+     * Creates an audit log with its required collaborators or values.
+     *
+     * @param context the caller, target, and tracing data for the operation
+     * @param event the event supplied to this operation
+     * @param before the state before the recorded action
+     * @param after the state after the recorded action
+     * @param metadata the metadata supplied to this operation
+     */
     public AuditLog(AuditContext context, AuditEvent event, String before, String after, String metadata)
     {
         id = UUID.randomUUID();
@@ -76,11 +85,21 @@ public class AuditLog
         correlationId = context.correlation();
     }
 
+    /**
+     * Returns the action for the audit log.
+     *
+     * @return the action value
+     */
     public String getAction()
     {
         return action;
     }
 
+    /**
+     * Returns the before data for the audit log.
+     *
+     * @return the before data value
+     */
     public String getBeforeData()
     {
         return beforeData;

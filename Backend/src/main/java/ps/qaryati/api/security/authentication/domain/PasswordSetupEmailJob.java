@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Persistent mail delivery job with an attempt counter and processing lease. */
 @Getter
 @Entity
 @Table(name = "password_setup_email_jobs")
@@ -50,6 +51,14 @@ public class PasswordSetupEmailJob extends BaseEntity
     @Column(name = "sent_at")
     private Instant sentAt;
 
+    /**
+     * Creates a password setup email job from the supplied values.
+     *
+     * @param passwordResetCodeId the password reset code ID ID
+     * @param encryptedCode the encrypted code supplied to this operation
+     * @param encryptionNonce the encryption nonce supplied to this operation
+     * @param nextAttemptAt the next attempt at supplied to this operation
+     */
     public PasswordSetupEmailJob(
             UUID passwordResetCodeId,
             byte[] encryptedCode,
@@ -81,6 +90,12 @@ public class PasswordSetupEmailJob extends BaseEntity
         this.attemptCount = 0;
     }
 
+    /**
+     * Claims the delivery job for an attempt with a bounded processing lease.
+     *
+     * @param now the time used for expiry and state checks
+     * @param leaseUntil the lease until supplied to this operation
+     */
     public void claim(Instant now, Instant leaseUntil)
     {
         Objects.requireNonNull(now, "now must not be null");
@@ -116,6 +131,12 @@ public class PasswordSetupEmailJob extends BaseEntity
         this.leaseUntil = leaseUntil;
     }
 
+    /**
+     * Marks the password setup email job as sent.
+     *
+     * @param expectedAttempt the expected attempt supplied to this operation
+     * @param now the time used for expiry and state checks
+     */
     public void markSent(int expectedAttempt, Instant now)
     {
         Objects.requireNonNull(now, "now must not be null");
@@ -128,6 +149,12 @@ public class PasswordSetupEmailJob extends BaseEntity
         clearEncryptedCode();
     }
 
+    /**
+     * Schedules backoff before the next eligible delivery attempt.
+     *
+     * @param expectedAttempt the expected attempt supplied to this operation
+     * @param nextAttemptAt the next attempt at supplied to this operation
+     */
     public void reschedule(int expectedAttempt, Instant nextAttemptAt)
     {
         Objects.requireNonNull(nextAttemptAt, "nextAttemptAt must not be null");
@@ -143,6 +170,11 @@ public class PasswordSetupEmailJob extends BaseEntity
         leaseUntil = null;
     }
 
+    /**
+     * Marks the password setup email job as failed.
+     *
+     * @param expectedAttempt the expected attempt supplied to this operation
+     */
     public void markFailed(int expectedAttempt)
     {
         requireCurrentAttempt(expectedAttempt);
@@ -153,6 +185,11 @@ public class PasswordSetupEmailJob extends BaseEntity
         clearEncryptedCode();
     }
 
+    /**
+     * Requires current attempt before continuing the password setup email job operation.
+     *
+     * @param expectedAttempt the expected attempt supplied to this operation
+     */
     private void requireCurrentAttempt(int expectedAttempt)
     {
         if (status != PasswordSetupEmailJobStatus.PROCESSING
@@ -162,6 +199,7 @@ public class PasswordSetupEmailJob extends BaseEntity
         }
     }
 
+    /** Clears the encrypted code from the password setup email job. */
     private void clearEncryptedCode()
     {
         encryptedCode = null;

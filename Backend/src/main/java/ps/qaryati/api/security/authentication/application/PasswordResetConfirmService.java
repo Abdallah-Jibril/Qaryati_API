@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 
+/** Validates an active one-time code and updates the staff password and session state in the same transaction. */
 @Service
 public class PasswordResetConfirmService
 {
@@ -28,6 +29,14 @@ public class PasswordResetConfirmService
     private final PasswordEncoder passwordEncoder;
     private final AuditLogWriter audit;
 
+    /**
+     * Creates a password reset confirm service with its required collaborators or values.
+     *
+     * @param staffUserRepository the staff user repository used by this component
+     * @param passwordResetCodeRepository the password reset code repository used by this component
+     * @param passwordEncoder the password encoder used by this component
+     * @param audit the audit log writer used by this component
+     */
     public PasswordResetConfirmService(
             StaffUserRepository staffUserRepository,
             PasswordResetCodeRepository passwordResetCodeRepository,
@@ -41,6 +50,12 @@ public class PasswordResetConfirmService
         this.audit = audit;
     }
 
+    /**
+     * Verifies and consumes the reset code, replaces the account password, and revokes prior sessions.
+     *
+     * @param request the request values validated before applying the operation
+     * @param correlationId the correlation identifier for tracing the request
+     */
     @Transactional(noRollbackFor = InvalidPasswordResetCodeException.class)
     public void confirmPasswordReset(ConfirmPasswordResetRequest request, String correlationId)
     {
@@ -100,6 +115,12 @@ public class PasswordResetConfirmService
                 before, securityState(staffUser));
     }
 
+    /**
+     * Captures staff security fields used in the password reset audit entry.
+     *
+     * @param staffUser the staff user supplied to this operation
+     * @return the resulting map
+     */
     private Map<String, Object> securityState(StaffUser staffUser)
     {
         return Map.of("passwordSet", staffUser.isPasswordSet(), "locked", staffUser.isLocked(),

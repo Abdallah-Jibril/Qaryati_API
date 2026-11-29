@@ -10,12 +10,18 @@ import ps.qaryati.api.geography.governorate.application.GovernorateQueryService;
 
 import java.util.List;
 
+/** Lists governorates and provides links to their published villages. */
 @RestController
 @RequestMapping("/api/v1/geography/governorates")
 public class GovernorateController
 {
     private final GovernorateQueryService governorateQueryService;
 
+    /**
+     * Creates a governorate controller with its required collaborators or values.
+     *
+     * @param governorateQueryService the governorate query service used by this component
+     */
     public GovernorateController(
             GovernorateQueryService governorateQueryService
     )
@@ -23,6 +29,11 @@ public class GovernorateController
         this.governorateQueryService = governorateQueryService;
     }
 
+    /**
+     * Lists governorates ordered by English name for the public catalog.
+     *
+     * @return the HTTP response with its status, headers, and response body
+     */
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<GovernorateSummaryResponse>>
     listPalestinianGovernorates()

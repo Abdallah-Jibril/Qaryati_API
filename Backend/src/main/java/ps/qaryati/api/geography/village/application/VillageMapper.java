@@ -4,11 +4,19 @@ import ps.qaryati.api.geography.village.api.dto.VillageDetailsResponse;
 import ps.qaryati.api.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.geography.village.domain.Village;
 
+/** Maps village records into the response model. */
 public final class VillageMapper {
 
+    /** Initializes a village mapper. */
     private VillageMapper() {
     }
 
+    /**
+     * Maps the supplied village data to summary form.
+     *
+     * @param village the village supplied to this operation
+     * @return the resulting village summary response
+     */
     public static VillageSummaryResponse toSummary(Village village) {
         return new VillageSummaryResponse(
                 village.getId(),
@@ -18,6 +26,12 @@ public final class VillageMapper {
         );
     }
 
+    /**
+     * Maps the supplied village data to details form.
+     *
+     * @param village the village supplied to this operation
+     * @return the resulting village details response
+     */
     public static VillageDetailsResponse toDetails(Village village) {
         return new VillageDetailsResponse(
                 village.getId(),

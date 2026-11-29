@@ -10,6 +10,7 @@ import ps.qaryati.api.shared.domain.BaseEntity;
 import java.time.Instant;
 import java.util.UUID;
 
+/** One proposed edit in a draft and its application state. */
 @Getter
 @Entity
 @Table(name = "content_changes")
@@ -41,8 +42,25 @@ public class ContentChange extends BaseEntity
     @Column(name = "applied_at")
     private Instant appliedAt;
 
+    /**
+     * Values and rationale used to revise a proposed content change.
+     *
+     * @param oldValue the old value supplied to this operation
+     * @param newValue the new value supplied to this operation
+     * @param changeReason the change reason supplied to this operation
+     */
     public record Values(String oldValue, String newValue, String changeReason) {}
 
+    /**
+     * Creates a content change with its required collaborators or values.
+     *
+     * @param requestId the content request ID
+     * @param operation the operation supplied to this operation
+     * @param targetType the target type supplied to this operation
+     * @param targetRecordId the target record ID ID
+     * @param fieldName the field name supplied to this operation
+     * @param values the values supplied to this operation
+     */
     public ContentChange(UUID requestId, ChangeOperation operation, TargetType targetType,
                          UUID targetRecordId, String fieldName, Values values)
     {
@@ -57,6 +75,12 @@ public class ContentChange extends BaseEntity
         this.conflictKey = targetType + ":" + targetRecordId + ":" + (fieldName == null ? "ADD" : fieldName);
     }
 
+    /**
+     * Replaces the stored proposal values with the validated revision.
+     *
+     * @param newValue the new value supplied to this operation
+     * @param changeReason the change reason supplied to this operation
+     */
     public void revise(String newValue, String changeReason)
     {
         this.newValue = newValue;

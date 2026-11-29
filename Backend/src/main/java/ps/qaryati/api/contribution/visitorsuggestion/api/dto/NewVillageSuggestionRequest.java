@@ -11,6 +11,20 @@ import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionSourceType
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Validated input for new village suggestion.
+ *
+ * @param governorateId the governorate ID used to scope the operation
+ * @param suggestedArabicName the suggested arabic name supplied to this operation
+ * @param suggestedEnglishName the suggested english name supplied to this operation
+ * @param sourceType the source type supplied to this operation
+ * @param sourceValue the source value supplied to this operation
+ * @param sourceTitle the source title supplied to this operation
+ * @param locationDescription the location description supplied to this operation
+ * @param latitude the latitude in decimal degrees
+ * @param longitude the longitude in decimal degrees
+ * @param explanation the explanation supplied to this operation
+ */
 public record NewVillageSuggestionRequest(
 
         @NotNull
@@ -48,6 +62,11 @@ public record NewVillageSuggestionRequest(
         String explanation
 
 ) {
+    /**
+     * Checks whether coordinates valid applies to the new village suggestion.
+     *
+     * @return whether the stated condition holds
+     */
     @jakarta.validation.constraints.AssertTrue(
             message = "Latitude and longitude must be provided together"
     )

@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
+/** Locks an assigned citation before recording its one-time decision and corresponding audit event. */
 @Service
 @RequiredArgsConstructor
 public class CitationAssessmentCommandService
@@ -23,6 +24,15 @@ public class CitationAssessmentCommandService
     private final CitationAssessmentMapper mapper;
     private final AuditLogWriter audit;
 
+    /**
+     * Locks the citation, checks the active assignment and pending state, and records the evidence decision with its audit event.
+     *
+     * @param revisorId the authenticated revisor ID
+     * @param citationId the source citation ID
+     * @param request the request values validated before applying the operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @return the resulting citation assessment detail response
+     */
     @Transactional
     public CitationAssessmentDetailResponse assess(UUID revisorId, UUID citationId,
             AssessCitationRequest request, String correlationId)
@@ -50,6 +60,11 @@ public class CitationAssessmentCommandService
                 .orElseThrow(CitationAssessmentNotFoundException::new);
     }
 
+    /**
+     * Checks the input against the citation assessment rules.
+     *
+     * @param request the request values validated before applying the operation
+     */
     private static void validate(AssessCitationRequest request)
     {
         if (request.evidenceStatus() == null || request.evidenceStatus() == EvidenceStatus.PENDING)

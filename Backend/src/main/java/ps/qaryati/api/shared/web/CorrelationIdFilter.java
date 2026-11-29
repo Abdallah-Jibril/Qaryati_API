@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+/** Propagates a request correlation identifier to logs, the response, and audit events. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CorrelationIdFilter extends OncePerRequestFilter
@@ -25,6 +26,15 @@ public class CorrelationIdFilter extends OncePerRequestFilter
     private static final Pattern VALID_CORRELATION_ID =
             Pattern.compile("[A-Za-z0-9._-]{1,100}");
 
+    /**
+     * Assigns a correlation ID and keeps it available through request processing and logging.
+     *
+     * @param request the request values validated before applying the operation
+     * @param response the HTTP response to populate
+     * @param filterChain the filter chain supplied to this operation
+     * @throws ServletException if the operation cannot be completed
+     * @throws IOException if the operation cannot be completed
+     */
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -40,6 +50,12 @@ public class CorrelationIdFilter extends OncePerRequestFilter
         filterChain.doFilter(request, response);
     }
 
+    /**
+     * Returns the correlation ID for the correlation ID.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the correlation ID value
+     */
     public static String getCorrelationId(HttpServletRequest request)
     {
         Object correlationId = request.getAttribute(REQUEST_ATTRIBUTE);
@@ -52,6 +68,12 @@ public class CorrelationIdFilter extends OncePerRequestFilter
         return UUID.randomUUID().toString();
     }
 
+    /**
+     * Uses the caller’s valid correlation identifier or generates a new one for the request.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resolve correlation ID value
+     */
     private String resolveCorrelationId(HttpServletRequest request)
     {
         String suppliedCorrelationId = request.getHeader(HEADER_NAME);

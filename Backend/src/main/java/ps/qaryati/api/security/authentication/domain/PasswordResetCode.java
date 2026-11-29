@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Hashed verification code with expiry, failed-verification count, and lifecycle state. */
 @Getter
 @Entity
 @Table(name = "password_reset_codes")
@@ -44,6 +45,13 @@ public class PasswordResetCode extends BaseEntity
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /**
+     * Creates a password reset code from the supplied values.
+     *
+     * @param userId the target staff account ID
+     * @param codeHash the code hash supplied to this operation
+     * @param expiresAt the expires at supplied to this operation
+     */
     public PasswordResetCode(
             UUID userId,
             String codeHash,
@@ -58,6 +66,12 @@ public class PasswordResetCode extends BaseEntity
         this.failedVerificationAttempts = 0;
     }
 
+    /**
+     * Checks whether usable at applies to the password reset code.
+     *
+     * @param now the time used for expiry and state checks
+     * @return whether the stated condition holds
+     */
     public boolean isUsableAt(Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);
@@ -66,6 +80,11 @@ public class PasswordResetCode extends BaseEntity
                 && now.isBefore(expiresAt);
     }
 
+    /**
+     * Marks the password reset code as as used.
+     *
+     * @param now the time used for expiry and state checks
+     */
     public void markAsUsed(Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);
@@ -79,6 +98,11 @@ public class PasswordResetCode extends BaseEntity
         usedAt = now;
     }
 
+    /**
+     * Records failed verification for the password reset code.
+     *
+     * @param now the time used for expiry and state checks
+     */
     public void recordFailedVerification(Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);
@@ -97,6 +121,11 @@ public class PasswordResetCode extends BaseEntity
         }
     }
 
+    /**
+     * Makes a pending code unusable and records when it was revoked.
+     *
+     * @param now the time used for expiry and state checks
+     */
     public void revoke(Instant now)
     {
         Objects.requireNonNull(now, NOW_REQUIRED);

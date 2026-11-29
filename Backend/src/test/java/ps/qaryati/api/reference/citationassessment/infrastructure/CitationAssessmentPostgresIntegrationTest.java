@@ -107,6 +107,7 @@ class CitationAssessmentPostgresIntegrationTest extends PostgresIntegrationTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].citationId").value(citation.toString()))
+                .andExpect(jsonPath("$.content[0]._links.self.href").value(CITATIONS_PATH + "/" + citation))
                 .andExpect(jsonPath("$.content[0].evidenceStatus").value("PENDING"))
                 .andExpect(jsonPath("$.content[0].source.type").value("BOOK"));
 
@@ -115,7 +116,14 @@ class CitationAssessmentPostgresIntegrationTest extends PostgresIntegrationTest
                 .andExpect(jsonPath("$.citationId").value(citation.toString()))
                 .andExpect(jsonPath("$.operation").value("ADD"))
                 .andExpect(jsonPath("$.oldValue").isEmpty())
-                .andExpect(jsonPath("$.newValue.title").value("Recorded event"));
+                .andExpect(jsonPath("$.newValue.title").value("Recorded event"))
+                .andExpect(jsonPath("$._links.assess.method").value("PUT"));
+
+        commands.assess(revisor, citation, new AssessCitationRequest(EvidenceStatus.ACCEPTED, null), "citation-navigation");
+        mvc.perform(get(CITATIONS_PATH + "/{citationId}", citation).with(identity))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.assess").doesNotExist())
+                .andExpect(jsonPath("$._links.self.href").value(CITATIONS_PATH + "/" + citation));
     }
 
     @Test void databaseLifecycleConstraintRejectsIncompleteAssessment()

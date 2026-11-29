@@ -26,6 +26,7 @@ import static ps.qaryati.api.geography.village.domain.Village.AdministrativeStat
 import static ps.qaryati.api.geography.village.domain.Village.AdministrativeStatus.DRAFT;
 import static ps.qaryati.api.geography.village.domain.Village.AdministrativeStatus.PUBLISHED;
 
+/** Serializes administrative status changes with a row lock and records the transition in the same transaction. */
 @Service
 @RequiredArgsConstructor
 public class VillageAdministrativeStatusService
@@ -39,6 +40,15 @@ public class VillageAdministrativeStatusService
     private final AuditLogWriter audit;
     private final ObjectMapper json;
 
+    /**
+     * Updates the village administrative status record with the supplied values.
+     *
+     * @param adminId the administrator who initiated the operation
+     * @param villageId the village ID
+     * @param request the request values validated before applying the operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @return the resulting status change
+     */
     @Transactional
     public StatusChange update(UUID adminId, UUID villageId, UpdateVillageAdministrativeStatusRequest request,
                                String correlationId)
@@ -58,6 +68,13 @@ public class VillageAdministrativeStatusService
         return new StatusChange(previous, target);
     }
 
+    /**
+     * Checks whether the requested archival or restoration is permitted by the village’s state and recorded history.
+     *
+     * @param villageId the village ID
+     * @param previous the previous supplied to this operation
+     * @param target the record or location addressed by the operation
+     */
     private void validateTransition(UUID villageId, String previous, AdministrativeStatus target)
     {
         if (target == ARCHIVED)
@@ -86,10 +103,22 @@ public class VillageAdministrativeStatusService
         }
     }
 
+    /**
+     * Checks whether archivable applies to the village administrative status.
+     *
+     * @param status the status used for validation or filtering
+     * @return whether the stated condition holds
+     */
     private static boolean isArchivable(String status)
     {
         return DRAFT.name().equals(status) || PUBLISHED.name().equals(status);
     }
 
+    /**
+     * Values for status change in the village administrative status workflow.
+     *
+     * @param previousStatus the previous status supplied to this operation
+     * @param currentStatus the current status supplied to this operation
+     */
     public record StatusChange(String previousStatus, AdministrativeStatus currentStatus) {}
 }

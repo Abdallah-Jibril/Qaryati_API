@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/** Applies the workflow rules for system alert. */
 @Service
 public class SystemAlertService
 {
@@ -36,18 +37,41 @@ public class SystemAlertService
     private final SystemAlertRepository alerts;
     private final AuditLogWriter audit;
 
+    /**
+     * Creates a system alert service with its required collaborators or values.
+     *
+     * @param alerts the system alert repository used by this component
+     * @param audit the audit log writer used by this component
+     */
     public SystemAlertService(SystemAlertRepository alerts, AuditLogWriter audit)
     {
         this.alerts = alerts;
         this.audit = audit;
     }
 
+    /**
+     * Lists matching system alert records for the request.
+     *
+     * @param request the request values validated before applying the operation
+     * @param alertsPath the alerts path supplied to this operation
+     * @return the requested page and its pagination totals
+     */
     public Page<SystemAlertPageResponse.Item> list(SystemAlertSearchRequest request, String alertsPath)
     {
         PageRequest page = PageRequest.of(request.page(), request.size(), Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         return alerts.findAll(matching(request), page).map(alert -> toItem(alert, alertsPath));
     }
 
+    /**
+     * Updates the status with the supplied values.
+     *
+     * @param adminId the administrator who initiated the operation
+     * @param alertId the system alert ID
+     * @param request the request values validated before applying the operation
+     * @param correlationId the correlation identifier for tracing the request
+     * @param alertsPath the alerts path supplied to this operation
+     * @return the resulting system alert status response
+     */
     @Transactional
     public SystemAlertStatusResponse updateStatus(UUID adminId, UUID alertId, UpdateSystemAlertStatusRequest request,
                                                  String correlationId, String alertsPath)
@@ -77,6 +101,12 @@ public class SystemAlertService
                 alert.getResolutionAction(), alert.getResolutionNote(), links);
     }
 
+    /**
+     * Records account lock for the system alert.
+     *
+     * @param user the user supplied to this operation
+     * @param correlationId the correlation identifier for tracing the request
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordAccountLock(StaffUser user, String correlationId)
     {
@@ -89,6 +119,12 @@ public class SystemAlertService
         );
     }
 
+    /**
+     * Builds database predicates for the supplied alert filters.
+     *
+     * @param request the request values validated before applying the operation
+     * @return the resulting specification
+     */
     private Specification<SystemAlert> matching(SystemAlertSearchRequest request)
     {
         return (root, query, criteria) ->
@@ -110,6 +146,13 @@ public class SystemAlertService
         };
     }
 
+    /**
+     * Maps the supplied system alert data to item form.
+     *
+     * @param alert the alert supplied to this operation
+     * @param alertsPath the alerts path supplied to this operation
+     * @return the resulting item
+     */
     private SystemAlertPageResponse.Item toItem(SystemAlert alert, String alertsPath)
     {
         return new SystemAlertPageResponse.Item(
@@ -118,6 +161,13 @@ public class SystemAlertService
         );
     }
 
+    /**
+     * Builds navigation links for the system alert response.
+     *
+     * @param alert the alert supplied to this operation
+     * @param alertsPath the alerts path supplied to this operation
+     * @return the applicable relative navigation link or links
+     */
     private Map<String, ApiLink> itemLinks(SystemAlert alert, String alertsPath)
     {
         StaffUser target = alert.getTarget();

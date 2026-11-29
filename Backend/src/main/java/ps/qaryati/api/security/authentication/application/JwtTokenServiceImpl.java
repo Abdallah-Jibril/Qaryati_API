@@ -11,6 +11,7 @@ import ps.qaryati.api.security.authentication.domain.StaffUser;
 import java.time.Duration;
 import java.time.Instant;
 
+/** Defines how the application handles JWT token service impl. */
 @Service
 public class JwtTokenServiceImpl implements JwtTokenService
 {
@@ -18,11 +19,22 @@ public class JwtTokenServiceImpl implements JwtTokenService
 
     private final JwtEncoder jwtEncoder;
 
+    /**
+     * Creates a JWT token service impl with its required collaborators or values.
+     *
+     * @param jwtEncoder the JWT encoder used by this component
+     */
     public JwtTokenServiceImpl(JwtEncoder jwtEncoder)
     {
         this.jwtEncoder = jwtEncoder;
     }
 
+    /**
+     * Generates an access token for the JWT token service impl workflow.
+     *
+     * @param staffUser the staff user supplied to this operation
+     * @return the generate access token value
+     */
     @Override
     public String generateAccessToken(StaffUser staffUser)
     {

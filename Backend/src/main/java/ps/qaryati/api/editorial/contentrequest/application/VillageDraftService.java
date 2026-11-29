@@ -21,6 +21,7 @@ import tools.jackson.databind.*;
 import tools.jackson.databind.node.ObjectNode;
 import java.util.*;
 
+/** Coordinates editor-owned draft changes and citations and records mutations with the draft version and audit event. */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -45,13 +46,51 @@ public class VillageDraftService
     private final AuditLogWriter audit;
     private final StaffUserRepository staffUsers;
 
+    /**
+     * Type and identifier of the record addressed by a draft change.
+     *
+     * @param type the type supplied to this operation
+     * @param id the identifier of the requested record
+     */
     private record Target(TargetType type, UUID id) {}
+    /**
+     * Target and field that uniquely identify a proposed edit within a draft.
+     *
+     * @param target the record or location addressed by the operation
+     * @param field the field supplied to this operation
+     */
     private record Key(Target target, String field) {}
+    /**
+     * Validated change and sources prepared before the draft mutation.
+     *
+     * @param input the input supplied to this operation
+     * @param existing the existing supplied to this operation
+     * @param baseline the baseline supplied to this operation
+     * @param proposed the proposed supplied to this operation
+     * @param reason the reason recorded for the action
+     * @param citations the citations included in this operation
+     * @param path the path supplied to this operation
+     */
     private record Plan(VillageChangeRequest input, ContentChange existing, JsonNode baseline,
                         JsonNode proposed, String reason, List<SourceCitationRequest> citations, String path) {}
 
+    /**
+     * Updated draft and whether the operation created a new request.
+     *
+     * @param created the created supplied to this operation
+     * @param draft the draft supplied to this operation
+     */
     public record SaveResult(boolean created, VillageDraftResponse draft) {}
 
+    /**
+     * Validates and applies proposed changes and citations to an owner-scoped draft in one transaction.
+     *
+     * @param owner the editor who owns the request
+     * @param villageId the village ID
+     * @param input the input supplied to this operation
+     * @param correlation the correlation identifier for tracing the request
+     * @return the resulting save result
+     */
     public SaveResult save(UUID owner, UUID villageId, SaveVillageDraftRequest input, String correlation)
     {
         if ((input.requestId() == null) != (input.expectedVersion() == null))
@@ -97,6 +136,16 @@ public class VillageDraftService
         return new SaveResult(created, responses.draft(root, current, refs));
     }
 
+    /**
+     * Removes a change from the owned draft after claiming the expected version.
+     *
+     * @param owner the editor who owns the request
+     * @param requestId the content request ID
+     * @param changeId the proposed change ID
+     * @param version the record version used for optimistic concurrency
+     * @param correlation the correlation identifier for tracing the request
+     * @return the resulting village draft response
+     */
     public VillageDraftResponse remove(UUID owner, UUID requestId, UUID changeId, long version, String correlation)
     {
         if (version < 0) throw DraftException.invalid(EXPECTED_VERSION, NON_NEGATIVE_VERSION);
@@ -122,6 +171,14 @@ public class VillageDraftService
         return after;
     }
 
+    /**
+     * Deletes an editor-owned draft if it has never been submitted and its expected version matches.
+     *
+     * @param owner the editor who owns the request
+     * @param requestId the content request ID
+     * @param version the record version used for optimistic concurrency
+     * @param correlation the correlation identifier for tracing the request
+     */
     public void deleteDraft(UUID owner, UUID requestId, long version, String correlation)
     {
         if (version < 0) throw DraftException.invalid(EXPECTED_VERSION, NON_NEGATIVE_VERSION);
@@ -151,10 +208,25 @@ public class VillageDraftService
             throw DraftException.conflict("QRY-EDT-STALE-VERSION");
     }
 
+    /**
+     * Loads a draft only when it belongs to the requesting editor.
+     *
+     * @param owner the editor who owns the request
+     * @param id the identifier of the requested record
+     * @return the resulting village content request
+     */
     private VillageContentRequest owned(UUID owner, UUID id)
     {
         return requests.findByIdAndAssignedEditorId(id, owner).orElseThrow(DraftException::notFound);
     }
+    /**
+     * Maps the current draft and its citations into the response used by the editor.
+     *
+     * @param root the root supplied to this operation
+     * @param current the current included in this operation
+     * @param refs the refs included in this operation
+     * @return the resulting village draft response
+     */
     private VillageDraftResponse snapshot(VillageDraftSummaryResponse root, List<ContentChange> current,
                                          List<SourceCitation> refs)
     {
@@ -162,17 +234,31 @@ public class VillageDraftService
                 current.stream().map(c -> responses.change(c, references(refs, c.getId()))).toList(),
                 root.createdAt(), root.updatedAt());
     }
+    /**
+     * Claims the requested version before applying a draft mutation.
+     *
+     * @param owner the editor who owns the request
+     * @param id the identifier of the requested record
+     * @param version the record version used for optimistic concurrency
+     */
     private void claim(UUID owner, UUID id, long version)
     {
         if (requests.claimVersion(id, owner, version) != 1)
             throw DraftException.conflict("QRY-EDT-STALE-VERSION");
     }
+    /**
+     * Groups the persisted source citations by proposed change ID.
+     *
+     * @param current the current included in this operation
+     * @return the matching results in response order
+     */
     private List<SourceCitation> loadCitations(List<ContentChange> current)
     {
         return current.isEmpty() ? new ArrayList<>() : new ArrayList<>(
                 citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(current.stream().map(ContentChange::getId).toList()));
     }
 
+    /** Validation results collected before a draft write. */
     private static final class Preparation
     {
         private final UUID villageId;
@@ -183,6 +269,12 @@ public class VillageDraftService
         private final Map<Target, ObjectNode> baselines = new HashMap<>();
         private final Map<Target, ObjectNode> effective = new HashMap<>();
 
+        /**
+         * Creates a preparation with its required collaborators or values.
+         *
+         * @param villageId the village ID
+         * @param current the current included in this operation
+         */
         private Preparation(UUID villageId, List<ContentChange> current)
         {
             this.villageId = villageId;
@@ -195,6 +287,14 @@ public class VillageDraftService
         }
     }
 
+    /**
+     * Validates the proposed changes before claiming and updating the draft.
+     *
+     * @param villageId the village ID
+     * @param input the input included in this operation
+     * @param current the current included in this operation
+     * @return the matching results in response order
+     */
     private List<Plan> prepare(UUID villageId, List<VillageChangeRequest> input, List<ContentChange> current)
     {
         Preparation state = new Preparation(villageId, current);
@@ -212,6 +312,14 @@ public class VillageDraftService
         return plans;
     }
 
+    /**
+     * Validates a proposed edit and prepares the mutation and its reference changes.
+     *
+     * @param input the input supplied to this operation
+     * @param path the path supplied to this operation
+     * @param state the state supplied to this operation
+     * @return the resulting plan
+     */
     private Plan prepareChange(VillageChangeRequest input, String path, Preparation state)
     {
         if (input == null || input.targetType() == null || input.targetId() == null)
@@ -236,6 +344,16 @@ public class VillageDraftService
         return new Plan(input, previous, add ? null : baseline.path(input.fieldName()), value, reason, references, path);
     }
 
+    /**
+     * Checks change against the village draft rules.
+     *
+     * @param input the input supplied to this operation
+     * @param changeKey the change key supplied to this operation
+     * @param previous the previous supplied to this operation
+     * @param path the path supplied to this operation
+     * @param state the state supplied to this operation
+     * @return whether the stated condition holds
+     */
     private boolean validateChange(VillageChangeRequest input, Key changeKey, ContentChange previous,
                                    String path, Preparation state)
     {
@@ -263,6 +381,16 @@ public class VillageDraftService
         return true;
     }
 
+    /**
+     * Determines the published value used as the baseline for a proposed change.
+     *
+     * @param input the input supplied to this operation
+     * @param previous the previous supplied to this operation
+     * @param target the record or location addressed by the operation
+     * @param path the path supplied to this operation
+     * @param state the state supplied to this operation
+     * @return the resulting object node
+     */
     private ObjectNode baseline(VillageChangeRequest input, ContentChange previous, Target target,
                                 String path, Preparation state)
     {
@@ -286,6 +414,14 @@ public class VillageDraftService
         }
     }
 
+    /**
+     * Combines baseline record fields with the proposed changes.
+     *
+     * @param target the record or location addressed by the operation
+     * @param baseline the baseline supplied to this operation
+     * @param current the current included in this operation
+     * @return the resulting object node
+     */
     private ObjectNode compose(Target target, ObjectNode baseline, List<ContentChange> current)
     {
         ObjectNode result = baseline.deepCopy();
@@ -298,6 +434,16 @@ public class VillageDraftService
         return result;
     }
 
+    /**
+     * Resolves the replacement value from the submitted change.
+     *
+     * @param input the input supplied to this operation
+     * @param previous the previous supplied to this operation
+     * @param composed the composed supplied to this operation
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     * @return the resulting JSON node
+     */
     private JsonNode proposedValue(VillageChangeRequest input, ContentChange previous, ObjectNode composed,
                                    String path, List<FieldViolation> errors)
     {
@@ -319,6 +465,16 @@ public class VillageDraftService
         return value;
     }
 
+    /**
+     * Applies proposed fields to a record being added by the draft.
+     *
+     * @param type the type supplied to this operation
+     * @param value the value to convert or validate
+     * @param composed the composed supplied to this operation
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     * @return the resulting JSON node
+     */
     private JsonNode mergeAddition(TargetType type, JsonNode value, ObjectNode composed,
                                    String path, List<FieldViolation> errors)
     {
@@ -339,6 +495,12 @@ public class VillageDraftService
         return merged;
     }
 
+    /**
+     * Checks sources against the village draft rules.
+     *
+     * @param plans the plans included in this operation
+     * @param errors the errors included in this operation
+     */
     private void validateSources(List<Plan> plans, List<FieldViolation> errors)
     {
         Set<UUID> sourceIds = new HashSet<>();
@@ -351,6 +513,14 @@ public class VillageDraftService
                     ContentChangeValidator.error(errors, plan.path() + ".citations[" + i + "].sourceId", "Source not found.");
     }
 
+    /**
+     * Verifies that a proposed governorate reference points to an existing district.
+     *
+     * @param field the field supplied to this operation
+     * @param value the value to convert or validate
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     */
     private void checkGovernorate(String field, JsonNode value, String path, List<FieldViolation> errors)
     {
         if (!"governorateId".equals(field) || value == null || !value.isTextual()) return;
@@ -362,6 +532,14 @@ public class VillageDraftService
         catch (IllegalArgumentException _) { /* Type/format error is collected by the value validator. */ }
     }
 
+    /**
+     * Parses the supplied citations for use by the village draft.
+     *
+     * @param node the node supplied to this operation
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     * @return the matching results in response order
+     */
     private List<SourceCitationRequest> parseCitations(JsonNode node, String path, List<FieldViolation> errors)
     {
         // Omission is tracked by Plan.input().citations(); an explicit [] still replaces all references.
@@ -394,6 +572,13 @@ public class VillageDraftService
         return result;
     }
 
+    /**
+     * Checks citation fields against the village draft rules.
+     *
+     * @param item the item supplied to this operation
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     */
     private void validateCitationFields(JsonNode item, String path, List<FieldViolation> errors)
     {
         Set<String> allowed = Set.of("sourceId", "pageNumber", "sectionName", "referenceNote");
@@ -402,6 +587,14 @@ public class VillageDraftService
                 ContentChangeValidator.error(errors, path + "." + prop.getKey(), "Unknown field.");
     }
 
+    /**
+     * Resolves the source catalog record referenced by a proposed citation.
+     *
+     * @param item the item supplied to this operation
+     * @param path the path supplied to this operation
+     * @param errors the errors included in this operation
+     * @return the identifier of the selected or created record
+     */
     private UUID citationSource(JsonNode item, String path, List<FieldViolation> errors)
     {
         try
@@ -419,6 +612,16 @@ public class VillageDraftService
         }
     }
 
+    /**
+     * Persists the prepared change and its associated source references.
+     *
+     * @param owner the editor who owns the request
+     * @param root the root supplied to this operation
+     * @param plan the plan supplied to this operation
+     * @param current the current included in this operation
+     * @param refs the refs included in this operation
+     * @param correlation the correlation identifier for tracing the request
+     */
     private void apply(UUID owner, VillageContentRequest root, Plan plan, List<ContentChange> current,
                        List<SourceCitation> refs, String correlation)
     {
@@ -446,6 +649,16 @@ public class VillageDraftService
                 before, responses.change(change, references(refs, change.getId())));
     }
 
+    /**
+     * Updates citations while preserving references that still identify the same source and locator.
+     *
+     * @param owner the editor who owns the request
+     * @param root the root supplied to this operation
+     * @param change the change supplied to this operation
+     * @param proposed the proposed included in this operation
+     * @param refs the refs included in this operation
+     * @param correlation the correlation identifier for tracing the request
+     */
     private void replaceCitations(UUID owner, VillageContentRequest root, ContentChange change,
                                   List<SourceCitationRequest> proposed, List<SourceCitation> refs, String correlation)
     {
@@ -478,6 +691,17 @@ public class VillageDraftService
             }
     }
 
+    /**
+     * Removes a proposal that no longer changes the village baseline.
+     *
+     * @param owner the editor who owns the request
+     * @param root the root supplied to this operation
+     * @param change the change supplied to this operation
+     * @param current the current included in this operation
+     * @param refs the refs included in this operation
+     * @param event the event supplied to this operation
+     * @param correlation the correlation identifier for tracing the request
+     */
     private void cancel(UUID owner, VillageContentRequest root, ContentChange change, List<ContentChange> current,
                         List<SourceCitation> refs, String event, String correlation)
     {
@@ -491,21 +715,56 @@ public class VillageDraftService
         changes.delete(change);
         current.remove(change);
     }
+    /**
+     * Records removal of a source reference from a draft change.
+     *
+     * @param owner the editor who owns the request
+     * @param root the root supplied to this operation
+     * @param citation the citation supplied to this operation
+     * @param correlation the correlation identifier for tracing the request
+     */
     private void auditCitationRemoval(UUID owner, VillageContentRequest root, SourceCitation citation, String correlation)
     {
         audit.write(new AuditContext(owner, root.getVillageId(), root.getId(), correlation),
                 new AuditEvent(CONTENT_REQUEST_UPDATED, "SOURCE_CITATION", citation.getId(), "CITATION_REMOVED"),
                 responses.citation(citation), null);
     }
+    /**
+     * Checks whether two citations identify the same source and locator.
+     *
+     * @param citation the citation supplied to this operation
+     * @param request the request values validated before applying the operation
+     * @return whether the stated condition holds
+     */
     private static boolean sameReference(SourceCitation citation, SourceCitationRequest request)
     {
         return citation.getSourceId().equals(request.sourceId()) && Objects.equals(citation.getPageNumber(), request.pageNumber())
                 && Objects.equals(citation.getSectionName(), request.sectionName());
     }
+    /**
+     * Converts the persisted citations into values for editing and comparison.
+     *
+     * @param refs the refs included in this operation
+     * @param change the change ID
+     * @return the matching results in response order
+     */
     private static List<SourceCitation> references(List<SourceCitation> refs, UUID change)
     { return refs.stream().filter(c -> c.getContentChangeId().equals(change)).toList(); }
+    /**
+     * Identifies a proposal by its target and field within the draft.
+     *
+     * @param c the c supplied to this operation
+     * @return the resulting key
+     */
     private static Key key(ContentChange c)
     { return new Key(new Target(c.getTargetType(), c.getTargetRecordId()), c.getFieldName()); }
+    /**
+     * Checks whether two JSON values represent the same proposed content.
+     *
+     * @param left the left supplied to this operation
+     * @param right the right supplied to this operation
+     * @return whether the stated condition holds
+     */
     static boolean equalValue(JsonNode left, JsonNode right)
     {
         if (left.isNumber() && right.isNumber()) return left.decimalValue().compareTo(right.decimalValue()) == 0;

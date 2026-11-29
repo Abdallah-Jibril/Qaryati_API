@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/** Lets an administrator archive a village or restore its prior administrative status. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(value = "/api/v1/admin/villages", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -39,6 +40,15 @@ public class VillageAdministrativeStatusController
 
     private final VillageAdministrativeStatusService statuses;
 
+    /**
+     * Archives the village or restores its prior public or draft state.
+     *
+     * @param villageId the village ID
+     * @param request the request values validated before applying the operation
+     * @param jwt the authenticated staff token
+     * @param servletRequest the HTTP request carrying the correlation identifier
+     * @return the HTTP response with its status, headers, and response body
+     */
     @PatchMapping(value = STATUS_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<VillageAdministrativeStatusResponse> update(
             @PathVariable UUID villageId,
@@ -54,6 +64,13 @@ public class VillageAdministrativeStatusController
                         links(villageId, change.currentStatus())));
     }
 
+    /**
+     * Builds navigation links for the village administrative status response.
+     *
+     * @param villageId the village ID
+     * @param status the status used for validation or filtering
+     * @return the applicable relative navigation link or links
+     */
     private Map<String, ApiLink> links(UUID villageId, AdministrativeStatus status)
     {
         Map<String, ApiLink> links = new LinkedHashMap<>();

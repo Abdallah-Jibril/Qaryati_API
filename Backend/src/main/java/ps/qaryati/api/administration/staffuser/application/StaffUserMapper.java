@@ -10,14 +10,22 @@ import ps.qaryati.api.security.authentication.domain.StaffUser;
 
 import java.util.Objects;
 
+/** Maps staff user records into the response model. */
 public final class StaffUserMapper
 {
     private static final String STAFF_USER_REQUIRED = "staffUser must not be null";
 
+    /** Initializes a staff user mapper. */
     private StaffUserMapper()
     {
     }
 
+    /**
+     * Maps the supplied staff user data to summary form.
+     *
+     * @param staffUser the staff user supplied to this operation
+     * @return the resulting staff user summary response
+     */
     public static StaffUserSummaryResponse toSummary(StaffUser staffUser)
     {
         Objects.requireNonNull(staffUser, STAFF_USER_REQUIRED);
@@ -30,6 +38,12 @@ public final class StaffUserMapper
         );
     }
 
+    /**
+     * Maps the supplied staff user data to page response form.
+     *
+     * @param staffUsers the staff users supplied to this operation
+     * @return the resulting staff user page response
+     */
     public static StaffUserPageResponse toPageResponse(
             Page<StaffUser> staffUsers
     )
@@ -48,6 +62,12 @@ public final class StaffUserMapper
         );
     }
 
+    /**
+     * Maps the supplied staff user data to created response form.
+     *
+     * @param staffUser the staff user supplied to this operation
+     * @return the resulting staff user created response
+     */
     public static StaffUserCreatedResponse toCreatedResponse(StaffUser staffUser)
     {
         Objects.requireNonNull(staffUser, STAFF_USER_REQUIRED);
@@ -61,6 +81,12 @@ public final class StaffUserMapper
         );
     }
 
+    /**
+     * Maps the supplied staff user data to details form.
+     *
+     * @param staffUser the staff user supplied to this operation
+     * @return the resulting staff user details response
+     */
     public static StaffUserDetailsResponse toDetails(StaffUser staffUser)
     {
         Objects.requireNonNull(staffUser, STAFF_USER_REQUIRED);
