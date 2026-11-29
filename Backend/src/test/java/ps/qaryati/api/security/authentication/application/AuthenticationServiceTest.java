@@ -7,7 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-import ps.qaryati.api.administration.alert.application.SystemAlertService;
+import ps.qaryati.api.admin.systemalert.application.SystemAlertService;
 import ps.qaryati.api.audit.application.AuditLogWriter;
 import ps.qaryati.api.security.authentication.api.dto.LoginRequest;
 import ps.qaryati.api.security.authentication.api.dto.LoginResponse;
