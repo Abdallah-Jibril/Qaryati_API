@@ -57,6 +57,22 @@ class DraftHypermediaAssemblerTest
         available(row("PUBLISHED", 7, null));
         assertFalse(assembler.draft(owner, draft()).path("_links").has("delete"));
     }
+
+    @Test void submitAppearsOnlyForEligibleCurrentDraft()
+    {
+        var eligible = row("PUBLISHED", 7, null);
+        when(eligible.getSubmittable()).thenReturn(true);
+        available(eligible);
+        var links = assembler.draft(owner, draft()).path("_links");
+        assertEquals("/qaryati/api/v1/editor/drafts/" + request + "/submit",
+                links.path("submit").path("href").asText());
+        assertEquals("POST", links.path("submit").path("method").asText());
+        assertEquals("/qaryati/api/v1/editor/revisors", links.path("revisors").path("href").asText());
+        var stale = row("PUBLISHED", 8, null);
+        when(stale.getSubmittable()).thenReturn(true);
+        available(stale);
+        assertFalse(assembler.draft(owner, draft()).path("_links").has("submit"));
+    }
     private VillageDraftResponse draft()
     {
         return new VillageDraftResponse(request, village, "DRAFT", 7,
