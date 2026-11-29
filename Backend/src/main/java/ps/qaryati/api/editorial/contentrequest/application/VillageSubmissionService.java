@@ -23,6 +23,7 @@ import java.util.*;
 @Transactional
 public class VillageSubmissionService
 {
+    private static final String NEW_VILLAGE = "NEW_VILLAGE";
     private final VillageContentRequestRepository requests;
     private final ContentChangeRepository changes;
     private final SourceCitationRepository citations;
@@ -45,7 +46,7 @@ public class VillageSubmissionService
     public VillageSubmissionResponse submitAssignedNewVillage(UUID editor, UUID draftId, long expectedVersion,
                                                                UUID revisorId, String correlation)
     {
-        return submit(editor, draftId, expectedVersion, revisorId, correlation, "NEW_VILLAGE");
+        return submit(editor, draftId, expectedVersion, revisorId, correlation, NEW_VILLAGE);
     }
 
     private VillageSubmissionResponse submit(UUID editor, UUID draftId, long expectedVersion,
@@ -55,11 +56,11 @@ public class VillageSubmissionService
                 .orElseThrow(DraftException::notFound);
         if ("PENDING_REVIEW".equals(draft.getStatus()))
             throw DraftException.conflict("QRY-EDT-ALREADY-SUBMITTED");
-        if ("NEW_VILLAGE".equals(type)) VillageDraftService.requireAssignedNewVillage(draft);
+        if (NEW_VILLAGE.equals(type)) VillageDraftService.requireAssignedNewVillage(draft);
         else VillageDraftQueryService.requireDraft(draft);
         if (draft.getVersion() != expectedVersion)
             throw DraftException.conflict("QRY-EDT-STALE-VERSION");
-        if ("NEW_VILLAGE".equals(type)) targets.requireAssignedDraftVillage(draft.getVillageId());
+        if (NEW_VILLAGE.equals(type)) targets.requireAssignedDraftVillage(draft.getVillageId());
         else targets.requireEditableVillage(draft.getVillageId());
         List<ContentChange> proposal = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(draftId);
         List<SourceCitation> references = proposal.isEmpty() ? List.of() :

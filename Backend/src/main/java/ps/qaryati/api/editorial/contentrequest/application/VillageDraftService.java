@@ -32,6 +32,7 @@ public class VillageDraftService
     private static final String CONTENT_REQUEST_UPDATED = "CONTENT_REQUEST_UPDATED";
     private static final String VILLAGE_CONTENT_REQUEST = "VILLAGE_CONTENT_REQUEST";
     private static final String CHANGE_APPLIED = "QRY-EDT-CHANGE-APPLIED";
+    private static final String DRAFT_UPDATED = "DRAFT_UPDATED";
     private static final String NEW_VALUE_PATH = ".newValue";
 
     private final VillageContentRequestRepository requests;
@@ -132,7 +133,7 @@ public class VillageDraftService
         citations.flush();
         audit.write(new AuditContext(owner, villageId, root.getId(), correlation),
                 new AuditEvent(created ? "CONTENT_REQUEST_CREATED" : CONTENT_REQUEST_UPDATED,
-                        VILLAGE_CONTENT_REQUEST, root.getId(), created ? "DRAFT_CREATED" : "DRAFT_UPDATED"),
+                        VILLAGE_CONTENT_REQUEST, root.getId(), created ? "DRAFT_CREATED" : DRAFT_UPDATED),
                 before, responses.draft(root, current, refs));
         return new SaveResult(created, responses.draft(root, current, refs));
     }
@@ -161,7 +162,7 @@ public class VillageDraftService
         citations.flush();
         var after = responses.draft(root, current, refs);
         audit.write(new AuditContext(owner, root.getVillageId(), requestId, correlation),
-                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, "DRAFT_UPDATED"),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, DRAFT_UPDATED),
                 before, after);
         return after;
     }
@@ -202,7 +203,7 @@ public class VillageDraftService
         citations.flush();
         var after = responses.draft(root, current, refs);
         audit.write(new AuditContext(owner, root.getVillageId(), requestId, correlation),
-                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, "DRAFT_UPDATED"),
+                new AuditEvent(CONTENT_REQUEST_UPDATED, VILLAGE_CONTENT_REQUEST, requestId, DRAFT_UPDATED),
                 before, after);
         return after;
     }
