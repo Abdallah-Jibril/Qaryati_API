@@ -67,7 +67,15 @@ public class VillageController {
                         size
                 );
 
-        return ResponseEntity.ok(villages);
+        Map<String, ApiLink> links = new LinkedHashMap<>();
+        links.put("self", VillageNavigation.catalogPage(name, governorateId, page, size));
+        if (villages.hasPrevious()) {
+            links.put("prev", VillageNavigation.catalogPage(name, governorateId, page - 1, size));
+        }
+        if (villages.hasNext()) {
+            links.put("next", VillageNavigation.catalogPage(name, governorateId, page + 1, size));
+        }
+        return ResponseEntity.ok(new VillageCatalogPage(villages, links));
     }
 
     // =========================================================

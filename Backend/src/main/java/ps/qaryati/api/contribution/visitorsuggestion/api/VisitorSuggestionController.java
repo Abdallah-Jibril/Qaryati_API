@@ -15,8 +15,10 @@ import ps.qaryati.api.contribution.visitorsuggestion.api.dto.VillageCorrectionSu
 import ps.qaryati.api.contribution.visitorsuggestion.api.dto.SuggestionSubmittedResponse;
 import ps.qaryati.api.contribution.visitorsuggestion.application.VisitorSuggestionCommandService;
 import ps.qaryati.api.contribution.visitorsuggestion.domain.SuggestionStatus;
+import ps.qaryati.api.geography.village.api.VillageNavigation;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -48,7 +50,8 @@ public class VisitorSuggestionController {
         SuggestionSubmittedResponse response =
                 new SuggestionSubmittedResponse(
                         suggestionId,
-                        SuggestionStatus.SUBMITTED
+                        SuggestionStatus.SUBMITTED,
+                        Map.of("villages", VillageNavigation.catalog(null))
                 );
 
         return ResponseEntity
@@ -74,7 +77,8 @@ public class VisitorSuggestionController {
         SuggestionSubmittedResponse response =
                 new SuggestionSubmittedResponse(
                         suggestionId,
-                        SuggestionStatus.SUBMITTED
+                        SuggestionStatus.SUBMITTED,
+                        Map.of("village", VillageNavigation.details(request.villageId()))
                 );
 
         return ResponseEntity

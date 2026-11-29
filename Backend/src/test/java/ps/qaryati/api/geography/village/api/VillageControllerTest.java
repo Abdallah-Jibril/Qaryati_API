@@ -37,6 +37,7 @@ import static org.mockito.Mockito.when;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @ExtendWith(MockitoExtension.class)
 class VillageControllerTest {
@@ -53,6 +54,37 @@ class VillageControllerTest {
     private VillageSummaryResponse village;
     private VillageDetailsResponse villageDetails;
     private UUID governorateId;
+
+    @Test
+    void shouldLinkToCatalogPagesAndVillageDetails() throws Exception {
+        String search = "بيت + & # ?";
+        when(villageQueryService.searchPublishedVillages(search, governorateId, 1, 1))
+                .thenReturn(new PageImpl<>(List.of(village), PageRequest.of(1, 1), 3));
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(villageController).build();
+        String prefix = VILLAGES_ENDPOINT + "?governorateId=" + governorateId;
+        String suffix = "&size=1&name=%D8%A8%D9%8A%D8%AA%20%2B%20%26%20%23%20%3F";
+        mvc.perform(get(VILLAGES_ENDPOINT).param("name", search)
+                        .param("governorateId", governorateId.toString()).param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0]._links.self.href").value(VILLAGES_ENDPOINT + "/" + village.id()))
+                .andExpect(jsonPath("$.pageable.pageNumber").value(1))
+                .andExpect(jsonPath("$._links.self.href").value(prefix + "&page=1" + suffix))
+                .andExpect(jsonPath("$._links.prev.href").value(prefix + "&page=0" + suffix))
+                .andExpect(jsonPath("$._links.next.href").value(prefix + "&page=2" + suffix))
+                .andExpect(jsonPath("$._links.next.method").value("GET"));
+    }
+
+    @Test
+    void shouldLinkVillageDetailsToTimelineAndNearby() throws Exception {
+        when(villageQueryService.getPublishedVillageById(village.id())).thenReturn(villageDetails);
+        MockMvcBuilders.standaloneSetup(villageController).build()
+                .perform(get(VILLAGES_ENDPOINT + "/" + village.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.self.href").value(VILLAGES_ENDPOINT + "/" + village.id()))
+                .andExpect(jsonPath("$._links.timeline.href").value(VILLAGES_ENDPOINT + "/" + village.id() + "/timeline"))
+                .andExpect(jsonPath("$._links.timeline.method").value("GET"))
+                .andExpect(jsonPath("$._links.nearby.method").value("GET"));
+    }
 
     @BeforeEach
     void setUp() {
