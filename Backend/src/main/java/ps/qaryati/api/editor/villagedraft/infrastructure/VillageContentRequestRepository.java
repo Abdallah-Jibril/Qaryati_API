@@ -36,6 +36,15 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
     Optional<VillageContentRequest> findById(UUID id);
 
     /**
+     * Finds the most recent content request of the given type for a village.
+     *
+     * @param villageId the village associated with the request
+     * @param type the content request type
+     * @return the matching request, if present
+     */
+    Optional<VillageContentRequest> findFirstByVillageIdAndTypeOrderByCreatedAtDescIdDesc(UUID villageId, String type);
+
+    /**
      * Locks the request before a review decision or application of its changes.
      *
      * @param id the content request ID

@@ -45,6 +45,17 @@ public class ReviewCycleException extends RuntimeException
     }
 
     /**
+     * Reports that the supplied village ID has no new-village draft request.
+     *
+     * @return the missing draft error
+     */
+    public static ReviewCycleException newVillageDraftNotFound()
+    {
+        return new ReviewCycleException(HttpStatus.NOT_FOUND, "QRY-REV-002",
+                "No new-village draft exists for the provided village ID.");
+    }
+
+    /**
      * Creates the review cycle error for the inactive case.
      *
      * @return the resulting review cycle exception

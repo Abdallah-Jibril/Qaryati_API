@@ -38,6 +38,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -114,6 +115,34 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         UUID inactive = request(REJECTED, reviewer, REJECTED, Instant.now(), false);
         assertEquals("QRY-REV-003", assertThrows(ReviewCycleException.class,
                 () -> queries.detail(reviewer, inactive)).getCode());
+    }
+
+    @Test void newVillageDraftRequiresRevisorAnExistingDraftAndAnActiveAssignment() throws Exception
+    {
+        var mvc = MockMvcBuilders.webAppContextSetup(web).addFilters(new CorrelationIdFilter())
+                .apply(springSecurity()).build();
+        String route = "/api/v1/revisor/new-village-drafts/{villageId}";
+        var assigned = jwt().jwt(token -> token.subject(reviewer.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_REVISOR"));
+        var unassigned = jwt().jwt(token -> token.subject(otherReviewer.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_REVISOR"));
+        var editor = jwt().authorities(new SimpleGrantedAuthority("ROLE_EDITOR"));
+        mvc.perform(get(route, village)).andExpect(status().isUnauthorized());
+        mvc.perform(get(route, village).with(editor)).andExpect(status().isForbidden());
+        mvc.perform(get(route, "not-a-uuid").with(assigned)).andExpect(status().isBadRequest());
+
+        seedApproval("UPDATE_VILLAGE", List.of());
+        mvc.perform(get(route, village).with(assigned))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("QRY-REV-002"));
+        var review = seedApproval("NEW_VILLAGE", List.of());
+        mvc.perform(get(route, village).with(unassigned))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("QRY-REV-001"));
+        mvc.perform(get(route, village).with(assigned))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("QRY-REV-003"));
+
+        jdbc.update("update villages set status='DRAFT' where id=?", village);
+        jdbc.update("update review_cycles set status='WITHDRAWN', withdrawn_at=now() where id=?", review.cycleId());
+        mvc.perform(get(route, village).with(assigned)).andExpect(status().isConflict());
     }
 
     @Test void appliesSnapshotUpdatesAndAddsExactlyOnce() throws Exception
