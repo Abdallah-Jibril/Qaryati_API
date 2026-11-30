@@ -31,6 +31,7 @@ import ps.qaryati.api.admin.staffuser.application.StaffEmailAlreadyExistsExcepti
 import ps.qaryati.api.admin.staffuser.application.StaffRoleChangeConflictException;
 import ps.qaryati.api.admin.staffuser.application.StaffUserNotFoundException;
 import ps.qaryati.api.admin.villagesuggestion.application.NewVillageSuggestionReviewException;
+import ps.qaryati.api.revisor.correctionsuggestion.application.VisitorCorrectionDecisionException;
 import ps.qaryati.api.audit.application.AuditLogExportTooLargeException;
 import ps.qaryati.api.editor.villagedraft.application.DraftException;
 import ps.qaryati.api.admin.village.application.VillageAdministrativeStatusException;
@@ -666,6 +667,22 @@ public class GlobalExceptionHandler
     {
         return createProblem(exception.getStatus(),
                 URI.create("https://api.qaryati.ps/problems/new-village-suggestion-review"),
+                exception.getMessage(), exception.getErrorCode(), exception, request);
+    }
+
+    /**
+     * Maps a visitor correction decision conflict or missing suggestion to a problem response.
+     *
+     * @param exception the decision failure
+     * @param request the HTTP request being processed
+     * @return the problem response with the stable correction error code
+     */
+    @ExceptionHandler(VisitorCorrectionDecisionException.class)
+    public ResponseEntity<QaryatiProblem> handleVisitorCorrectionDecision(
+            VisitorCorrectionDecisionException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(),
+                URI.create("https://api.qaryati.ps/problems/visitor-correction-review"),
                 exception.getMessage(), exception.getErrorCode(), exception, request);
     }
 

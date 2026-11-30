@@ -76,6 +76,24 @@ public class ReviewContentRepository
     }
 
     /**
+     * Validates and writes a single approved field on an already locked village.
+     *
+     * @param village the village locked by the decision transaction
+     * @param field the field selected by the correction
+     * @param value the approved value, converted to its JSON type
+     * @param when the time of the decision
+     */
+    public void applyVillageField(Village village, String field, JsonNode value, Instant when)
+    {
+        ObjectNode current = json.valueToTree(village);
+        ObjectNode proposed = json.createObjectNode();
+        proposed.set(field, value);
+        validate(TargetType.VILLAGE, proposed, current.setAll(proposed), false);
+        update(Village.class, village.getId(), proposed, when);
+        entities.refresh(village);
+    }
+
+    /**
      * Applies one addition or one set of updates to an entity in the reviewed village.
      *
      * @param villageId the village that owns the record
