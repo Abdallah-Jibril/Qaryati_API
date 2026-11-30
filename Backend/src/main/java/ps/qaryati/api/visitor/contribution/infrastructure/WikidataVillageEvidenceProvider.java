@@ -20,6 +20,8 @@ import java.util.Set;
 class WikidataVillageEvidenceProvider implements VillageEvidenceProvider {
     private static final Set<String> SETTLEMENT_TYPES = Set.of("Q532", "Q3957", "Q486972");
     private static final BigDecimal COORDINATE_TOLERANCE = new BigDecimal("0.025");
+    private static final String DATA_VALUE = "datavalue";
+    private static final String VALUE = "value";
     private final WikidataClient client;
 
     WikidataVillageEvidenceProvider(WikidataClient client) {
@@ -37,7 +39,7 @@ class WikidataVillageEvidenceProvider implements VillageEvidenceProvider {
     }
 
     private Optional<WikidataEvidence> match(Identity identity, JsonNode entity) {
-        if (!itemIds(entity, "P31").stream().anyMatch(SETTLEMENT_TYPES::contains)
+        if (itemIds(entity, "P31").stream().noneMatch(SETTLEMENT_TYPES::contains)
                 || !matchesName(entity, "ar", identity.arabicName())
                 || !matchesName(entity, "en", identity.englishName())) return Optional.empty();
 
@@ -76,18 +78,18 @@ class WikidataVillageEvidenceProvider implements VillageEvidenceProvider {
         if (normalized.isEmpty()) return false;
         if (normalized.equals(normalize(label(entity, language)))) return true;
         for (JsonNode alias : entity.path("aliases").path(language)) {
-            if (normalized.equals(normalize(alias.path("value").asText()))) return true;
+            if (normalized.equals(normalize(alias.path(VALUE).asText()))) return true;
         }
         return false;
     }
 
     private static String label(JsonNode entity, String language) {
-        return entity.path("labels").path(language).path("value").asText();
+        return entity.path("labels").path(language).path(VALUE).asText();
     }
 
     private static String normalize(String value) {
         return Normalizer.normalize(value, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT)
-                .replaceAll("\\p{M}|ـ", "").replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+                .replaceAll("[\\p{M}ـ]", "").replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
     }
 
     private static List<String> itemIds(JsonNode entity, String property) {
@@ -99,7 +101,7 @@ class WikidataVillageEvidenceProvider implements VillageEvidenceProvider {
         List<JsonNode> claims = new ArrayList<>();
         for (JsonNode claim : entity.path("claims").path(property)) {
             if (!"deprecated".equals(claim.path("rank").asText())
-                    && claim.path("mainsnak").path("datavalue").has("value")) claims.add(claim);
+                    && claim.path("mainsnak").path(DATA_VALUE).has(VALUE)) claims.add(claim);
         }
         return claims;
     }
@@ -109,7 +111,7 @@ class WikidataVillageEvidenceProvider implements VillageEvidenceProvider {
     }
 
     private static JsonNode value(JsonNode claim) {
-        return claim.path("mainsnak").path("datavalue").path("value");
+        return claim.path("mainsnak").path(DATA_VALUE).path(VALUE);
     }
 
     private static Optional<JsonNode> uniqueValue(JsonNode entity, String property) {
@@ -132,7 +134,7 @@ class WikidataVillageEvidenceProvider implements VillageEvidenceProvider {
 
     private static Optional<BigDecimal> amount(JsonNode value) {
         String text = value.path("amount").asText();
-        return text.matches("[+-]?[0-9]{1,18}(\\.[0-9]{1,8})?") ? Optional.of(new BigDecimal(text)) : Optional.empty();
+        return text.matches("[+-]?\\d{1,18}(\\.\\d{1,8})?") ? Optional.of(new BigDecimal(text)) : Optional.empty();
     }
 
     private static BigDecimal elevation(JsonNode entity) {
@@ -156,12 +158,12 @@ class WikidataVillageEvidenceProvider implements VillageEvidenceProvider {
         JsonNode claim = claims.getFirst();
         JsonNode dates = claim.path("qualifiers").path("P585");
         if (dates.size() != 1) return null;
-        JsonNode date = dates.path(0).path("datavalue").path("value");
+        JsonNode date = dates.path(0).path(DATA_VALUE).path(VALUE);
         String time = date.path("time").asText();
         JsonNode value = value(claim);
         String count = value.path("amount").asText();
-        if (date.path("precision").asInt(0) < 9 || !time.matches("\\+[0-9]{4}-.*")
-                || !"1".equals(value.path("unit").asText()) || !count.matches("\\+?[0-9]{1,18}")) return null;
+        if (date.path("precision").asInt(0) < 9 || !time.matches("\\+\\d{4}-.*")
+                || !"1".equals(value.path("unit").asText()) || !count.matches("\\+?\\d{1,18}")) return null;
         int year = Integer.parseInt(time.substring(1, 5));
         long residents = Long.parseLong(count);
         return year >= 1000 && year <= 2200 && residents > 0 ? new VillageProposal.Population(residents, year) : null;

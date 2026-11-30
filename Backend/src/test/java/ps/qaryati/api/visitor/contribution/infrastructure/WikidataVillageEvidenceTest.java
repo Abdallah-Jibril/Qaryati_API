@@ -60,7 +60,7 @@ class WikidataVillageEvidenceTest {
                 if (holdResponse != null) {
                     try {
                         holdResponse.await();
-                    } catch (InterruptedException ex) {
+                    } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                         return;
                     }
@@ -157,7 +157,7 @@ class WikidataVillageEvidenceTest {
 
     @Test
     void productionOriginIsPinnedToWikidataHttps() {
-        assertEquals(URI.create("https://www.wikidata.org/w/api.php"), WikidataClient.ENDPOINT);
+        assertEquals("https://www.wikidata.org/w/api.php", WikidataClient.WIKIDATA_API.toString());
     }
 
     @Test
@@ -181,5 +181,37 @@ class WikidataVillageEvidenceTest {
             holdResponse.countDown();
         }
         assertEquals(1, requests.get());
+    }
+
+    @Test
+    void rejectsNonSettlementBeforeLookingUpItsGovernorate() {
+        village = BATTIR.replace("Q3957", "Q5");
+        assertTrue(provider.lookup(IDENTITY).isEmpty());
+        assertEquals(1, requests.get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"91", "\"31.72\""})
+    void rejectsInvalidOrNonNumericEarthCoordinates(String latitude) {
+        village = BATTIR.replace("31.7247222", latitude);
+        assertTrue(provider.lookup(IDENTITY).isEmpty());
+        assertEquals(2, requests.get());
+    }
+
+    @Test
+    void rejectsCoordinatesOnAnotherGlobe() {
+        village = BATTIR.replace("/entity/Q2\"", "/entity/Q111\"");
+        assertTrue(provider.lookup(IDENTITY).isEmpty());
+        assertEquals(2, requests.get());
+    }
+
+    @Test
+    void omitsClaimsWithUnverifiedUnitsOrYear() {
+        village = BATTIR.replace("Q11573", "Q828224").replace("Q712226", "Q25343")
+                .replace("\"precision\":9", "\"precision\":8");
+        var evidence = provider.lookup(IDENTITY).orElseThrow();
+        assertAll(() -> assertNull(evidence.elevationMeters()),
+                () -> assertNull(evidence.landAreaDunams()),
+                () -> assertNull(evidence.population()));
     }
 }

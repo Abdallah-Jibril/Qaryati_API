@@ -65,7 +65,7 @@ public record NewVillageSuggestionRequest(
 
         @Valid VillageProposalRequest details,
 
-        @Pattern(regexp = "Q[1-9][0-9]{0,11}") String wikidataId
+        @Pattern(regexp = "Q[1-9]\\d{0,11}") String wikidataId
 
 ) {
     public NewVillageSuggestionRequest(UUID governorateId, String suggestedArabicName, String suggestedEnglishName,

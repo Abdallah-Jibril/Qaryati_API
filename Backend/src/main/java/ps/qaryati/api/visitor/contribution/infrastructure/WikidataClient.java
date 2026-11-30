@@ -18,10 +18,10 @@ import java.util.regex.Pattern;
 
 @Component
 class WikidataClient {
-    static final URI ENDPOINT = URI.create("https://www.wikidata.org/w/api.php");
-    private static final Pattern ENTITY_ID = Pattern.compile("Q[1-9][0-9]{0,11}");
+    static final URI WIKIDATA_API = URI.create("https://www.wikidata.org/w/api.php");
+    private static final Pattern ENTITY_ID = Pattern.compile("Q[1-9]\\d{0,11}");
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
-    private static final long MAX_BYTES = 512 * 1024;
+    private static final long MAX_BYTES = 512L * 1024;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2))
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private final ObjectMapper json;
@@ -33,7 +33,7 @@ class WikidataClient {
 
     @Autowired
     WikidataClient(ObjectMapper json) {
-        this(json, ENDPOINT);
+        this(json, WIKIDATA_API);
     }
 
     WikidataClient(ObjectMapper json, URI endpoint) {
@@ -79,10 +79,10 @@ class WikidataClient {
             JsonNode entity = json.readTree(response.body()).path("entities").path(id);
             return entity.isObject() && id.equals(entity.path("id").asText()) && !entity.has("missing")
                     ? Optional.of(entity) : Optional.empty();
-        } catch (InterruptedException ex) {
+        } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             return Optional.empty();
-        } catch (IOException | tools.jackson.core.JacksonException ex) {
+        } catch (IOException | tools.jackson.core.JacksonException _) {
             return Optional.empty();
         }
     }
