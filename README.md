@@ -1,5 +1,171 @@
-# Qaryati API | قريتي
+# Qaryati | قريتي
 
-Qaryati is a Palestinian village catalog and an editorial workflow for managing its published information. Visitors browse villages and submit suggestions. Staff authenticate and use the tools available to their role.
+![Qaryati logo and Palestinian village landscape](Frontend/ui/assets/media/qaryati-hero.b038a6d9ff7a.webp)
 
-The Spring Boot backend lives in `Backend`. The team integrates changes into `develop`.
+> قريتي دليل رقمي للقرى الفلسطينية. يتيح للزائر استكشاف القرى وتاريخها واقتراح معلومات جديدة، ويساعد فريق التحرير على توثيق المعلومات ومراجعتها قبل نشرها.
+
+Qaryati combines a public village atlas with an editorial workspace. The website helps visitors discover Palestinian villages and their heritage. The REST API supports that experience and the staff workflows that keep the catalog current.
+
+## Academic project
+
+| Item | Details |
+| --- | --- |
+| **University** | [An-Najah National University](https://www.najah.edu/en/) |
+| **Course** | [Advanced Software Engineering (10636512)](https://www.najah.edu/en/academic/undergraduate-programs/program/computer-engineering/study-plan/) |
+| **Semester** | Fall 2026–2027 |
+
+### Project team
+
+- [Abdallah Jibril](https://github.com/Abdallah-Jibril)
+- [Andreh Khouri](https://github.com/andrehkhouri333)
+- [Asma Nairat](https://github.com/Asma-Nairat25)
+- [Sadeel Abu Helweh](https://github.com/sadeelabuhelweh-eng)
+
+## What makes Qaryati distinct
+
+| Feature | What you can do |
+| --- | --- |
+| **Bilingual village atlas** | Explore published villages through a map and directory in Arabic or English. Profiles bring together photographs, history, landmarks, public facilities, traditional food and crafts, and local activities when those records are available. |
+| **Smart name search** | Search in Arabic or English. The catalog normalizes spelling and punctuation, searches recorded alternative names, and ranks exact, partial, and close spelling matches. |
+| **Nearby villages** | Find published villages within a radius of a selected village or a pair of map coordinates. Results are ordered by straight-line distance. |
+| **Historical timeline** | Explore published events in chronological order alongside each village profile. |
+| **Evidence-based contributions** | Suggest a new village or a correction with a source. When an eligible new-village suggestion can be matched to Wikidata, Qaryati records matching evidence for staff to assess. |
+| **Editorial review** | Editors submit drafts with changes and citations. Reviewers inspect the submitted snapshot, assess evidence, and record a decision before changes reach the public catalog. |
+| **Accountability** | Track recorded actions and export the audit results to Excel. Administrators can review activity across the system. Editors and reviewers see activity associated with their own account. |
+
+The website supports right-to-left Arabic, left-to-right English, and light and dark themes. Staff workspaces present the queues and actions relevant to the signed-in role.
+
+## Roles and workflow
+
+| Role | Responsibilities |
+| --- | --- |
+| **Visitor** | Browse published villages, filter by governorate, view profiles and timelines, search nearby, and submit a village suggestion or correction without a staff account. |
+| **Administrator** | Manage staff accounts, roles, account status, and unlocks. Review new-village proposals, assign accepted proposals to editors, manage alerts, and archive or restore villages. |
+| **Editor** | Work on assigned villages or draft amendments for published villages, add proposed changes and evidence, and submit drafts for review. |
+| **Reviewer** (`REVISOR`) | Inspect assigned review requests, assess citations, review visitor corrections, and record approval or rejection decisions. |
+
+A new-village suggestion starts with a visitor. An administrator can reject it with a reason or assign it to an active editor. Assignment creates a draft. The editor documents the village and submits the draft for review. The public catalog reads published records, so pending drafts and archived villages stay out of visitor search results.
+
+## Run locally
+
+### Prerequisites
+
+- **JDK 25** for the Spring Boot backend.
+- **PostgreSQL** with an empty development database or the project's existing database. The team can also use its Neon PostgreSQL database.
+- **Git** to clone the repository. The Maven Wrapper downloads and runs the pinned Maven distribution.
+
+The frontend uses JavaScript modules, HTML, CSS, and Leaflet. Maven includes the frontend in the Spring Boot build, so running the project requires a single application process.
+
+### Get the code
+
+```sh
+git clone https://github.com/Abdallah-Jibril/Qaryati_API.git
+cd Qaryati_API
+```
+
+The team integrates changes into `develop`.
+
+### Configure the application
+
+Set these environment variables in your IntelliJ run configuration or in the terminal that starts Maven. Store credentials and keys in your local environment or secret manager.
+
+| Variable | Value |
+| --- | --- |
+| `DB_URL` | PostgreSQL JDBC URL such as `jdbc:postgresql://localhost:5432/qaryati`. For hosted PostgreSQL, use the provider's JDBC connection settings. |
+| `DB_USERNAME` | Database account used by the application. |
+| `DB_PASSWORD` | Password for that database account. |
+| `JWT_SECRET` | Base64-encoded signing key containing at least 32 bytes. |
+| `PASSWORD_SETUP_ENCRYPTION_KEY` | Base64-encoded 32-byte key used by the password setup and reset workflow. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Mail credentials when testing delivery of password setup and reset codes. |
+
+Flyway applies the project's versioned migrations at startup. An empty development database receives the schema and initial catalog records. Staff sign-in requires a staff account in the configured database. Keep the same encryption key when restarting an environment with pending email jobs.
+
+### Start the site and API
+
+**IntelliJ IDEA**
+
+1. Open the repository and import [Backend/pom.xml](Backend/pom.xml) as a Maven project.
+2. Set the project JDK to Java 25 and reload Maven so it includes the frontend resources.
+3. Run [BackendApplication](Backend/src/main/java/ps/qaryati/api/BackendApplication.java) with the environment variables above.
+
+The default development launch opens [the website](http://localhost:8081/) in your browser when Spring Boot is ready. Use `-Dqaryati.frontend.open-browser=false` in JVM options to start without opening a browser.
+
+**Terminal**
+
+Run the command for your platform from the repository root.
+
+```powershell
+Set-Location Backend
+.\mvnw.cmd spring-boot:run
+```
+
+```sh
+cd Backend
+./mvnw spring-boot:run
+```
+
+Use [http://localhost:8081/](http://localhost:8081/) to browse the website. In Apidog, set the local environment base URL to `http://localhost:8081` and use the API paths beginning with `/api/v1`.
+
+With a packaged JAR, run `java -Dqaryati.frontend.open-browser=true -jar <jar-file>` to opt in to automatic browser opening.
+
+## API at a glance
+
+| Request | Purpose |
+| --- | --- |
+| `GET /api/v1/geography/governorates` | List governorates for the directory. |
+| `GET /api/v1/geography/villages` | Browse, search, and paginate published villages. |
+| `GET /api/v1/geography/villages/{villageId}` | Read a published village profile. |
+| `GET /api/v1/geography/villages/{villageId}/timeline` | Read its historical events. |
+| `GET /api/v1/geography/villages/nearby` | Find published villages inside a search radius. |
+| `POST /api/v1/contribution/visitor-suggestions/new-village` | Send a village proposal for review. |
+| `POST /api/v1/contribution/visitor-suggestions/correction` | Suggest a correction to an existing record. |
+| `POST /api/v1/auth/login` | Sign in as a staff member and obtain an access token. |
+| `GET /api/v1/audit-logs` | List audit events visible to the signed-in employee. |
+| `GET /api/v1/audit-logs/export` | Download those filtered events as an Excel workbook. |
+
+Try a name search and a nearby search from PowerShell after starting the application.
+
+```powershell
+Invoke-RestMethod 'http://localhost:8081/api/v1/geography/villages?name=Battir&page=0&size=8'
+Invoke-RestMethod 'http://localhost:8081/api/v1/geography/villages/nearby?latitude=31.73&longitude=35.14&radiusKm=10'
+```
+
+For a nearby search by village, use `villageId` and `radiusKm` as query parameters. Latitude and longitude are used together for coordinate-based searches. Staff requests use a Bearer token from login, and the server checks the account's role. Responses include HATEOAS links where applicable, including navigation from a village to its timeline and nearby search.
+
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| [Backend](Backend) | Java 25 and Spring Boot application, Maven build, and backend tests. |
+| [Backend domain packages](Backend/src/main/java/ps/qaryati/api) | Visitor, administrator, editor, and reviewer features with shared authentication, references, and audit support. |
+| [Database migrations](Backend/src/main/resources/db/migration) | Flyway migrations for the PostgreSQL schema and initial data. |
+| [Frontend](Frontend) | Browser entry point, shared UI, visitor atlas, staff workspaces, styles, and static assets. |
+| [GitHub Actions workflow](.github/workflows/ci.yml) | Backend build, tests, and SonarQube Cloud analysis for changes to `develop`. |
+
+Spring MVC handles requests and Spring Security enforces staff access. Spring Data JPA reads and writes PostgreSQL. Selected public catalog reads use Caffeine, with revisions of visible data in their cache keys. Apache POI produces Excel audit exports.
+
+## Verify a change
+
+From `Backend`, run the same Maven verification goal used by GitHub Actions.
+
+```powershell
+.\mvnw.cmd --batch-mode --no-transfer-progress clean verify
+```
+
+```sh
+./mvnw --batch-mode --no-transfer-progress clean verify
+```
+
+The full suite includes PostgreSQL integration tests that use Testcontainers and need a supported container runtime. It generates JaCoCo coverage under `Backend/target/site/jacoco`. The CI workflow provisions PostgreSQL and runs SonarQube Cloud after the build and tests pass.
+
+For a browser smoke check, open a published village, switch between Arabic and English, try both nearby search inputs, and verify the workspace with a staff account from the appropriate role.
+
+## Data and image credits
+
+- The atlas uses [Leaflet](https://leafletjs.com/), label-free [EOxCloudless imagery](https://maps.eox.at/), and [Natural Earth map-unit boundaries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-details/) for the West Bank and Gaza Strip.
+- Register new photographs by village ID in [the photo catalog](Frontend/ui/visitor/village-photos.mjs). Store licensed local images in [the media directory](Frontend/ui/assets/media) as WebP files with a content hash in the filename. Provide a small thumbnail for the directory and a larger image for the profile. The browser can cache each version for a year, and replacing an image produces a new filename.
+- Village profiles link to the original photograph source and any listed license. Photographs hosted by external archives load when visitors open the corresponding profile.
+
+## License
+
+The project code is released under the [MIT License](LICENSE). Third-party imagery and map data retain their respective terms.

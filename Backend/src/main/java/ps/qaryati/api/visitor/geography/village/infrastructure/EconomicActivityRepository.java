@@ -15,4 +15,12 @@ public interface EconomicActivityRepository extends Repository<EconomicActivity,
      * @return the matching economic activity if present
      */
     Optional<EconomicActivity> findByIdAndVillageId(UUID id, UUID villageId);
+
+    /**
+     * Lists the economic activities recorded for a village in display order.
+     *
+     * @param villageId the village identifier
+     * @return the matching records
+     */
+    List<EconomicActivity> findAllByVillageIdOrderByArabicNameAscIdAsc(UUID villageId);
 }

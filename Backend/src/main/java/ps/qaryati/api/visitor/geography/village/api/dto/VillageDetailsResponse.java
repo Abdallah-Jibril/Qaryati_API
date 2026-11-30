@@ -24,6 +24,7 @@ import java.util.UUID;
  * @param historicalOverview the historical overview supplied to this operation
  * @param localAuthorityName the local authority name supplied to this operation
  * @param localAuthorityType the local authority type supplied to this operation
+ * @param highlights the published landmarks, heritage, activities and public facilities
  */
 public record VillageDetailsResponse(
         UUID id,
@@ -38,7 +39,8 @@ public record VillageDetailsResponse(
         BigDecimal landAreaDunams,
         String historicalOverview,
         String localAuthorityName,
-        String localAuthorityType
+        String localAuthorityType,
+        VillageHighlights highlights
 ) {
     /**
      * Builds navigation links for the village details response.

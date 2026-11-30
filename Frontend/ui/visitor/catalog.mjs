@@ -1,0 +1,332 @@
+import {apiPath, request} from "../core/api.mjs";
+import {label, localizedName, number, t, year} from "../core/i18n.mjs";
+import {closeDialog, dialogView, e, empty, failure, fields, icon, loading, options, rows} from "../core/ui.mjs";
+import {suggestCorrection, suggestVillage} from "./contributions.mjs";
+import {createMap, hasCoordinates} from "./map.mjs";
+import {villagePhotograph} from "./village-photos.mjs";
+
+export const VILLAGES = "/api/v1/geography/villages";
+const BROWSE_SIZE = 8;
+const API_PAGE_SIZE = 100;
+const state = {name: "", governorateId: "", mode: "catalog", page: 0, radiusKm: 10};
+
+export function villagePath(item) {
+    return apiPath(item._links?.self, VILLAGES + "/" + encodeURIComponent(item.id));
+}
+
+/** Pages the directory independently of the map, which shows every matching village. */
+export function mountCatalog(container) {
+    container.innerHTML = `
+        <div class="page-width">
+            <section class="hero" aria-labelledby="hero-title">
+                <picture class="hero-art" aria-hidden="true">
+                    <source media="(max-width: 680px)" srcset="/ui/assets/media/qaryati-hero-mobile.bcc1b05d599f.webp">
+                    <img src="/ui/assets/media/qaryati-hero.b038a6d9ff7a.webp" alt="" fetchpriority="high">
+                </picture>
+                <div class="hero-content">
+                    <p class="hero-label">${icon("map", 19)} ${t("دليل القرى الفلسطينية", "Palestinian Village Atlas")}</p>
+                    <h1 id="hero-title">${t("اكتشف قرى فلسطين", "Discover the villages of Palestine")}</h1>
+                    <p>${t("ابحث بالاسم أو المحافظة، واستكشف تاريخ كل قرية وموقعها على الخريطة.", "Search by name or governorate and explore each village’s history and location on the map.")}</p>
+                </div>
+            </section>
+            <section class="explorer" aria-label="${t("استكشف القرى", "Explore villages")}">
+                <aside class="directory">
+                    <div class="directory-title">
+                        <span class="section-icon">${icon("map")}</span>
+                        <div><h2>${t("دليل القرى", "Village directory")}</h2>
+                        <p>${t("اختر قرية لعرض تفاصيلها", "Select a village to explore its details")}</p></div>
+                    </div>
+                    <div class="segmented" aria-label="${t("نوع البحث", "Search mode")}">
+                        <button type="button" data-mode="catalog">${icon("search", 17)}${t("البحث بالاسم", "By name")}</button>
+                        <button type="button" data-mode="nearby">${icon("compass", 17)}${t("قرى قريبة", "Nearby")}</button>
+                    </div>
+                    <form id="catalog-filters" class="catalog-filters">
+                        <label class="search-control">${icon("search", 19)}
+                            <input name="name" type="search" aria-label="${t("اسم القرية", "Village name")}" placeholder="${t("ابحث عن قرية…", "Search for a village…")}" value="${e(state.name)}" maxlength="100">
+                        </label>
+                        <label class="sr-only" for="governorate-filter">${t("المحافظة", "Governorate")}</label>
+                        <div class="select-control">
+                            <select name="governorateId" id="governorate-filter"><option value="">${t("كل المحافظات", "All governorates")}</option></select>
+                            ${icon("chevron", 17)}
+                        </div>
+                    </form>
+                    <form id="nearby-filters" class="catalog-filters nearby-filters" hidden>
+                        <p data-center class="center-description"></p>
+                        <div class="form-grid coordinates">
+                            <label>${t("دائرة العرض", "Latitude")}<input name="latitude" type="number" min="-90" max="90" step="any" required value="${e(state.latitude)}"></label>
+                            <label>${t("خط الطول", "Longitude")}<input name="longitude" type="number" min="-180" max="180" step="any" required value="${e(state.longitude)}"></label>
+                        </div>
+                        <label>${t("المسافة بالكيلومتر", "Radius in km")}<input name="radiusKm" type="number" min="0.001" max="100" step="any" value="${e(state.radiusKm)}" required></label>
+                        <button type="submit" class="btn primary">${t("اعرض القرى القريبة", "Find nearby villages")}</button>
+                        <button type="button" class="btn text-btn" data-manual hidden>${t("استخدم الإحداثيات", "Use coordinates")}</button>
+                    </form>
+                    <div id="village-list" class="village-list" aria-live="polite">${loading()}</div>
+                    <div id="village-pager" class="pager"></div>
+                </aside>
+                <div class="map-card">
+                    <div class="map-toolbar"><div class="map-title">${icon("pin", 19)}<h2>${t("خريطة فلسطين", "Map of Palestine")}</h2></div>
+                        <div class="map-actions">
+                            <span id="map-count" aria-live="polite"></span>
+                            <button type="button" class="icon-btn" data-map-reset aria-label="${t("إعادة ضبط الخريطة", "Reset map view")}" title="${t("إعادة ضبط الخريطة", "Reset map view")}">${icon("compass", 18)}</button>
+                        </div>
+                    </div>
+                    <div id="village-map" class="map-canvas" aria-label="${t("خريطة تفاعلية للقرى الفلسطينية", "Interactive map of Palestinian villages")}"></div>
+                </div>
+            </section>
+            <footer class="site-footer"><span>${t("قريتي · دليل القرى الفلسطينية", "Qaryati · Palestinian Village Atlas")}</span>
+                <button type="button" class="btn text-btn" data-suggest>${icon("plus", 18)}${t("اقترح قرية", "Suggest a village")}</button>
+            </footer>
+        </div>`;
+
+    const list = container.querySelector("#village-list");
+    const pager = container.querySelector("#village-pager");
+    const catalogForm = container.querySelector("#catalog-filters");
+    const nearbyForm = container.querySelector("#nearby-filters");
+    const governorate = catalogForm.elements.governorateId;
+    const mapCount = container.querySelector("#map-count");
+    let governorates = new Map();
+    let active = true;
+    let search;
+    let delay;
+    const map = createMap(container.querySelector("#village-map"), openVillage);
+    container.querySelector("[data-map-reset]").onclick = () => map.reset();
+
+    request("/api/v1/geography/governorates").then(items => {
+        if (!active) return;
+        governorates = new Map(items.map(item => [item.id, item]));
+        governorate.innerHTML = options([["", t("كل المحافظات", "All governorates")],
+            ...items.map(item => [item.id, localizedName(item)])], state.governorateId);
+        renderPlaceNames();
+    }).catch(() => {
+        if (active) governorate.options[0].textContent = t("المحافظات غير متاحة", "Governorates unavailable");
+    });
+
+    function renderPlaceNames() {
+        list.querySelectorAll("[data-governorate]").forEach(node => {
+            node.textContent = localizedName(governorates.get(node.dataset.governorate));
+        });
+    }
+
+    function setMode() {
+        const nearby = state.mode === "nearby";
+        catalogForm.hidden = nearby;
+        nearbyForm.hidden = !nearby;
+        const center = nearbyForm.querySelector("[data-center]");
+        center.hidden = !state.center;
+        center.textContent = state.center ? t("مركز البحث · ", "Search center · ") + localizedName(state.center) : "";
+        nearbyForm.querySelector(".coordinates").hidden = Boolean(state.center);
+        nearbyForm.elements.latitude.disabled = Boolean(state.center);
+        nearbyForm.elements.longitude.disabled = Boolean(state.center);
+        nearbyForm.querySelector("[data-manual]").hidden = !state.center;
+        container.querySelectorAll("[data-mode]").forEach(button => {
+            button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode));
+        });
+    }
+
+    async function load() {
+        search?.abort();
+        search = new AbortController();
+        const signal = search.signal;
+        const nearby = state.mode === "nearby";
+        const location = state.center ? {villageId: state.center.id} : {latitude: state.latitude, longitude: state.longitude};
+        pager.innerHTML = "";
+        mapCount.textContent = "";
+        map.draw([]);
+        if (nearby && !state.center && (!state.latitude || !state.longitude)) {
+            list.innerHTML = empty(t("أدخل إحداثيات مركز البحث أو اختر قرية من الدليل.", "Enter coordinates or choose a village as the search center."));
+            return;
+        }
+        list.innerHTML = loading();
+        try {
+            const query = nearby ? {...location, radiusKm: state.radiusKm} : {name: state.name, governorateId: state.governorateId};
+            const items = await loadMatches(nearby ? VILLAGES + "/nearby" : VILLAGES, query, signal);
+            if (!active || signal.aborted) return;
+            renderPage(items);
+            const pins = items.filter(hasCoordinates);
+            map.draw(pins, Boolean(nearby || query.name || query.governorateId));
+            mapCount.textContent = pins.length === items.length
+                ? `${number(pins.length)} ${t("على الخريطة", "on the map")}`
+                : t(`${number(pins.length)} من ${number(items.length)} على الخريطة`, `${number(pins.length)} of ${number(items.length)} on the map`);
+        } catch (error) {
+            if (active && !signal.aborted) list.innerHTML = failure(error);
+        }
+    }
+
+    function renderPage(items) {
+        const start = state.page * BROWSE_SIZE;
+        const page = items.slice(start, start + BROWSE_SIZE);
+        list.innerHTML = page.length ? page.map(item => `
+            <button type="button" class="village-row" data-village>
+                ${directoryThumbnail(item)}
+                <span class="village-name"><strong>${e(localizedName(item))}</strong>
+                    <span data-governorate="${e(item.governorateId)}"></span></span>
+                ${item.distanceKm == null ? "" : `<span class="distance">${number(item.distanceKm, 2)} ${t("كم", "km")}</span>`}
+            </button>`).join("") : empty(t("ما لقينا قرى حسب البحث الحالي.", "No villages match this search."));
+        list.scrollTop = 0;
+        renderPlaceNames();
+        list.querySelectorAll("[data-village]").forEach((button, index) => {
+            button.onclick = () => openVillage(page[index]);
+        });
+        rows(pager, {page: state.page, totalElements: items.length, totalPages: Math.ceil(items.length / BROWSE_SIZE)},
+            next => { state.page = next; renderPage(items); });
+    }
+
+    async function openVillage(item) {
+        if (!active) return;
+        const view = dialogView(localizedName(item), loading(), true);
+        try {
+            const village = await request(villagePath(item));
+            if (!view.active()) return;
+            renderDetails(view.body, village, governorates.get(village.governorateId), () => {
+                state.center = village;
+                state.mode = "nearby";
+                state.page = 0;
+                closeDialog();
+                setMode();
+                load();
+                nearbyForm.scrollIntoView({behavior: "smooth", block: "nearest"});
+            });
+            const timeline = view.body.querySelector("[data-timeline]");
+            try {
+                const result = await request(apiPath(village._links?.timeline, villagePath(item) + "/timeline"));
+                if (view.active()) timeline.innerHTML = renderTimeline(result.events);
+            } catch (error) {
+                if (view.active()) timeline.innerHTML = failure(error);
+            }
+        } catch (error) {
+            if (view.active()) view.body.innerHTML = failure(error);
+        }
+    }
+
+    function searchCatalog(event) {
+        event.preventDefault();
+        clearTimeout(delay);
+        Object.assign(state, fields(catalogForm), {page: 0});
+        load();
+    }
+    catalogForm.onsubmit = searchCatalog;
+    governorate.onchange = searchCatalog;
+    catalogForm.elements.name.oninput = event => {
+        clearTimeout(delay);
+        delay = setTimeout(() => { if (state.mode === "catalog") searchCatalog(event); }, 300);
+    };
+    nearbyForm.onsubmit = event => {
+        event.preventDefault();
+        Object.assign(state, fields(nearbyForm), {page: 0});
+        load();
+    };
+    nearbyForm.querySelector("[data-manual]").onclick = () => {
+        state.center = null;
+        state.page = 0;
+        setMode();
+        load();
+        nearbyForm.elements.latitude.focus();
+    };
+    container.querySelectorAll("[data-mode]").forEach(button => {
+        button.onclick = () => {
+            if (state.mode === button.dataset.mode) return;
+            clearTimeout(delay);
+            state.mode = button.dataset.mode;
+            state.page = 0;
+            setMode();
+            load();
+        };
+    });
+    container.querySelector("[data-suggest]").onclick = suggestVillage;
+    setMode();
+    load();
+    return () => { active = false; clearTimeout(delay); search?.abort(); map.dispose(); };
+}
+
+function directoryThumbnail(village) {
+    const photograph = villagePhotograph(village);
+    return photograph?.thumbnail
+        ? `<img class="village-thumbnail" src="${e(photograph.thumbnail)}" width="54" height="40" alt="" loading="lazy" decoding="async" fetchpriority="low">`
+        : `<span class="village-icon">${icon("pin", 19)}</span>`;
+}
+
+async function loadMatches(path, query, signal) {
+    const items = new Map();
+    let result;
+    let page = 0;
+    do {
+        result = await request(path, {query: {...query, page, size: API_PAGE_SIZE}, signal});
+        for (const item of result.content) items.set(item.id, item);
+        page++;
+    } while (page < result.totalPages);
+    return [...items.values()];
+}
+
+function renderDetails(container, village, governorate, findNearby) {
+    const facts = [
+        [t("المحافظة", "Governorate"), localizedName(governorate)],
+        [t("الارتفاع", "Elevation"), village.elevationMeters == null ? null : `${number(village.elevationMeters, 2)} ${t("متر", "m")}`],
+        [t("المساحة", "Land area"), village.landAreaDunams == null ? null : `${number(village.landAreaDunams, 2)} ${t("دونم", "dunams")}`],
+        [t("الهيئة المحلية", "Local authority"), village.localAuthorityName],
+    ].filter(([, value]) => value);
+    const paragraphs = [[t("الموقع", "Location"), village.locationDescription],
+        [t("أصل التسمية", "Name origin"), village.nameOrigin],
+        [t("لمحة تاريخية", "Historical overview"), village.historicalOverview]].filter(([, value]) => value);
+    container.innerHTML = `
+        ${villageImage(village)}
+        <p class="village-other-name" dir="auto">${e(t(village.englishName, village.arabicName))}</p>
+        <dl class="facts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd dir="auto">${e(value)}</dd></div>`).join("")}</dl>
+        ${paragraphs.map(([name, value]) => `<section class="detail-section"><h3>${name}</h3><p dir="auto">${e(value)}</p></section>`).join("")}
+        ${renderHighlights(village.highlights)}
+        <section class="detail-section"><h3>${icon("clock", 19)}${t("الخط الزمني", "Timeline")}</h3><div data-timeline>${loading()}</div></section>
+        <div class="action-row">
+            ${hasCoordinates(village) ? `<button class="btn primary" type="button" data-nearby>${icon("compass", 18)}${t("قرى قريبة", "Nearby villages")}</button>` : ""}
+            <button class="btn secondary" type="button" data-correction>${t("اقترح تصحيحًا", "Suggest a correction")}</button>
+        </div>`;
+    const image = container.querySelector(".village-photo img");
+    if (image) {
+        const showImageUnavailable = () => {
+            image.hidden = true;
+            image.closest("figure").querySelector("figcaption strong").textContent =
+                t("شوف الصورة من المصدر", "View photograph at the source");
+        };
+        image.addEventListener("error", showImageUnavailable, {once: true});
+        if (image.complete && !image.naturalWidth) showImageUnavailable();
+    }
+    const nearby = container.querySelector("[data-nearby]");
+    if (nearby) nearby.onclick = findNearby;
+    container.querySelector("[data-correction]").onclick = () => suggestCorrection(village);
+}
+
+function villageImage(village) {
+    const photograph = villagePhotograph(village);
+    if (!photograph) return "";
+    const caption = t("صورة للقرية", "Village photograph");
+    return `<figure class="village-photo">
+        <img src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}" decoding="async" referrerpolicy="no-referrer">
+        <figcaption><strong>${caption}</strong><span>
+            <a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>
+            ${photograph.license ? ` · <a href="${e(photograph.license)}" target="_blank" rel="noopener noreferrer">${e(photograph.licenseName)}</a>` : ""}
+            ${photograph.thumbnail ? " · " + t("مضغوطة للعرض", "Resized for display") : ""}
+        </span></figcaption>
+    </figure>`;
+}
+
+function renderHighlights(highlights) {
+    const sections = [
+        [t("المرافق والخدمات", "Facilities and services"), highlights?.publicFacilities],
+        [t("المعالم", "Landmarks"), highlights?.landmarks],
+        [t("التراث والأكلات والحرف", "Heritage, food and crafts"), highlights?.heritageItems],
+        [t("الزراعة والأنشطة الاقتصادية", "Agriculture and local economy"), highlights?.economicActivities],
+    ];
+    return sections.filter(([, items]) => items?.length).map(([heading, items]) => `
+        <section class="detail-section">
+            <h3>${heading}</h3>
+            <ul class="profile-items">${items.map(item => `<li>
+                <strong dir="auto">${e(localizedName(item))}</strong>
+                <span class="profile-item-type">${e(label(item.type))}</span>
+                ${item.description ? `<p dir="auto">${e(item.description)}</p>` : ""}
+            </li>`).join("")}</ul>
+        </section>`).join("");
+}
+
+function renderTimeline(events) {
+    if (!events?.length) return empty(t("ما في أحداث منشورة لهالقرية.", "No historical events have been published for this village."));
+    return `<ol class="timeline">${events.map(event => `<li><time>${year(event.startYear)}${event.endYear == null ? "" : " – " + year(event.endYear)}</time>
+        <div><strong dir="auto">${e(event.title)}</strong><p dir="auto">${e(event.description)}</p></div></li>`).join("")}</ol>`;
+}

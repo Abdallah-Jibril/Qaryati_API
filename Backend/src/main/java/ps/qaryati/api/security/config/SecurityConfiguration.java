@@ -157,6 +157,8 @@ public class SecurityConfiguration
                             .accessDeniedHandler(securityProblemHandler)
                     )
                     .authorizeHttpRequests(authorize -> authorize
+                            .requestMatchers(HttpMethod.GET, "/", "/index.html", "/ui/**").permitAll()
+                            .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/ui/**").permitAll()
 
                             // Public authentication endpoints
                             .requestMatchers(

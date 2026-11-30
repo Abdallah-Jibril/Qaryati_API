@@ -16,7 +16,11 @@ import org.springframework.web.context.WebApplicationContext;
 import ps.qaryati.api.PostgresIntegrationTest;
 import ps.qaryati.api.visitor.geography.governorate.domain.Governorate;
 import ps.qaryati.api.visitor.geography.governorate.infrastructure.GovernorateRepository;
+import ps.qaryati.api.visitor.geography.village.domain.EconomicActivity;
+import ps.qaryati.api.visitor.geography.village.domain.HeritageItem;
 import ps.qaryati.api.visitor.geography.village.domain.HistoricalEvent;
+import ps.qaryati.api.visitor.geography.village.domain.Landmark;
+import ps.qaryati.api.visitor.geography.village.domain.PublicFacility;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 import ps.qaryati.api.visitor.geography.village.infrastructure.VillageRepository;
 import ps.qaryati.api.shared.domain.BaseEntity;
@@ -127,6 +131,38 @@ class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
     }
 
     @Test
+    void refreshesPublishedVillageHighlightsAfterASectionChanges() throws Exception
+    {
+        String facilities = "$.highlights.publicFacilities";
+        String schoolPath = facilities + "[0].englishName";
+        Village village = publishedVillage(governorateId(), "Village profile test", "قرية اختبار الملف");
+        persist(List.of(village));
+        try
+        {
+            mvc.perform(get(DETAILS, village.getId())).andExpect(status().isOk())
+                    .andExpect(jsonPath(facilities).isEmpty());
+
+            Landmark landmark = profileEntry(Landmark.class, village.getId(), "HERITAGE_SITE", "Old stone house");
+            HeritageItem heritage = profileEntry(HeritageItem.class, village.getId(), "TRADITIONAL_FOOD", "Village bread");
+            EconomicActivity activity = profileEntry(EconomicActivity.class, village.getId(), "AGRICULTURE", "Olive cultivation");
+            PublicFacility school = profileEntry(PublicFacility.class, village.getId(), "SCHOOL", "Village school");
+            persist(List.of(landmark, heritage, activity, school));
+            mvc.perform(get(DETAILS, village.getId())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.highlights.landmarks[0].englishName").value("Old stone house"))
+                    .andExpect(jsonPath("$.highlights.heritageItems[0].englishName").value("Village bread"))
+                    .andExpect(jsonPath("$.highlights.economicActivities[0].englishName").value("Olive cultivation"))
+                    .andExpect(jsonPath(schoolPath).value("Village school"));
+
+            update(school, ENGLISH_NAME, "Primary school");
+            mvc.perform(get(DETAILS, village.getId())).andExpect(jsonPath(schoolPath).value("Primary school"));
+        }
+        finally
+        {
+            delete(List.of(village));
+        }
+    }
+
+    @Test
     void refreshesTheFirstVillagePageAfterNamesAndPublicationChange() throws Exception
     {
         String namePrefix = "0 Cache village " + UUID.randomUUID().toString().substring(0, 8) + " ";
@@ -190,6 +226,17 @@ class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
         ReflectionTestUtils.setField(event, "startYear", 1930);
         ReflectionTestUtils.setField(event, "datePrecision", "EXACT_YEAR");
         return event;
+    }
+
+    private static <T extends BaseEntity> T profileEntry(Class<T> type, UUID villageId, String category, String name)
+    {
+        T entry = BeanUtils.instantiateClass(type);
+        ReflectionTestUtils.setField(entry, "villageId", villageId);
+        ReflectionTestUtils.setField(entry, "type", category);
+        ReflectionTestUtils.setField(entry, "arabicName", "سجل القرية");
+        ReflectionTestUtils.setField(entry, ENGLISH_NAME, name);
+        ReflectionTestUtils.setField(entry, "description", "A published village profile entry");
+        return entry;
     }
 
     private void persist(List<? extends BaseEntity> rows)

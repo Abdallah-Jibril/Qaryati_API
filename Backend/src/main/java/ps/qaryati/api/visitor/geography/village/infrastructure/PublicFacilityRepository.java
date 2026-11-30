@@ -15,4 +15,12 @@ public interface PublicFacilityRepository extends Repository<PublicFacility, UUI
      * @return the matching public facility if present
      */
     Optional<PublicFacility> findByIdAndVillageId(UUID id, UUID villageId);
+
+    /**
+     * Lists the public facilities recorded for a village in display order.
+     *
+     * @param villageId the village identifier
+     * @return the matching records
+     */
+    List<PublicFacility> findAllByVillageIdOrderByArabicNameAscIdAsc(UUID villageId);
 }

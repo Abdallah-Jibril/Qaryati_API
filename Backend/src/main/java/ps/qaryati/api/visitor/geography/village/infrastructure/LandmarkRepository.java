@@ -15,4 +15,12 @@ public interface LandmarkRepository extends Repository<Landmark, UUID>
      * @return the matching landmark if present
      */
     Optional<Landmark> findByIdAndVillageId(UUID id, UUID villageId);
+
+    /**
+     * Lists the landmarks recorded for a village in display order.
+     *
+     * @param villageId the village identifier
+     * @return the matching records
+     */
+    List<Landmark> findAllByVillageIdOrderByArabicNameAscIdAsc(UUID villageId);
 }

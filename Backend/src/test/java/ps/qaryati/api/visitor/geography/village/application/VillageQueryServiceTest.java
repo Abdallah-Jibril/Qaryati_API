@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ps.qaryati.api.visitor.geography.infrastructure.PublicGeographyRevisionRepository;
 import ps.qaryati.api.visitor.geography.infrastructure.PublicGeographyRevisionRepository.PublishedVillageRevision;
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageDetailsResponse;
+import ps.qaryati.api.visitor.geography.village.api.dto.VillageHighlights;
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 import ps.qaryati.api.visitor.geography.village.infrastructure.VillageNameRepository;
@@ -45,6 +46,9 @@ class VillageQueryServiceTest {
 
     @Mock
     private PublicGeographyRevisionRepository revisions;
+
+    @Mock
+    private VillageHighlightsReader highlights;
 
     @InjectMocks
     private VillageQueryService villageQueryService;
@@ -138,6 +142,8 @@ class VillageQueryServiceTest {
         assertEquals("Beita", result.get(0).englishName());
         assertEquals(village.getId(), result.get(0).id());
         assertEquals(village.getGovernorateId(), result.get(0).governorateId());
+        assertEquals(village.getLatitude(), result.get(0).latitude());
+        assertEquals(village.getLongitude(), result.get(0).longitude());
 
         verify(villageRepository)
                 .findAllByStatusOrderByEnglishNameAsc("PUBLISHED");
@@ -166,12 +172,15 @@ class VillageQueryServiceTest {
     void shouldReturnPublishedVillageDetailsById() {
 
         UUID villageId = village.getId();
+        var profile = new VillageHighlights(List.of(), List.of(), List.of(),
+                List.of(new VillageHighlights.Item("مدرسة", "Village School", "SCHOOL", "Public school")));
 
         when(revisions.findPublishedVillageRevision(villageId))
                 .thenReturn(Optional.of(new PublishedVillageRevision(villageId, "current village revision")));
         when(villageRepository.findByIdAndStatus(villageId, "PUBLISHED"))
                 .thenReturn(Optional.of(village));
 
+        when(highlights.read(villageId)).thenReturn(profile);
         VillageDetailsResponse result =
                 villageQueryService.getPublishedVillageById(villageId);
 
@@ -192,9 +201,11 @@ class VillageQueryServiceTest {
         assertEquals("Historical information", result.historicalOverview());
         assertEquals("Beita Municipality", result.localAuthorityName());
         assertEquals("MUNICIPALITY", result.localAuthorityType());
+        assertEquals(profile, result.highlights());
 
         assertSame(result, villageQueryService.getPublishedVillageById(villageId));
         verify(revisions, times(2)).findPublishedVillageRevision(villageId);
+        verify(highlights).read(villageId);
         verify(villageRepository)
                 .findByIdAndStatus(villageId, "PUBLISHED");
     }

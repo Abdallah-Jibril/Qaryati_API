@@ -4,11 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageDetailsResponse;
+import ps.qaryati.api.visitor.geography.village.api.dto.VillageHighlights;
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 
 import java.lang.reflect.Constructor;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,7 +47,9 @@ class VillageMapperTest {
                         id,
                         "نابلس",
                         "Nablus",
-                        governorateId
+                        governorateId,
+                        null,
+                        null
                 );
 
         assertEquals(expected, response);
@@ -121,8 +125,9 @@ class VillageMapperTest {
                 village, "localAuthorityType", "MUNICIPALITY"
         );
 
+        var highlights = new VillageHighlights(List.of(), List.of(), List.of(), List.of());
         VillageDetailsResponse response =
-                VillageMapper.toDetails(village);
+                VillageMapper.toDetails(village, highlights);
 
         VillageDetailsResponse expected =
                 new VillageDetailsResponse(
@@ -138,7 +143,8 @@ class VillageMapperTest {
                         new BigDecimal("10000.00"),
                         "Historical information",
                         "Beita Municipality",
-                        "MUNICIPALITY"
+                        "MUNICIPALITY",
+                        highlights
                 );
 
         assertEquals(expected, response);
@@ -153,7 +159,7 @@ class VillageMapperTest {
 
         assertThrows(
                 NullPointerException.class,
-                () -> VillageMapper.toDetails(null)
+                () -> VillageMapper.toDetails(null, null)
         );
     }
 }

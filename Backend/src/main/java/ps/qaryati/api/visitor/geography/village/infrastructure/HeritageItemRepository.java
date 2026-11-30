@@ -15,4 +15,12 @@ public interface HeritageItemRepository extends Repository<HeritageItem, UUID>
      * @return the matching heritage item if present
      */
     Optional<HeritageItem> findByIdAndVillageId(UUID id, UUID villageId);
+
+    /**
+     * Lists the heritage records recorded for a village in display order.
+     *
+     * @param villageId the village identifier
+     * @return the matching records
+     */
+    List<HeritageItem> findAllByVillageIdOrderByArabicNameAscIdAsc(UUID villageId);
 }
