@@ -82,12 +82,16 @@ class VisitorSuggestionRollbackIntegrationTest extends PostgresIntegrationTest {
                 null, details, "Q2915285");
         var result = controller.submitNewVillage(request, new MockHttpServletRequest()).getBody();
         assertNotNull(result);
-        assertEquals(SuggestionStatus.SUBMITTED, result.status());
-        var saved = suggestions.findById(result.id()).orElseThrow();
-        assertEquals(request.latitude(), saved.getLatitude());
-        assertEquals(request.longitude(), saved.getLongitude());
-        assertEquals(details.toProposal(), saved.getVisitorDetails());
-        assertEquals(evidence, saved.getWikidataEvidence());
+        try {
+            assertEquals(SuggestionStatus.SUBMITTED, result.status());
+            var saved = suggestions.findById(result.id()).orElseThrow();
+            assertEquals(request.latitude(), saved.getLatitude());
+            assertEquals(request.longitude(), saved.getLongitude());
+            assertEquals(details.toProposal(), saved.getVisitorDetails());
+            assertEquals(evidence, saved.getWikidataEvidence());
+        } finally {
+            suggestions.deleteById(result.id());
+        }
     }
 
     @Test
