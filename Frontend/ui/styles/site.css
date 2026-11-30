@@ -65,7 +65,7 @@ svg { flex: none; vertical-align: middle; }
 #site-header { background: var(--surface); border-block-end: 1px solid var(--line); }
 .topbar { min-height: 76px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; justify-self: start; }
-.brand-icon { flex: none; width: 51px; height: 44px; border-radius: 11px; background: #142c21 url("../assets/qaryati-logo.jpg") center 28% / 345% auto no-repeat; }
+.brand-icon { flex: none; width: 51px; height: 44px; border-radius: 11px; background: #142c21 url("../assets/media/qaryati-brand.73eb697aa06e.webp") center / cover no-repeat; }
 .brand-name { color: var(--accent); font-weight: 900; font-size: 1.95rem; letter-spacing: -.055em; line-height: 1; }
 :root[lang="ar"] .brand-name { letter-spacing: 0; padding-block-start: .14em; }
 .public-nav, .header-actions, .action-row { display: flex; align-items: center; gap: 10px; }
@@ -102,7 +102,8 @@ svg { flex: none; vertical-align: middle; }
     color: #fffdf4;
     background: #142c21;
 }
-.hero::after { content: ""; position: absolute; z-index: -2; inset-block: 0; inset-inline-end: 0; width: 62%; background: url("../assets/qaryati-logo.jpg") center / cover no-repeat; }
+.hero-art { position: absolute; z-index: -2; inset-block: 0; inset-inline-end: 0; width: 62%; }
+.hero-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to right, #142c21 35%, #142c2155 58%, transparent 76%); }
 :root[dir="rtl"] .hero::before { background: linear-gradient(to left, #142c21 35%, #142c2155 58%, transparent 76%); }
 .hero-content { width: 57%; max-width: 700px; padding: 36px 40px; }
@@ -257,7 +258,7 @@ dialog::backdrop { background: #142920a8; backdrop-filter: blur(2px); }
     --hero-direction: to right;
     position: relative; isolation: isolate; display: grid; align-items: center; overflow: hidden;
     margin-block-end: 16px; min-height: 225px; border-radius: var(--radius); color: #fffefa;
-    background: #2c5038 url("../assets/battir.jpg") center 47% / cover no-repeat;
+    background: #2c5038 url("../assets/media/battir.62a112c1f14e.webp") center 47% / cover no-repeat;
 }
 :root[dir="rtl"] .workspace-hero { --hero-direction: to left; }
 .workspace-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--hero-direction), #142f25 0%, #153326e8 27%, #18362972 66%, #14292043 100%); }
@@ -329,7 +330,7 @@ code { overflow-wrap: anywhere; font-size: .84em; }
     .header-actions .icon-btn { width: 36px; height: 36px; }
     .language-btn { min-width: 40px; }
     .hero { --hero-art-height: clamp(168px, 53vw, 310px); margin-top: 14px; min-height: 230px; border-radius: 13px; }
-    .hero::after { inset: 0 0 auto; width: 100%; height: var(--hero-art-height); }
+    .hero-art { inset: 0 0 auto; width: 100%; height: var(--hero-art-height); }
     .hero::before, :root[dir="rtl"] .hero::before { background: linear-gradient(to bottom, transparent calc(var(--hero-art-height) - 42px), #142c21 var(--hero-art-height)); }
     .hero-content { width: auto; padding: calc(var(--hero-art-height) + 3px) 19px 23px; }
     .hero h1 { font-size: 2.25rem; }

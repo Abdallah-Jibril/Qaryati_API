@@ -1,19 +1,24 @@
 /** Local photographs with their Wikimedia Commons credits and reuse licenses. */
 const commonsPhotographs = [
     ["1ba71a14-d0b4-4a5c-afdc-132f0b339a67", "Battir", "بتير",
-        "battir.jpg", "Village_of_Battir.jpg", "Labour Palestine", "licenses/by/2.0", "CC BY 2.0"],
+        "battir.62a112c1f14e.webp", "battir-thumb.cec822ff6f6a.webp",
+        "Village_of_Battir.jpg", "Labour Palestine", "licenses/by/2.0", "CC BY 2.0"],
     ["b5b9a1c4-2463-4f87-bbc2-5546c732b464", "Deir Istiya", "دير إستيا",
-        "deir-istiya.jpg", "Deir-Istiya-152347.jpg", "Bukvoed", "licenses/by/4.0", "CC BY 4.0"],
+        "deir-istiya.55c385b58a86.webp", "deir-istiya-thumb.dfd63f3be2f0.webp",
+        "Deir-Istiya-152347.jpg", "Bukvoed", "licenses/by/4.0", "CC BY 4.0"],
     ["91abd8da-8ad9-4e13-bb38-c18c2e66ddea", "Husan", "حوسان",
-        "husan.jpg", "Hosan_Village.jpg", "Urjuwan Najjar"],
+        "husan.28b9e213fb9b.webp", "husan-thumb.c18bf7c216ee.webp", "Hosan_Village.jpg", "Urjuwan Najjar"],
     ["888a275a-a615-42f8-bba9-006b61ea870f", "Kifl Haris", "كفل حارس",
-        "kifl-haris.jpg", "KiflHaret44.jpg", "Yaakov", "licenses/by-sa/3.0", "CC BY-SA 3.0"],
+        "kifl-haris.6eb3baff3dd2.webp", "kifl-haris-thumb.5100863852e7.webp",
+        "KiflHaret44.jpg", "Yaakov", "licenses/by-sa/3.0", "CC BY-SA 3.0"],
     ["557b2cb8-6ffc-49d5-bdea-70d5f2393fb1", "Qarawat Bani Hassan", "قراوة بني حسان",
-        "qarawat-bani-hassan.png", "Qarawat_Bani_Hassan.png", "CEuaJB8piyxC", "publicdomain/zero/1.0", "CC0"],
+        "qarawat-bani-hassan.45ecd1c41652.webp", "qarawat-bani-hassan-thumb.3318d692d17e.webp",
+        "Qarawat_Bani_Hassan.png", "CEuaJB8piyxC", "publicdomain/zero/1.0", "CC0"],
     ["f21a491f-428a-4dbd-a995-08682ad0bcf3", "Qarawat Bani Zeid", "قراوة بني زيد",
-        "qarawat-bani-zeid.jpg", "Qarawat0479.JPG", "Yaakov", "licenses/by-sa/3.0", "CC BY-SA 3.0"],
+        "qarawat-bani-zeid.7cda99335f4f.webp", "qarawat-bani-zeid-thumb.bf3f20bee392.webp",
+        "Qarawat0479.JPG", "Yaakov", "licenses/by-sa/3.0", "CC BY-SA 3.0"],
     ["214ae534-5f84-4fea-877b-ef1ea1135c7e", "Wadi Fukin", "وادي فوكين",
-        "wadi-fukin.jpg", "Wadi_Fukin.jpg", "Davidbena"],
+        "wadi-fukin.c4c492ea4dc8.webp", "wadi-fukin-thumb.9605e9c39024.webp", "Wadi_Fukin.jpg", "Davidbena"],
 ];
 
 /** Panoramas served by their original public archives. */
@@ -36,9 +41,10 @@ const archivePhotographs = [
 const creditById = new Map();
 const creditBySeedName = new Map();
 const seedName = (english, arabic) => `${english?.trim().toLowerCase()}|${arabic?.trim()}`;
-const localPhotographs = commonsPhotographs.map(([id, english, arabic, filename, sourceFile, author,
+const localPhotographs = commonsPhotographs.map(([id, english, arabic, filename, thumbnail, sourceFile, author,
     license = "licenses/by-sa/4.0", licenseName = "CC BY-SA 4.0"]) => [id, english, arabic, {
-    src: "/ui/assets/" + filename, source: "https://commons.wikimedia.org/wiki/File:" + sourceFile,
+    src: "/ui/assets/media/" + filename, thumbnail: "/ui/assets/media/" + thumbnail,
+    source: "https://commons.wikimedia.org/wiki/File:" + sourceFile,
     author, license: `https://creativecommons.org/${license}/`, licenseName,
 }]);
 for (const [id, english, arabic, photo] of [...localPhotographs, ...archivePhotographs]) {

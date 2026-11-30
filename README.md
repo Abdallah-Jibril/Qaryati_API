@@ -1,6 +1,6 @@
 # Qaryati | قريتي
 
-![Qaryati logo and Palestinian village landscape](Frontend/ui/assets/qaryati-logo.jpg)
+![Qaryati logo and Palestinian village landscape](Frontend/ui/assets/media/qaryati-hero.b038a6d9ff7a.webp)
 
 > قريتي دليل رقمي للقرى الفلسطينية. يتيح للزائر استكشاف القرى وتاريخها واقتراح معلومات جديدة، ويساعد فريق التحرير على توثيق المعلومات ومراجعتها قبل نشرها.
 
@@ -163,7 +163,8 @@ For a browser smoke check, open a published village, switch between Arabic and E
 ## Data and image credits
 
 - The atlas uses [Leaflet](https://leafletjs.com/), label-free [EOxCloudless imagery](https://maps.eox.at/), and [Natural Earth map-unit boundaries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-details/) for the West Bank and Gaza Strip.
-- The village profile links to each photograph's source and license when provided. The same photograph appears in the directory and profile. Register new photos by village ID in [the photo catalog](Frontend/ui/visitor/village-photos.mjs). Licensed local images live under [Frontend/ui/assets](Frontend/ui/assets). Source-hosted images retain their original gallery links.
+- Register new photographs by village ID in [the photo catalog](Frontend/ui/visitor/village-photos.mjs). Store licensed local images in [the media directory](Frontend/ui/assets/media) as WebP files with a content hash in the filename. Provide a small thumbnail for the directory and a larger image for the profile. The browser can cache each version for a year, and replacing an image produces a new filename.
+- Village profiles link to the original photograph source and any listed license. Photographs hosted by external archives load when visitors open the corresponding profile.
 
 ## License
 

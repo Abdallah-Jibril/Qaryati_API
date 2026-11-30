@@ -19,6 +19,10 @@ export function mountCatalog(container) {
     container.innerHTML = `
         <div class="page-width">
             <section class="hero" aria-labelledby="hero-title">
+                <picture class="hero-art" aria-hidden="true">
+                    <source media="(max-width: 680px)" srcset="/ui/assets/media/qaryati-hero-mobile.bcc1b05d599f.webp">
+                    <img src="/ui/assets/media/qaryati-hero.b038a6d9ff7a.webp" alt="" fetchpriority="high">
+                </picture>
                 <div class="hero-content">
                     <p class="hero-label">${icon("map", 19)} ${t("دليل القرى الفلسطينية", "Palestinian Village Atlas")}</p>
                     <h1 id="hero-title">${t("اكتشف قرى فلسطين", "Discover the villages of Palestine")}</h1>
@@ -236,8 +240,8 @@ export function mountCatalog(container) {
 
 function directoryThumbnail(village) {
     const photograph = villagePhotograph(village);
-    return photograph
-        ? `<img class="village-thumbnail" src="${e(photograph.src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    return photograph?.thumbnail
+        ? `<img class="village-thumbnail" src="${e(photograph.thumbnail)}" width="54" height="40" alt="" loading="lazy" decoding="async" fetchpriority="low">`
         : `<span class="village-icon">${icon("pin", 19)}</span>`;
 }
 
@@ -298,6 +302,7 @@ function villageImage(village) {
         <figcaption><strong>${caption}</strong><span>
             <a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>
             ${photograph.license ? ` · <a href="${e(photograph.license)}" target="_blank" rel="noopener noreferrer">${e(photograph.licenseName)}</a>` : ""}
+            ${photograph.thumbnail ? " · " + t("مضغوطة للعرض", "Resized for display") : ""}
         </span></figcaption>
     </figure>`;
 }
