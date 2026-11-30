@@ -10,6 +10,7 @@ import ps.qaryati.api.visitor.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,14 @@ public interface VillageRepository extends Repository<Village, UUID> {
      * @return the matching village if present
      */
     Optional<Village> findById(UUID id);
+
+    /**
+     * Loads the villages referenced by a page of suggestions in one query.
+     *
+     * @param ids the village IDs on the page
+     * @return the matching village records
+     */
+    List<Village> findAllByIdIn(Collection<UUID> ids);
 
     /**
      * Saves the village record.
