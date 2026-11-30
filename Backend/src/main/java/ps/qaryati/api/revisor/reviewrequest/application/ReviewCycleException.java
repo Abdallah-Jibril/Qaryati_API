@@ -100,6 +100,28 @@ public class ReviewCycleException extends RuntimeException
     }
 
     /**
+     * Reports that no conflict associated with the active review has the supplied ID.
+     *
+     * @return the missing conflict error
+     */
+    public static ReviewCycleException conflictNotFound()
+    {
+        return new ReviewCycleException(HttpStatus.NOT_FOUND, "QRY-REV-007",
+                "No conflict exists for the provided active review and conflict IDs.");
+    }
+
+    /**
+     * Reports that the conflict already has a final resolution.
+     *
+     * @return the final conflict state error
+     */
+    public static ReviewCycleException conflictAlreadyResolved()
+    {
+        return new ReviewCycleException(HttpStatus.CONFLICT, "QRY-REV-008",
+                "This conflict has already been resolved.");
+    }
+
+    /**
      * Returns the status for the review cycle.
      *
      * @return the resulting HTTP status
