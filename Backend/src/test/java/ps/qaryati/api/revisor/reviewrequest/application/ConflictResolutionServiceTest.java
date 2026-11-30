@@ -116,10 +116,10 @@ class ConflictResolutionServiceTest
     {
         var forbidden = ReviewCycleException.forbidden();
         when(decisions.lockAndVerify(reviewer, requestId, cycleId)).thenThrow(forbidden);
+        var resolutionCommand = command(ConflictResolutionType.NOT_A_CONFLICT);
 
         var failure = assertThrows(ReviewCycleException.class,
-                () -> service.resolve(reviewer, requestId, conflictId,
-                        command(ConflictResolutionType.NOT_A_CONFLICT), "test"));
+                () -> service.resolve(reviewer, requestId, conflictId, resolutionCommand, "test"));
 
         assertSame(forbidden, failure);
         verifyNoInteractions(conflicts, audit);

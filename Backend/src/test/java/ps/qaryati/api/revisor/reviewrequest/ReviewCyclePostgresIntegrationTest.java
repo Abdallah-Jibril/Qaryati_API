@@ -223,6 +223,7 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
                 ConflictResolutionType.PREFER_STRONGER_EVIDENCE, "The government census is the stronger source.");
 
         var result = conflictResolutions.resolve(reviewer, review.requestId(), conflict, command, "resolve-test");
+        UUID requestId = review.requestId();
 
         assertAll(
                 () -> assertEquals("RESOLVED", result.status().name()),
@@ -234,9 +235,9 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
                         "select count(*) from audit_logs where entity_id=? and action='CONFLICT_RESOLVED' and correlation_id='resolve-test'",
                         Integer.class, conflict)));
         assertEquals("QRY-REV-008", assertThrows(ReviewCycleException.class,
-                () -> conflictResolutions.resolve(reviewer, review.requestId(), conflict, command, "duplicate")).getCode());
+                () -> conflictResolutions.resolve(reviewer, requestId, conflict, command, "duplicate")).getCode());
         assertEquals("QRY-REV-001", assertThrows(ReviewCycleException.class,
-                () -> conflictResolutions.resolve(otherReviewer, review.requestId(), conflict, command, "other")).getCode());
+                () -> conflictResolutions.resolve(otherReviewer, requestId, conflict, command, "other")).getCode());
     }
 
     @Test void rollsBackConflictMutationWhenItsAuditWriteFails()
@@ -249,9 +250,11 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         jdbc.update("insert into conflict_case_changes values (?,?)", conflict, change.changeId());
         var command = new ResolveConflictRequest(review.cycleId(), ConflictResolutionType.NOT_A_CONFLICT,
                 "The records describe the same sourced value.");
+        UUID requestId = review.requestId();
+        String invalidCorrelationId = "x".repeat(101);
 
         assertThrows(DataIntegrityViolationException.class, () -> conflictResolutions.resolve(
-                reviewer, review.requestId(), conflict, command, "x".repeat(101)));
+                reviewer, requestId, conflict, command, invalidCorrelationId));
 
         assertEquals("POTENTIAL", jdbc.queryForObject(
                 "select status from conflict_cases where id=?", String.class, conflict));

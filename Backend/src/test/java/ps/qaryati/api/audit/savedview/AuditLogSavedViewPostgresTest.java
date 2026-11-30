@@ -31,16 +31,18 @@ class AuditLogSavedViewPostgresTest extends PostgresIntegrationTest
                 new AuditLogSavedViewFilters("REVIEW_APPROVED", UUID.randomUUID(), null, null));
 
         var created = service.create(owner, request);
+        UUID createdId = created.id();
+        var duplicateRequest = new SaveAuditLogViewRequest("my AUDIT view", request.filters());
         assertEquals(1, service.list(owner).content().size());
         assertEquals(0, service.list(other).content().size());
         assertEquals("REVIEW_APPROVED", jdbc.queryForObject(
-                "select action from audit_log_saved_views where id=?", String.class, created.id()));
+                "select action from audit_log_saved_views where id=?", String.class, createdId));
         assertEquals("QRY-AUD-002", assertThrows(AuditLogSavedViewException.class,
-                () -> service.update(other, created.id(), request)).getCode());
+                () -> service.update(other, createdId, request)).getCode());
         assertEquals("QRY-AUD-003", assertThrows(AuditLogSavedViewException.class,
-                () -> service.create(owner, new SaveAuditLogViewRequest("my AUDIT view", request.filters()))).getCode());
+                () -> service.create(owner, duplicateRequest)).getCode());
 
-        var updated = service.update(owner, created.id(),
+        var updated = service.update(owner, createdId,
                 new SaveAuditLogViewRequest("Decisions", new AuditLogSavedViewFilters(null, null, null, null)));
         assertEquals("Decisions", updated.name());
         assertEquals(1, service.list(owner).content().size());
