@@ -12,6 +12,7 @@ import ps.qaryati.api.editor.villagedraft.domain.ChangeOperation;
 import ps.qaryati.api.editor.villagedraft.domain.TargetType;
 import ps.qaryati.api.visitor.geography.village.domain.*;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleException;
+import ps.qaryati.api.revisor.reviewrequest.domain.ConflictStatus;
 import ps.qaryati.api.revisor.reviewrequest.domain.ReviewConflict;
 import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.ContentChangeSnapshot;
 import ps.qaryati.api.shared.domain.BaseEntity;
@@ -51,7 +52,7 @@ public class ReviewContentRepository
         var query = builder.createQuery(UUID.class);
         var conflicts = query.from(ReviewConflict.class);
         query.select(conflicts.get("id"))
-                .where(conflicts.get("status").in("POTENTIAL", "CONFIRMED"),
+                .where(conflicts.get("status").in(ConflictStatus.POTENTIAL, ConflictStatus.CONFIRMED),
                         conflicts.joinSet("changeIds").in(changeIds));
         return !entities.createQuery(query).setMaxResults(1).getResultList().isEmpty();
     }

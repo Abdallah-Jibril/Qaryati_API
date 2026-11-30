@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -17,6 +18,8 @@ import ps.qaryati.api.PostgresIntegrationTest;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ReviewQueueSort;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.ApproveReviewRequest;
 import ps.qaryati.api.revisor.reviewrequest.api.dto.RejectReviewRequest;
+import ps.qaryati.api.revisor.reviewrequest.api.dto.ResolveConflictRequest;
+import ps.qaryati.api.revisor.reviewrequest.application.ConflictResolutionService;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleException;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewApprovalService;
 import ps.qaryati.api.revisor.reviewrequest.application.ReviewCycleQueryService;
@@ -25,6 +28,7 @@ import ps.qaryati.api.revisor.reviewrequest.application.ReviewSnapshotService;
 import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.ContentChangeSnapshot;
 import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.ContentSnapshot;
 import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.SourceSnapshot;
+import ps.qaryati.api.revisor.reviewrequest.domain.ConflictResolutionType;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,6 +57,7 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
     @Autowired ReviewSnapshotService snapshots;
     @Autowired ReviewApprovalService approvals;
     @Autowired ReviewRejectionService rejections;
+    @Autowired ConflictResolutionService conflictResolutions;
     @Autowired WebApplicationContext web;
     @Autowired VillageTargetReader catalog;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -204,6 +209,55 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
         assertApprovalError("QRY-REV-005", reviewer, review.requestId(), review.input());
         assertEquals("PENDING_REVIEW", jdbc.queryForObject(REQUEST_STATUS_SQL,
                 String.class, review.requestId()));
+    }
+
+    @Test void resolvesAConflictOnceForTheAssignedActiveReviewAndAuditsIt()
+    {
+        var change = nameChange("Village", "Sourced village name");
+        var review = seedApproval("UPDATE_VILLAGE", List.of(change));
+        UUID conflict = UUID.randomUUID();
+        jdbc.update("insert into conflict_cases(id,village_id,conflict_key,status) values (?,?,?,'CONFIRMED')",
+                conflict, village, change.conflictKey());
+        jdbc.update("insert into conflict_case_changes values (?,?)", conflict, change.changeId());
+        var command = new ResolveConflictRequest(review.cycleId(),
+                ConflictResolutionType.PREFER_STRONGER_EVIDENCE, "The government census is the stronger source.");
+
+        var result = conflictResolutions.resolve(reviewer, review.requestId(), conflict, command, "resolve-test");
+
+        assertAll(
+                () -> assertEquals("RESOLVED", result.status().name()),
+                () -> assertEquals("RESOLVED", jdbc.queryForObject(
+                        "select status from conflict_cases where id=?", String.class, conflict)),
+                () -> assertEquals(reviewer, jdbc.queryForObject(
+                        "select resolved_by from conflict_cases where id=?", UUID.class, conflict)),
+                () -> assertEquals(1, jdbc.queryForObject(
+                        "select count(*) from audit_logs where entity_id=? and action='CONFLICT_RESOLVED' and correlation_id='resolve-test'",
+                        Integer.class, conflict)));
+        assertEquals("QRY-REV-008", assertThrows(ReviewCycleException.class,
+                () -> conflictResolutions.resolve(reviewer, review.requestId(), conflict, command, "duplicate")).getCode());
+        assertEquals("QRY-REV-001", assertThrows(ReviewCycleException.class,
+                () -> conflictResolutions.resolve(otherReviewer, review.requestId(), conflict, command, "other")).getCode());
+    }
+
+    @Test void rollsBackConflictMutationWhenItsAuditWriteFails()
+    {
+        var change = nameChange("Village", "Rollback candidate");
+        var review = seedApproval("UPDATE_VILLAGE", List.of(change));
+        UUID conflict = UUID.randomUUID();
+        jdbc.update("insert into conflict_cases(id,village_id,conflict_key,status) values (?,?,?,'POTENTIAL')",
+                conflict, village, change.conflictKey());
+        jdbc.update("insert into conflict_case_changes values (?,?)", conflict, change.changeId());
+        var command = new ResolveConflictRequest(review.cycleId(), ConflictResolutionType.NOT_A_CONFLICT,
+                "The records describe the same sourced value.");
+
+        assertThrows(DataIntegrityViolationException.class, () -> conflictResolutions.resolve(
+                reviewer, review.requestId(), conflict, command, "x".repeat(101)));
+
+        assertEquals("POTENTIAL", jdbc.queryForObject(
+                "select status from conflict_cases where id=?", String.class, conflict));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from audit_logs where entity_id=? and action='CONFLICT_RESOLVED'",
+                Integer.class, conflict));
     }
 
     @Test void rollsBackAnEarlierUpdateWhenALaterChangeCannotBeApplied()
