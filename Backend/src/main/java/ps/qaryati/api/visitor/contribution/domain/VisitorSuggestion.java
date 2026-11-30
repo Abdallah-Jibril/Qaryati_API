@@ -2,6 +2,8 @@
 package ps.qaryati.api.visitor.contribution.domain;
 
 import jakarta.persistence.Column;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -65,6 +67,25 @@ public class VisitorSuggestion extends BaseEntity {
 
     @Column(name = "location_description", columnDefinition = "TEXT")
     private String locationDescription;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "visitor_details")
+    private VillageProposal visitorDetails;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "wikidata_evidence")
+    private WikidataEvidence wikidataEvidence;
+
+    public void recordNewVillageDetails(VillageProposal details, WikidataEvidence evidence) {
+        if (type != SuggestionType.NEW_VILLAGE || status != SuggestionStatus.SUBMITTED) {
+            throw new IllegalStateException("Only submitted new-village suggestions can receive details");
+        }
+        if (visitorDetails != null || wikidataEvidence != null) {
+            throw new IllegalStateException("Suggestion details are already recorded");
+        }
+        visitorDetails = details;
+        wikidataEvidence = evidence;
+    }
 
     @Column(name = "latitude", precision = 9, scale = 6)
     private BigDecimal latitude;
