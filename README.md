@@ -164,7 +164,7 @@ For a browser smoke check, open a published village, switch between Arabic and E
 
 - The atlas uses [Leaflet](https://leafletjs.com/), label-free [EOxCloudless imagery](https://maps.eox.at/), and [Natural Earth map-unit boundaries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-details/) for the West Bank and Gaza Strip.
 - Register new photographs by village ID in [the photo catalog](Frontend/ui/visitor/village-photos.mjs). Store licensed local images in [the media directory](Frontend/ui/assets/media) as WebP files with a content hash in the filename. Provide a small thumbnail for the directory and a larger image for the profile. The browser can cache each version for a year, and replacing an image produces a new filename.
-- Village profiles link to the original photograph source and any listed license. Photographs hosted by external archives load when visitors open the corresponding profile.
+- Village profiles link to the original photograph source and any listed license. The directory loads archive photographs on demand as visitors approach their rows.
 
 ## License
 

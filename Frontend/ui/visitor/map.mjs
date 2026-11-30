@@ -1,6 +1,8 @@
 import {localizedName, number, t} from "../core/i18n.mjs";
 
 const PALESTINE_BOUNDS = [[31.19, 34.19], [32.56, 35.57]];
+const OVERVIEW_PADDING = [34, 28];
+const ZOOM_STEP = .25;
 const IMAGERY = "https://a.tiles.maps.eox.at";
 const SENTINEL_LAYER = "s2cloudless-2025_3857";
 const TILE_URL = IMAGERY + "/wmts/1.0.0/" + SENTINEL_LAYER + "/default/g/{z}/{y}/{x}.jpg";
@@ -24,7 +26,7 @@ export function hasCoordinates(village) {
         && Number.isFinite(Number(village.latitude)) && Number.isFinite(Number(village.longitude));
 }
 
-/** Opens close to Palestine and displays pins for the complete matching set. */
+/** Keeps navigation around Palestine and displays pins for the complete matching set. */
 export function createMap(element, selectVillage) {
     const leaflet = window.L;
     if (!leaflet) {
@@ -33,14 +35,28 @@ export function createMap(element, selectVillage) {
         return {draw() {}, reset() {}, dispose() {}};
     }
 
+    const palestine = leaflet.latLngBounds(PALESTINE_BOUNDS);
     const map = leaflet.map(element, {zoomControl: false, scrollWheelZoom: true, minZoom: 7, maxZoom: 17,
-        zoomSnap: .25, zoomDelta: 1});
-    const frame = (bounds = PALESTINE_BOUNDS, maxZoom = 12) => {
-        map.invalidateSize({pan: false});
-        map.fitBounds(bounds, {padding: [34, 28], maxZoom, animate: false});
+        maxBounds: palestine.pad(.18), maxBoundsViscosity: 1, zoomSnap: ZOOM_STEP, zoomDelta: 1});
+    const frame = (bounds = palestine) => {
+        map.fitBounds(bounds, {padding: OVERVIEW_PADDING, maxZoom: 12, animate: false});
     };
+
+    function updateOverviewZoom() {
+        const atOverview = map.getZoom() === map.getMinZoom();
+        map.invalidateSize({pan: false});
+        const size = map.getSize().subtract(leaflet.point(OVERVIEW_PADDING).multiplyBy(2));
+        if (size.x <= 0 || size.y <= 0) return;
+        const extent = map.project(palestine.getSouthEast(), 0).subtract(map.project(palestine.getNorthWest(), 0));
+        const scale = Math.min(size.x / extent.x, size.y / extent.y);
+        const zoom = Math.floor(map.getScaleZoom(scale, 0) / ZOOM_STEP) * ZOOM_STEP;
+        map.setMinZoom(Math.max(7, zoom));
+        if (atOverview) frame();
+    }
+
+    updateOverviewZoom();
     frame();
-    leaflet.tileLayer(TILE_URL, {maxZoom: 17, maxNativeZoom: 14, attribution: IMAGERY_CREDIT}).addTo(map);
+    leaflet.tileLayer(TILE_URL, {maxZoom: 17, maxNativeZoom: 14, noWrap: true, attribution: IMAGERY_CREDIT}).addTo(map);
     leaflet.control.zoom({position: "topright", zoomInTitle: t("تكبير", "Zoom in"),
         zoomOutTitle: t("تصغير", "Zoom out")}).addTo(map);
     leaflet.control.scale({imperial: false, position: "bottomleft"}).addTo(map);
@@ -133,16 +149,16 @@ export function createMap(element, selectVillage) {
     }
 
     map.on("zoomend", drawMarkers);
-    const resizeObserver = new ResizeObserver(() => map.invalidateSize({pan: false}));
+    const resizeObserver = new ResizeObserver(updateOverviewZoom);
     resizeObserver.observe(element);
     return {
         draw(items, focus = false) {
             villages = items.filter(hasCoordinates);
             focusBounds = focus && villages.length ? leaflet.latLngBounds(villages.map(position)) : null;
-            frame(focusBounds || PALESTINE_BOUNDS);
+            frame(focusBounds || palestine);
             drawMarkers();
         },
-        reset() { frame(focusBounds || PALESTINE_BOUNDS); },
+        reset() { frame(focusBounds || palestine); },
         dispose() {
             boundaries.abort();
             resizeObserver.disconnect();

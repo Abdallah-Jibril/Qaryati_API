@@ -79,6 +79,13 @@ export function mountCatalog(container) {
         </div>`;
 
     const list = container.querySelector("#village-list");
+    list.addEventListener("error", event => {
+        const image = event.target;
+        if (image.matches(".village-thumbnail")) {
+            image.hidden = true;
+            image.nextElementSibling.hidden = false;
+        }
+    }, true);
     const pager = container.querySelector("#village-pager");
     const catalogForm = container.querySelector("#catalog-filters");
     const nearbyForm = container.querySelector("#nearby-filters");
@@ -240,9 +247,9 @@ export function mountCatalog(container) {
 
 function directoryThumbnail(village) {
     const photograph = villagePhotograph(village);
-    return photograph?.thumbnail
-        ? `<img class="village-thumbnail" src="${e(photograph.thumbnail)}" width="54" height="40" alt="" loading="lazy" decoding="async" fetchpriority="low">`
-        : `<span class="village-icon">${icon("pin", 19)}</span>`;
+    const source = photograph?.thumbnail ?? photograph?.src;
+    return `${source ? `<img class="village-thumbnail" src="${e(source)}" width="54" height="40" alt="" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">` : ""}
+        <span class="village-icon"${source ? " hidden" : ""}>${icon("pin", 19)}</span>`;
 }
 
 async function loadMatches(path, query, signal) {
