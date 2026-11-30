@@ -778,7 +778,7 @@
         ],
         "operationId": "submitNewVillage",
         "summary": "Submit a new-village suggestion",
-        "description": "Records a visitor suggestion for an existing governorate and writes a submission audit entry in the same transaction.",
+        "description": "Records a visitor suggestion for an existing governorate and writes a submission audit entry in the same transaction.\n\nOptional details are stored as visitor-authored data. Supplying wikidataId requests a bounded Wikidata lookup. A verified match can provide coordinates, elevation, land area or dated population with the item identifiers and retrieval timestamp stored separately. Provider errors, an ambiguous or unmatched item, or a busy provider limit do not prevent the 201 submission. Visitor values are preserved. Evidence is CC0 Wikidata structured data and remains unpublished; it is not returned in the 201 body. No facility data is collected.",
         "security": [],
         "parameters": [
           {
@@ -812,6 +812,39 @@
                     "suggestedEnglishName": "Bayt Al Mithal",
                     "sourceType": "BOOK",
                     "sourceValue": "Village survey, p. 12"
+                  }
+                },
+                "extended": {
+                  "summary": "Illustrative extended request",
+                  "value": {
+                    "governorateId": "10000000-0000-4000-8000-000000000001",
+                    "suggestedArabicName": "بيت المثال",
+                    "suggestedEnglishName": "Bayt Al Mithal",
+                    "sourceType": "BOOK",
+                    "sourceValue": "Village survey, p. 12",
+                    "details": {
+                      "nameOrigin": "Illustrative name origin",
+                      "elevationMeters": 710,
+                      "landAreaDunams": 7000,
+                      "historicalOverview": "Illustrative history supplied by the visitor",
+                      "localAuthorityName": "Example village council",
+                      "localAuthorityType": "VILLAGE_COUNCIL",
+                      "population": {
+                        "value": 2400,
+                        "referenceYear": 2017
+                      }
+                    }
+                  }
+                },
+                "requestEnrichment": {
+                  "summary": "Battir Wikidata request with an illustrative governorate UUID",
+                  "value": {
+                    "governorateId": "10000000-0000-4000-8000-000000000001",
+                    "suggestedArabicName": "بتير",
+                    "suggestedEnglishName": "Battir",
+                    "sourceType": "BOOK",
+                    "sourceValue": "Village survey, p. 12",
+                    "wikidataId": "Q2915285"
                   }
                 }
               }
@@ -1794,6 +1827,80 @@
             "multipleOf": 0.000001,
             "description": "At most three integer digits and six fractional digits under Bean Validation @Digits. The backend checks BigDecimal scale, so extra trailing fractional zeros may fail despite satisfying multipleOf. Supply both coordinates as numbers, or leave both null or omitted.",
             "nullable": true
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "description": "Optional visitor-authored data retained with the suggestion for staff review. Values are never automatically published.",
+            "properties": {
+              "nameOrigin": {
+                "type": "string",
+                "maxLength": 1000,
+                "nullable": true
+              },
+              "elevationMeters": {
+                "type": "number",
+                "nullable": true,
+                "minimum": -500,
+                "maximum": 10000,
+                "multipleOf": 0.01
+              },
+              "landAreaDunams": {
+                "type": "number",
+                "nullable": true,
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 999999999999.99,
+                "multipleOf": 0.01
+              },
+              "historicalOverview": {
+                "type": "string",
+                "maxLength": 4000,
+                "nullable": true
+              },
+              "localAuthorityName": {
+                "type": "string",
+                "maxLength": 50,
+                "nullable": true
+              },
+              "localAuthorityType": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "VILLAGE_COUNCIL",
+                  "MUNICIPALITY",
+                  "JOINT_COUNCIL",
+                  "OTHER",
+                  null
+                ]
+              },
+              "population": {
+                "type": "object",
+                "nullable": true,
+                "required": [
+                  "value",
+                  "referenceYear"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "referenceYear": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 2200
+                  }
+                }
+              }
+            }
+          },
+          "wikidataId": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^Q[1-9][0-9]{0,11}$",
+            "description": "Optional Wikidata item ID. The backend verifies both submitted names or exact normalized aliases, the governorate, and Earth coordinates. Supplied coordinates must agree with the candidate within 0.025 degrees on each axis."
           }
         },
         "description": "Coordinates must both be non-null or both have no value. Omission is equivalent to null for this rule.",

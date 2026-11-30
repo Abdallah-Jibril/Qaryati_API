@@ -14,6 +14,7 @@ import ps.qaryati.api.visitor.contribution.api.dto.NewVillageSuggestionRequest;
 import ps.qaryati.api.visitor.contribution.api.dto.VillageCorrectionSuggestionRequest;
 import ps.qaryati.api.visitor.contribution.api.dto.SuggestionSubmittedResponse;
 import ps.qaryati.api.visitor.contribution.application.VisitorSuggestionCommandService;
+import ps.qaryati.api.visitor.contribution.application.NewVillageEnrichment;
 import ps.qaryati.api.visitor.contribution.domain.SuggestionStatus;
 import ps.qaryati.api.visitor.geography.village.api.VillageNavigation;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
@@ -27,6 +28,7 @@ import java.util.UUID;
 public class VisitorSuggestionController {
 
     private final VisitorSuggestionCommandService suggestionService;
+    private final NewVillageEnrichment enrichment;
 
     /**
      * Creates a visitor suggestion controller with its required collaborators or values.
@@ -34,9 +36,10 @@ public class VisitorSuggestionController {
      * @param suggestionService the visitor suggestion command service used by this component
      */
     public VisitorSuggestionController(
-            VisitorSuggestionCommandService suggestionService
+            VisitorSuggestionCommandService suggestionService, NewVillageEnrichment enrichment
     ) {
         this.suggestionService = suggestionService;
+        this.enrichment = enrichment;
     }
 
     /**
@@ -50,8 +53,9 @@ public class VisitorSuggestionController {
         String correlationId =
                 CorrelationIdFilter.getCorrelationId(httpRequest);
 
-        UUID suggestionId =
-                suggestionService.submitNewVillage(request, correlationId);
+        UUID suggestionId = request.wikidataId() == null
+                ? suggestionService.submitNewVillage(request, correlationId)
+                : suggestionService.submitNewVillage(request, correlationId, enrichment.find(request).orElse(null));
 
         SuggestionSubmittedResponse response =
                 new SuggestionSubmittedResponse(

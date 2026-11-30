@@ -1,10 +1,12 @@
 package ps.qaryati.api.visitor.contribution.api.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import ps.qaryati.api.visitor.contribution.domain.SuggestionSourceType;
 
@@ -59,9 +61,20 @@ public record NewVillageSuggestionRequest(
         @Digits(integer = 3, fraction = 6)
         BigDecimal longitude,
 
-        String explanation
+        String explanation,
+
+        @Valid VillageProposalRequest details,
+
+        @Pattern(regexp = "Q[1-9][0-9]{0,11}") String wikidataId
 
 ) {
+    public NewVillageSuggestionRequest(UUID governorateId, String suggestedArabicName, String suggestedEnglishName,
+                                      SuggestionSourceType sourceType, String sourceValue, String sourceTitle,
+                                      String locationDescription, BigDecimal latitude, BigDecimal longitude,
+                                      String explanation) {
+        this(governorateId, suggestedArabicName, suggestedEnglishName, sourceType, sourceValue, sourceTitle,
+                locationDescription, latitude, longitude, explanation, null, null);
+    }
     /**
      * Checks whether coordinates valid applies to the new village suggestion.
      *
