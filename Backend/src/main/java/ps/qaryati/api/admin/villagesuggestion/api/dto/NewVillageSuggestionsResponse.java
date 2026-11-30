@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import ps.qaryati.api.visitor.contribution.domain.SuggestionSourceType;
 import ps.qaryati.api.visitor.contribution.domain.SuggestionStatus;
+import ps.qaryati.api.visitor.contribution.domain.VillageProposal;
+import ps.qaryati.api.visitor.contribution.domain.WikidataEvidence;
 import ps.qaryati.api.shared.web.ApiLink;
 
 import java.math.BigDecimal;
@@ -49,6 +51,8 @@ public record NewVillageSuggestionsResponse(
      * @param submittedAt the submitted at supplied to this operation
      * @param reviewedAt the reviewed at supplied to this operation
      * @param rejectionReason the rejection reason supplied to this operation
+     * @param visitorDetails extended details supplied by the visitor
+     * @param wikidataEvidence separate external evidence
      * @param links the links supplied to this operation
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -68,6 +72,8 @@ public record NewVillageSuggestionsResponse(
             Instant submittedAt,
             Instant reviewedAt,
             String rejectionReason,
+            VillageProposal visitorDetails,
+            WikidataEvidence wikidataEvidence,
             @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("_links") Map<String, ApiLink> links
     )
     {

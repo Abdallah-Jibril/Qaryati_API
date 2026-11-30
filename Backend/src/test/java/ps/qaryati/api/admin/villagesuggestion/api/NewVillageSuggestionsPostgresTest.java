@@ -75,6 +75,10 @@ class NewVillageSuggestionsPostgresTest extends PostgresIntegrationTest
     {
         String firstId = submitNewVillage("First proposed village");
         String secondId = submitNewVillage("Second proposed village");
+        jdbc.update("UPDATE visitor_suggestions SET visitor_details=CAST(? AS jsonb), wikidata_evidence=CAST(? AS jsonb) WHERE id=?",
+                "{\"elevationMeters\":701}",
+                "{\"entityId\":\"Q2915285\",\"elevationMeters\":720}", UUID.fromString(secondId));
+        entityManager.clear();
         UUID existingVillageId = jdbc.queryForObject(
                 "SELECT id FROM villages WHERE status = 'PUBLISHED' LIMIT 1", UUID.class);
         String correctionId = submitCorrection(existingVillageId);
@@ -92,6 +96,9 @@ class NewVillageSuggestionsPostgresTest extends PostgresIntegrationTest
                 .andExpect(jsonPath("$.content[0].governorateId").value(governorateId.toString()))
                 .andExpect(jsonPath("$.content[0].suggestedEnglishName").value("Second proposed village"))
                 .andExpect(jsonPath("$.content[0].sourceType").value("DOCUMENT"))
+                .andExpect(jsonPath("$.content[0].visitorDetails.elevationMeters").value(701))
+                .andExpect(jsonPath("$.content[0].wikidataEvidence.entityId").value("Q2915285"))
+                .andExpect(jsonPath("$.content[0].wikidataEvidence.elevationMeters").value(720))
                 .andExpect(jsonPath("$.content[0].sourceValue").value("Local history notes"))
                 .andExpect(jsonPath("$.content[0].submittedAt").isString())
                 .andExpect(jsonPath("$.content[0].rejectionReason").doesNotExist())
@@ -105,6 +112,8 @@ class NewVillageSuggestionsPostgresTest extends PostgresIntegrationTest
                         .param("status", SUBMITTED).param("page", "1").param("size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(FIRST_SUGGESTION_ID).value(firstId))
+                .andExpect(jsonPath("$.content[0].visitorDetails").doesNotExist())
+                .andExpect(jsonPath("$.content[0].wikidataEvidence").doesNotExist())
                 .andExpect(jsonPath("$._links.prev.href").value(ENDPOINT + "?status=SUBMITTED&page=0&size=1"))
                 .andExpect(jsonPath("$._links.next").doesNotExist());
 

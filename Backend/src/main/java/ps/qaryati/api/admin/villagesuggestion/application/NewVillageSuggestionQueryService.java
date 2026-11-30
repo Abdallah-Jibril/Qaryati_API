@@ -67,7 +67,7 @@ public class NewVillageSuggestionQueryService
                 suggestion.getSourceType(), suggestion.getSourceValue(), suggestion.getSourceTitle(),
                 suggestion.getLocationDescription(), suggestion.getLatitude(), suggestion.getLongitude(),
                 suggestion.getExplanation(), suggestion.getSubmittedAt(), suggestion.getReviewedAt(),
-                suggestion.getRejectionReason(), links
+                suggestion.getRejectionReason(), suggestion.getVisitorDetails(), suggestion.getWikidataEvidence(), links
         );
     }
 }
