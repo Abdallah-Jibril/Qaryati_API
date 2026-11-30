@@ -32,6 +32,7 @@ import ps.qaryati.api.admin.staffuser.application.StaffRoleChangeConflictExcepti
 import ps.qaryati.api.admin.staffuser.application.StaffUserNotFoundException;
 import ps.qaryati.api.admin.villagesuggestion.application.NewVillageSuggestionReviewException;
 import ps.qaryati.api.audit.application.AuditLogExportTooLargeException;
+import ps.qaryati.api.audit.savedview.application.AuditLogSavedViewException;
 import ps.qaryati.api.editor.villagedraft.application.DraftException;
 import ps.qaryati.api.admin.village.application.VillageAdministrativeStatusException;
 import ps.qaryati.api.visitor.geography.village.application.VillageLocationUnavailableException;
@@ -855,6 +856,16 @@ public class GlobalExceptionHandler
                 exception,
                 request
         );
+    }
+
+    /** Maps saved-view ownership and duplicate-name failures to the audit problem family. */
+    @ExceptionHandler(AuditLogSavedViewException.class)
+    public ResponseEntity<QaryatiProblem> handleAuditLogSavedView(
+            AuditLogSavedViewException exception, HttpServletRequest request)
+    {
+        return createProblem(exception.getStatus(),
+                URI.create("https://api.qaryati.ps/problems/audit-log-saved-view"),
+                exception.getMessage(), exception.getCode(), exception, request);
     }
 
     /**
