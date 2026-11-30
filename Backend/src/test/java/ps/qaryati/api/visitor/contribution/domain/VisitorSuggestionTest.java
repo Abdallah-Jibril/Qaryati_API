@@ -11,6 +11,37 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VisitorSuggestionTest {
 
+    @ParameterizedTest
+    @CsvSource({"true,false", "false,true"})
+    void rejectsReplacementOfRecordedVisitorOrProviderData(boolean hasDetails, boolean hasEvidence) {
+        var suggestion = createSuggestion("بتير", "Battir", null, null);
+        var details = new VillageProposal("Visitor history", null, null, null, null, null, null);
+        var evidence = new WikidataEvidence("Q2915285", "Q247037", Instant.EPOCH,
+                new BigDecimal("31.724722"), new BigDecimal("35.136667"), null, null, null);
+        suggestion.recordNewVillageDetails(hasDetails ? details : null, hasEvidence ? evidence : null);
+        assertThrows(IllegalStateException.class, () -> suggestion.recordNewVillageDetails(details, evidence));
+        assertEquals(hasDetails ? details : null, suggestion.getVisitorDetails());
+        assertEquals(hasEvidence ? evidence : null, suggestion.getWikidataEvidence());
+    }
+
+    @Test
+    void rejectsAddingEvidenceAfterReview() {
+        var suggestion = createSuggestion("بتير", "Battir", null, null);
+        suggestion.accept(Instant.EPOCH);
+        assertThrows(IllegalStateException.class, () -> suggestion.recordNewVillageDetails(null, null));
+        assertEquals(SuggestionStatus.ACCEPTED, suggestion.getStatus());
+        assertNull(suggestion.getWikidataEvidence());
+    }
+
+    @Test
+    void rejectsAddingNewVillageDetailsToCorrection() {
+        var suggestion = VisitorSuggestion.createCorrection(UUID.randomUUID(), "englishName", "Battir",
+                SuggestionSourceType.BOOK, "Fixture", null, null);
+        assertThrows(IllegalStateException.class, () -> suggestion.recordNewVillageDetails(null, null));
+        assertEquals(SuggestionType.CORRECTION, suggestion.getType());
+        assertNull(suggestion.getVisitorDetails());
+    }
+
     private VisitorSuggestion createSuggestion(
             UUID governorateId,
             String arabicName,
