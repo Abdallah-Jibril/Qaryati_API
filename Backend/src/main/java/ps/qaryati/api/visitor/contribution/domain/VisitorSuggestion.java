@@ -2,6 +2,8 @@
 package ps.qaryati.api.visitor.contribution.domain;
 
 import jakarta.persistence.Column;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -27,6 +29,11 @@ public class VisitorSuggestion extends BaseEntity {
     private static final String LONGITUDE_FIELD = "longitude";
     private static final String ELEVATION_METERS_FIELD = "elevationMeters";
     private static final String LAND_AREA_DUNAMS_FIELD = "landAreaDunams";
+    private static final Set<String> NUMERIC_CORRECTION_FIELDS = Set.of(
+            LATITUDE_FIELD, LONGITUDE_FIELD, ELEVATION_METERS_FIELD, LAND_AREA_DUNAMS_FIELD);
+    private static final Set<String> CORRECTION_FIELDS = Set.of(
+            "arabicName", "englishName", "nameOrigin", "locationDescription",
+            LATITUDE_FIELD, LONGITUDE_FIELD, ELEVATION_METERS_FIELD, LAND_AREA_DUNAMS_FIELD);
 
     @Column(name = "governorate_id")
     private UUID governorateId;
@@ -60,6 +67,25 @@ public class VisitorSuggestion extends BaseEntity {
 
     @Column(name = "location_description", columnDefinition = "TEXT")
     private String locationDescription;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "visitor_details")
+    private VillageProposal visitorDetails;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "wikidata_evidence")
+    private WikidataEvidence wikidataEvidence;
+
+    public void recordNewVillageDetails(VillageProposal details, WikidataEvidence evidence) {
+        if (type != SuggestionType.NEW_VILLAGE || status != SuggestionStatus.SUBMITTED) {
+            throw new IllegalStateException("Only submitted new-village suggestions can receive details");
+        }
+        if (visitorDetails != null || wikidataEvidence != null) {
+            throw new IllegalStateException("Suggestion details are already recorded");
+        }
+        visitorDetails = details;
+        wikidataEvidence = evidence;
+    }
 
     @Column(name = "latitude", precision = 9, scale = 6)
     private BigDecimal latitude;
@@ -247,18 +273,7 @@ public class VisitorSuggestion extends BaseEntity {
 
         String normalizedField = fieldName.trim();
 
-        Set<String> allowedFields = Set.of(
-                "arabicName",
-                "englishName",
-                "nameOrigin",
-                "locationDescription",
-                ELEVATION_METERS_FIELD,
-                LAND_AREA_DUNAMS_FIELD,
-                LATITUDE_FIELD,
-                LONGITUDE_FIELD
-        );
-
-        if (!allowedFields.contains(normalizedField)) {
+        if (!supportsCorrectionField(normalizedField)) {
             throw new IllegalArgumentException(
                     "Unsupported correction field"
             );
@@ -329,6 +344,28 @@ public class VisitorSuggestion extends BaseEntity {
     }
 
     /**
+     * Checks whether a stored field is eligible for a visitor correction.
+     *
+     * @param field the name of the village field
+     * @return whether the field supports visitor corrections
+     */
+    public static boolean supportsCorrectionField(String field)
+    {
+        return CORRECTION_FIELDS.contains(field);
+    }
+
+    /**
+     * Checks whether an allowed correction field stores a decimal number.
+     *
+     * @param field the name of the village field
+     * @return whether the proposal must be converted to a number
+     */
+    public static boolean isNumericCorrectionField(String field)
+    {
+        return NUMERIC_CORRECTION_FIELDS.contains(field);
+    }
+
+    /**
      * Validates numeric values proposed in village corrections.
      * Text correction fields are validated separately.
      */
@@ -336,12 +373,7 @@ public class VisitorSuggestion extends BaseEntity {
             String fieldName,
             String proposedValue
     ) {
-        if (!Set.of(
-                LATITUDE_FIELD,
-                LONGITUDE_FIELD,
-                ELEVATION_METERS_FIELD,
-                LAND_AREA_DUNAMS_FIELD
-        ).contains(fieldName)) {
+        if (!isNumericCorrectionField(fieldName)) {
             return;
         }
 

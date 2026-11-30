@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ps.qaryati.api.visitor.contribution.api.dto.NewVillageSuggestionRequest;
 import ps.qaryati.api.visitor.contribution.api.dto.VillageCorrectionSuggestionRequest;
 import ps.qaryati.api.visitor.contribution.domain.VisitorSuggestion;
+import ps.qaryati.api.visitor.contribution.domain.WikidataEvidence;
 import ps.qaryati.api.visitor.contribution.infrastructure.VisitorSuggestionAuditRepository;
 import ps.qaryati.api.visitor.contribution.infrastructure.VisitorSuggestionRepository;
 import ps.qaryati.api.visitor.geography.governorate.infrastructure.GovernorateRepository;
@@ -54,7 +55,15 @@ public class VisitorSuggestionCommandService {
             NewVillageSuggestionRequest request,
             String correlationId
     ) {
+        return persistNewVillage(request, correlationId, null);
+    }
 
+    @Transactional
+    public UUID submitNewVillage(NewVillageSuggestionRequest request, String correlationId, WikidataEvidence evidence) {
+        return persistNewVillage(request, correlationId, evidence);
+    }
+
+    private UUID persistNewVillage(NewVillageSuggestionRequest request, String correlationId, WikidataEvidence evidence) {
         if (!governorateRepository.existsById(request.governorateId())) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
@@ -74,6 +83,7 @@ public class VisitorSuggestionCommandService {
                 request.longitude(),
                 request.explanation()
         );
+        suggestion.recordNewVillageDetails(request.details() == null ? null : request.details().toProposal(), evidence);
 
         VisitorSuggestion savedSuggestion =
                 suggestionRepository.saveAndFlush(suggestion);

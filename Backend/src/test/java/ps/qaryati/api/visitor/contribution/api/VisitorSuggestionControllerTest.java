@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import ps.qaryati.api.visitor.contribution.api.dto.VillageCorrectionSuggestionRequest;
 import ps.qaryati.api.visitor.contribution.application.VisitorSuggestionCommandService;
+import ps.qaryati.api.visitor.contribution.application.NewVillageEnrichment;
 import ps.qaryati.api.shared.error.GlobalExceptionHandler;
 import ps.qaryati.api.shared.web.CorrelationIdFilter;
 
@@ -33,19 +34,82 @@ class VisitorSuggestionControllerTest {
 
     private MockMvc mockMvc;
     private VisitorSuggestionCommandService suggestionService;
+    private NewVillageEnrichment enrichment;
 
     @BeforeEach
     void setUp() {
         suggestionService = mock(VisitorSuggestionCommandService.class);
 
+        enrichment = mock(NewVillageEnrichment.class);
         VisitorSuggestionController controller =
-                new VisitorSuggestionController(suggestionService);
+                new VisitorSuggestionController(suggestionService, enrichment);
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new CorrelationIdFilter())
                 .build();
+    }
+
+    @Test
+    void acceptsOptionalDetailsAndFallsBackWhenExternalEvidenceIsUnavailable() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(enrichment.find(any())).thenReturn(java.util.Optional.empty());
+        when(suggestionService.submitNewVillage(any(), anyString(), isNull())).thenReturn(id);
+        String body = validNewVillageRequest().stripTrailing();
+        body = body.substring(0, body.length() - 1) + """
+                , "details":{"nameOrigin":"Historical name","population":{"value":1000,"referenceYear":2017}},
+                  "wikidataId":"Q2915285"}
+                """;
+        mockMvc.perform(post(NEW_VILLAGE_ENDPOINT).contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Correlation-ID", "qa-enrichment").content(body))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("X-Correlation-ID", "qa-enrichment"))
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$._links.villages.method").value("GET"));
+        verify(enrichment).find(argThat(request -> request.details().population().referenceYear() == 2017));
+        verify(suggestionService).submitNewVillage(argThat(request ->
+                request.details().toProposal().population().value() == 1000), eq("qa-enrichment"), isNull());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\"wikidataId\":\"https://127.0.0.1\"",
+            "\"details\":{\"elevationMeters\":-501}",
+            "\"details\":{\"landAreaDunams\":0}",
+            "\"details\":{\"population\":{\"value\":12}}",
+            "\"details\":{\"localAuthorityType\":\"UNSUPPORTED\"}"
+    })
+    void rejectsInvalidOptionalInputBeforeCallingServices(String invalid) throws Exception {
+        String body = validNewVillageRequest().stripTrailing();
+        mockMvc.perform(post(NEW_VILLAGE_ENDPOINT).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.substring(0, body.length() - 1) + "," + invalid + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("QRY-VAL-001"));
+        verifyNoInteractions(enrichment, suggestionService);
+    }
+
+    @Test
+    void visitorCannotSupplyStatusIdentityOrExternalEvidence() throws Exception {
+        UUID generated = UUID.randomUUID();
+        when(suggestionService.submitNewVillage(any(), anyString())).thenReturn(generated);
+        String body = validNewVillageRequest().stripTrailing();
+        var response = mockMvc.perform(post(NEW_VILLAGE_ENDPOINT).contentType(MediaType.APPLICATION_JSON)
+                .content(body.substring(0, body.length() - 1) + """
+                        , "id":"00000000-0000-0000-0000-000000000001", "status":"PUBLISHED",
+                          "wikidataEvidence":{"entityId":"Q1"}}
+                        """)).andReturn().getResponse();
+        if (response.getStatus() == 400) {
+            verifyNoInteractions(suggestionService, enrichment);
+            return;
+        }
+        var json = new tools.jackson.databind.json.JsonMapper().readTree(response.getContentAsString());
+        org.junit.jupiter.api.Assertions.assertEquals(201, response.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("SUBMITTED", json.path("status").asText());
+        org.junit.jupiter.api.Assertions.assertEquals(generated.toString(), json.path("id").asText());
+        org.junit.jupiter.api.Assertions.assertFalse(json.has("wikidataEvidence"));
+        verify(suggestionService).submitNewVillage(argThat(request -> request.wikidataId() == null), anyString());
+        verifyNoInteractions(enrichment);
     }
 
     private String validNewVillageRequest() {
