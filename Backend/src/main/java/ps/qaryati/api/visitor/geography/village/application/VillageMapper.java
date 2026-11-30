@@ -1,6 +1,7 @@
 package ps.qaryati.api.visitor.geography.village.application;
 
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageDetailsResponse;
+import ps.qaryati.api.visitor.geography.village.api.dto.VillageHighlights;
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 
@@ -22,7 +23,9 @@ public final class VillageMapper {
                 village.getId(),
                 village.getArabicName(),
                 village.getEnglishName(),
-                village.getGovernorateId()
+                village.getGovernorateId(),
+                village.getLatitude(),
+                village.getLongitude()
         );
     }
 
@@ -30,9 +33,10 @@ public final class VillageMapper {
      * Maps the supplied village data to details form.
      *
      * @param village the village supplied to this operation
+     * @param highlights the visitor-facing places and activities recorded for the village
      * @return the resulting village details response
      */
-    public static VillageDetailsResponse toDetails(Village village) {
+    public static VillageDetailsResponse toDetails(Village village, VillageHighlights highlights) {
         return new VillageDetailsResponse(
                 village.getId(),
                 village.getGovernorateId(),
@@ -46,7 +50,8 @@ public final class VillageMapper {
                 village.getLandAreaDunams(),
                 village.getHistoricalOverview(),
                 village.getLocalAuthorityName(),
-                village.getLocalAuthorityType()
+                village.getLocalAuthorityType(),
+                highlights
         );
     }
 }

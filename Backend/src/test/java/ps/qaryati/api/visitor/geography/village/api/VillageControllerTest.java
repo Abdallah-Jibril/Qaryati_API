@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageDetailsResponse;
+import ps.qaryati.api.visitor.geography.village.api.dto.VillageHighlights;
 import ps.qaryati.api.visitor.geography.village.api.dto.VillageSummaryResponse;
 import ps.qaryati.api.visitor.geography.village.application.VillageQueryService;
 import ps.qaryati.api.shared.error.GlobalExceptionHandler;
@@ -95,7 +96,9 @@ class VillageControllerTest {
                 UUID.randomUUID(),
                 "بيتا",
                 "Beita",
-                governorateId
+                governorateId,
+                new BigDecimal("32.000000"),
+                new BigDecimal("35.000000")
         );
 
         villageDetails = new VillageDetailsResponse(
@@ -111,7 +114,8 @@ class VillageControllerTest {
                 new BigDecimal("10000.00"),
                 "Historical information",
                 "Beita Municipality",
-                "MUNICIPALITY"
+                "MUNICIPALITY",
+                new VillageHighlights(List.of(), List.of(), List.of(), List.of())
         );
     }
 

@@ -10,7 +10,11 @@ import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import ps.qaryati.api.visitor.geography.governorate.domain.Governorate;
+import ps.qaryati.api.visitor.geography.village.domain.EconomicActivity;
+import ps.qaryati.api.visitor.geography.village.domain.HeritageItem;
 import ps.qaryati.api.visitor.geography.village.domain.HistoricalEvent;
+import ps.qaryati.api.visitor.geography.village.domain.Landmark;
+import ps.qaryati.api.visitor.geography.village.domain.PublicFacility;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 import ps.qaryati.api.visitor.geography.village.infrastructure.VillageRepository;
 
@@ -28,6 +32,8 @@ public class PublicGeographyRevisionRepository
     private static final String ENGLISH_NAME = "englishName";
     private static final String ARABIC_NAME = "arabicName";
     private static final String GOVERNORATE_ID = "governorateId";
+    private static final String LATITUDE = "latitude";
+    private static final String LONGITUDE = "longitude";
     private static final String PUBLISHED = Village.AdministrativeStatus.PUBLISHED.name();
 
     private final EntityManager entityManager;
@@ -53,7 +59,7 @@ public class PublicGeographyRevisionRepository
      */
     public String publishedVillagePageRevision(int pageSize)
     {
-        var rows = revisionsOf(Village.class, ID, ARABIC_NAME, ENGLISH_NAME, GOVERNORATE_ID);
+        var rows = revisionsOf(Village.class, ID, ARABIC_NAME, ENGLISH_NAME, GOVERNORATE_ID, LATITUDE, LONGITUDE);
         rows.query().where(rows.equalTo(STATUS, PUBLISHED))
                 .orderBy(rows.ascending(ENGLISH_NAME), rows.ascending(ID));
         var page = entityManager.createQuery(rows.query()).setMaxResults(pageSize).getResultList();
@@ -68,12 +74,22 @@ public class PublicGeographyRevisionRepository
      */
     public Optional<PublishedVillageRevision> findPublishedVillageRevision(UUID villageId)
     {
-        var row = revisionsOf(Village.class, ID, GOVERNORATE_ID, ARABIC_NAME, ENGLISH_NAME, "latitude", "longitude",
+        var row = revisionsOf(Village.class, ID, GOVERNORATE_ID, ARABIC_NAME, ENGLISH_NAME, LATITUDE, LONGITUDE,
                 "nameOrigin", "locationDescription", "elevationMeters", "landAreaDunams", "historicalOverview",
                 "localAuthorityName", "localAuthorityType");
         row.query().where(row.equalTo(ID, villageId), row.equalTo(STATUS, PUBLISHED));
         String revision = entityManager.createQuery(row.query()).getSingleResultOrNull();
-        return Optional.ofNullable(revision).map(value -> new PublishedVillageRevision(villageId, value));
+        return Optional.ofNullable(revision).map(value -> new PublishedVillageRevision(villageId, String.join(":",
+                value, highlightRevision(Landmark.class, villageId), highlightRevision(HeritageItem.class, villageId),
+                highlightRevision(EconomicActivity.class, villageId), highlightRevision(PublicFacility.class, villageId))));
+    }
+
+    /** Fingerprints the public entries of one profile section in a stable order. */
+    private String highlightRevision(Class<?> entity, UUID villageId)
+    {
+        var rows = revisionsOf(entity, ID, ARABIC_NAME, ENGLISH_NAME, "type", "description");
+        rows.query().where(rows.equalTo("villageId", villageId)).orderBy(rows.ascending(ID));
+        return String.join(",", entityManager.createQuery(rows.query()).getResultList());
     }
 
     /**

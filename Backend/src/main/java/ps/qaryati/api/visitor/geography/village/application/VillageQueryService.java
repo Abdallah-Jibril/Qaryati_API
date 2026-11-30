@@ -46,6 +46,7 @@ public class VillageQueryService {
     private final VillageRepository villageRepository;
     private final VillageNameRepository villageNames;
     private final PublicGeographyRevisionRepository revisions;
+    private final VillageHighlightsReader highlights;
     private final Cache<String, Page<VillageSummaryResponse>> publishedPageCache = Caffeine.newBuilder()
             .maximumSize(1)
             .expireAfterWrite(Duration.ofMinutes(5))
@@ -61,12 +62,14 @@ public class VillageQueryService {
      * @param villageRepository the village repository used by this component
      * @param villageNames the village name repository used by this component
      * @param revisions the public geography revision repository used by this component
+     * @param highlights reads the public sections of a village profile
      */
     public VillageQueryService(VillageRepository villageRepository, VillageNameRepository villageNames,
-                               PublicGeographyRevisionRepository revisions) {
+                               PublicGeographyRevisionRepository revisions, VillageHighlightsReader highlights) {
         this.villageRepository = villageRepository;
         this.villageNames = villageNames;
         this.revisions = revisions;
+        this.highlights = highlights;
     }
 
     // =========================================================
@@ -160,7 +163,7 @@ public class VillageQueryService {
     public VillageDetailsResponse getPublishedVillageById(UUID id) {
         PublishedVillageRevision revision = revisions.findPublishedVillageRevision(id)
                 .orElseThrow(VillageQueryService::villageNotFound);
-        return detailsCache.get(revision, version -> VillageMapper.toDetails(requirePublishedVillage(version.villageId())));
+        return detailsCache.get(revision, version -> VillageMapper.toDetails(requirePublishedVillage(id), highlights.read(id)));
     }
 
     /**
