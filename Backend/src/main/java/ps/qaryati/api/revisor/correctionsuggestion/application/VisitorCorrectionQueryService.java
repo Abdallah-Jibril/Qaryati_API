@@ -7,10 +7,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import ps.qaryati.api.revisor.correctionsuggestion.api.VisitorCorrectionController;
 import ps.qaryati.api.revisor.correctionsuggestion.api.dto.VisitorCorrectionPageResponse.Item;
 import ps.qaryati.api.revisor.correctionsuggestion.api.dto.VisitorCorrectionSearchRequest;
 import ps.qaryati.api.shared.domain.BaseEntity;
 import ps.qaryati.api.shared.web.ApiLink;
+import ps.qaryati.api.visitor.contribution.domain.SuggestionStatus;
 import ps.qaryati.api.visitor.contribution.domain.SuggestionType;
 import ps.qaryati.api.visitor.contribution.domain.VisitorSuggestion;
 import ps.qaryati.api.visitor.contribution.infrastructure.VisitorSuggestionRepository;
@@ -20,6 +22,7 @@ import ps.qaryati.api.visitor.geography.village.infrastructure.VillageRepository
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -63,13 +66,15 @@ public class VisitorCorrectionQueryService
     {
         JsonNode recordValues = json.valueToTree(village);
         var currentValue = recordValues.path(suggestion.getFieldName()).asString(null);
-        Map<String, ApiLink> links = Village.AdministrativeStatus.PUBLISHED.name().equals(village.getStatus())
-                ? Map.of("village", VillageNavigation.details(village.getId()))
-                : Map.of();
+        Map<String, ApiLink> links = new LinkedHashMap<>();
+        if (Village.AdministrativeStatus.PUBLISHED.name().equals(village.getStatus()))
+            links.put("village", VillageNavigation.details(village.getId()));
+        if (suggestion.getStatus() == SuggestionStatus.SUBMITTED)
+            links.put("review", VisitorCorrectionController.reviewLink(suggestion.getId()));
         return new Item(suggestion.getId(), suggestion.getStatus(), village.getId(), village.getArabicName(),
                 village.getEnglishName(), village.getStatus(), suggestion.getFieldName(), currentValue,
                 suggestion.getProposedValue(), suggestion.getSourceType(), suggestion.getSourceValue(),
                 suggestion.getSourceTitle(), suggestion.getExplanation(), suggestion.getSubmittedAt(),
-                suggestion.getReviewedAt(), suggestion.getRejectionReason(), links);
+                suggestion.getReviewedAt(), suggestion.getRejectionReason(), Map.copyOf(links));
     }
 }

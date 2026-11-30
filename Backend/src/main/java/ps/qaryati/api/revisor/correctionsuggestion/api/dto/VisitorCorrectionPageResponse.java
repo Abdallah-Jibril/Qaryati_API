@@ -42,7 +42,7 @@ public record VisitorCorrectionPageResponse(List<Item> content, int page, int si
      * @param submittedAt when the suggestion entered the queue
      * @param reviewedAt the decision timestamp when available
      * @param rejectionReason the internal rejection explanation when available
-     * @param links navigation to the public record while it is published
+     * @param links the available public village and pending review actions
      */
     public record Item(UUID suggestionId, SuggestionStatus status, UUID villageId, String villageArabicName,
                        String villageEnglishName, String villageStatus, String fieldName, String currentValue,
