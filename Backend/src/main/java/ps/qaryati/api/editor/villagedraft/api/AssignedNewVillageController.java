@@ -41,7 +41,7 @@ public class AssignedNewVillageController
     public ResponseEntity<ObjectNode> get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId)
     {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(hypermedia.draft(queries.get(editor(jwt), requestId)));
+                .body(hypermedia.draft(queries.getWithEvidence(editor(jwt), requestId)));
     }
 
     /** Saves changes and citations on the assigned new-village draft. */

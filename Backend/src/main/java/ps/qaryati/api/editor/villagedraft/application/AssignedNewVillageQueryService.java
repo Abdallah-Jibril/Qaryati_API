@@ -13,6 +13,7 @@ import ps.qaryati.api.editor.villagedraft.infrastructure.*;
 import ps.qaryati.api.reference.source.infrastructure.SourceCitationRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Reads assigned drafts within a consistent transaction and enforces editor ownership. */
@@ -27,6 +28,7 @@ public class AssignedNewVillageQueryService
     private final SourceCitationRepository citations;
     private final VillageDraftMapper mapper;
     private final VillageTargetReader targets;
+    private final AssignedVillageSuggestionEvidenceReader evidence;
 
     /** Lists the editor's open new-village assignments with stable pagination. */
     public VillageDraftPageResponse list(UUID editor, VillageDraftSearchRequest search)
@@ -40,11 +42,30 @@ public class AssignedNewVillageQueryService
     /** Loads the editor's assignment together with the draft changes and source citations. */
     public VillageDraftResponse get(UUID editor, UUID requestId)
     {
+        return toDraft(requireAssignedDraft(editor, requestId));
+    }
+
+    public AssignedDraft getWithEvidence(UUID editor, UUID requestId)
+    {
+        var root = requireAssignedDraft(editor, requestId);
+        return new AssignedDraft(toDraft(root), evidence.find(root.getOriginSuggestionId()));
+    }
+
+    public record AssignedDraft(VillageDraftResponse draft,
+                                Optional<VillageSuggestionEvidenceResponse> evidence) { }
+
+    private VillageContentRequest requireAssignedDraft(UUID editor, UUID requestId)
+    {
         VillageContentRequest root = requests.findByIdAndAssignedEditorId(requestId, editor)
                 .orElseThrow(DraftException::notFound);
         VillageDraftService.requireAssignedNewVillage(root);
         targets.requireAssignedDraftVillageForRead(root.getVillageId());
-        var proposal = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
+        return root;
+    }
+
+    private VillageDraftResponse toDraft(VillageContentRequest root)
+    {
+        var proposal = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(root.getId());
         return mapper.draft(root, proposal, proposal.isEmpty() ? List.of() :
                 citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(
                         proposal.stream().map(BaseEntity::getId).toList()));
