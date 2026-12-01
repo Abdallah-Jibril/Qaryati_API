@@ -16,6 +16,7 @@ import ps.qaryati.api.shared.web.ApiLink;
 import java.util.Map;
 import java.util.UUID;
 
+/** Serves the dashboard and workflow links scoped to the signed-in editor. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(value = "/api/v1/editor/dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -27,6 +28,7 @@ public class EditorDashboardController
 
     private final EditorDashboardService service;
 
+    /** Returns draft, assignment, pending, approved, and rejected counts for the authenticated editor. */
     @GetMapping
     public ResponseEntity<EditorDashboardResponse> getDashboard(@AuthenticationPrincipal Jwt jwt)
     {

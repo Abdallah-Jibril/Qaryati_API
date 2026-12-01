@@ -8,12 +8,14 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
+/** Persists a review cycle with its frozen content, sources, and snapshot hash. */
 @Repository
 @RequiredArgsConstructor
 public class SubmissionReviewCycleWriter
 {
     private final JdbcTemplate jdbc;
 
+    /** Inserts the new cycle for the selected reviewer inside the draft submission transaction. */
     public void create(UUID requestId, UUID revisorId, int cycleNumber, Instant submittedAt,
                        ReviewSnapshotBundle snapshot)
     {

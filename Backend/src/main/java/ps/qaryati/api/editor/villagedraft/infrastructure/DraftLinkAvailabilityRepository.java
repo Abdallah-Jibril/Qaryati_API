@@ -48,6 +48,7 @@ public interface DraftLinkAvailabilityRepository extends Repository<VillageConte
          * @return whether the stated condition holds
          */
         Boolean getDeletable();
+        /** Indicates whether the draft meets the data checks for showing the submit link. */
         Boolean getSubmittable();
     }
 

@@ -76,6 +76,7 @@ public class VisitorSuggestion extends BaseEntity {
     @Column(name = "wikidata_evidence")
     private WikidataEvidence wikidataEvidence;
 
+    /** Records the visitor details and independent provider evidence on a submitted new-village suggestion. */
     public void recordNewVillageDetails(VillageProposal details, WikidataEvidence evidence) {
         if (type != SuggestionType.NEW_VILLAGE || status != SuggestionStatus.SUBMITTED) {
             throw new IllegalStateException("Only submitted new-village suggestions can receive details");

@@ -20,6 +20,7 @@ public class AuditLogSavedViewService
 {
     private final AuditLogSavedViewRepository views;
 
+    /** Returns the revisor's personal views ordered by name and identifier. */
     @Transactional(readOnly = true)
     public AuditLogSavedViewListResponse list(UUID revisorId)
     {
@@ -27,6 +28,7 @@ public class AuditLogSavedViewService
                 .stream().map(AuditLogSavedViewService::response).toList());
     }
 
+    /** Stores a new view after checking name uniqueness within the revisor's views. */
     @Transactional
     public AuditLogSavedViewResponse create(UUID revisorId, SaveAuditLogViewRequest request)
     {
@@ -37,6 +39,7 @@ public class AuditLogSavedViewService
                 filters.from(), filters.to()));
     }
 
+    /** Locks and updates the revisor's view while enforcing owner-scoped name uniqueness. */
     @Transactional
     public AuditLogSavedViewResponse update(UUID revisorId, UUID viewId, SaveAuditLogViewRequest request)
     {
@@ -49,6 +52,7 @@ public class AuditLogSavedViewService
         return persist(view);
     }
 
+    /** Flushes the change so a concurrent duplicate-name violation becomes a conflict response. */
     private AuditLogSavedViewResponse persist(AuditLogSavedView view)
     {
         try
@@ -61,6 +65,7 @@ public class AuditLogSavedViewService
         }
     }
 
+    /** Maps the stored filter values and timestamps to the saved-view response. */
     private static AuditLogSavedViewResponse response(AuditLogSavedView view)
     {
         var filters = new AuditLogSavedViewFilters(view.getAction(), view.getVillageId(), view.getFrom(), view.getTo());

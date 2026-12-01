@@ -7,8 +7,10 @@ import ps.qaryati.api.security.authentication.domain.StaffUser;
 import java.util.List;
 import java.util.UUID;
 
+/** Projects the display names and identifiers used in an editor's reviewer selector. */
 public interface EligibleRevisorRepository extends Repository<StaffUser, UUID>
 {
+    /** Finds active revisors whose accounts are unlocked. */
     @Query("""
             select new ps.qaryati.api.editor.villagedraft.api.dto.EligibleRevisorResponse(u.id, u.fullName)
             from StaffUser u

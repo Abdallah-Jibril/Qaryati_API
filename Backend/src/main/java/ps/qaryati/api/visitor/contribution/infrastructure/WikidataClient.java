@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+/** Reads bounded Wikidata entity responses and caches validated results by entity and projection. */
 @Component
 class WikidataClient {
     static final URI WIKIDATA_API = URI.create("https://www.wikidata.org/w/api.php");
@@ -31,16 +32,19 @@ class WikidataClient {
     private long lastRequest;
     private boolean inFlight;
 
+    /** Uses Wikidata's public HTTPS API for application requests. */
     @Autowired
     WikidataClient(ObjectMapper json) {
         this(json, WIKIDATA_API);
     }
 
+    /** Accepts a test endpoint so HTTP failure cases can be exercised in isolation. */
     WikidataClient(ObjectMapper json, URI endpoint) {
         this.json = json;
         this.endpoint = endpoint;
     }
 
+    /** Loads the requested entity projection from cache or Wikidata. */
     Optional<JsonNode> entity(String id, boolean claims) {
         if (id == null || !ENTITY_ID.matcher(id).matches()) return Optional.empty();
         String key = id + ':' + claims;
@@ -52,6 +56,7 @@ class WikidataClient {
         });
     }
 
+    /** Reserves the lookup slot when no lookup is running and the start interval has elapsed. */
     synchronized boolean startLookup() {
         long now = System.nanoTime();
         if (inFlight || (lastRequest != 0 && now - lastRequest < Duration.ofSeconds(2).toNanos())) return false;
@@ -60,10 +65,12 @@ class WikidataClient {
         return true;
     }
 
+    /** Releases the slot so a later lookup can proceed. */
     synchronized void endLookup() {
         inFlight = false;
     }
 
+    /** Executes the bounded HTTP request and verifies the returned entity identifier. */
     private Optional<JsonNode> request(String id, boolean claims) {
         String fields = claims ? "labels%7Caliases%7Cclaims" : "labels";
         URI uri = URI.create(endpoint + "?action=wbgetentities&format=json&languages=en%7Car&ids=" + id

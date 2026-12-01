@@ -168,6 +168,7 @@ public class VillageDraftService
         return after;
     }
 
+    /** Requires an open draft created for an assigned new village. */
     static void requireAssignedNewVillage(VillageContentRequest request)
     {
         if (!"NEW_VILLAGE".equals(request.getType()) || !"DRAFT".equals(request.getStatus()))
