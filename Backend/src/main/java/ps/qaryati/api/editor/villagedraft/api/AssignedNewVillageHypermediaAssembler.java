@@ -6,6 +6,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 import ps.qaryati.api.editor.villagedraft.api.dto.*;
 import ps.qaryati.api.shared.web.ApiLink;
+import ps.qaryati.api.editor.villagedraft.application.AssignedNewVillageQueryService.AssignedDraft;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -48,6 +49,13 @@ public class AssignedNewVillageHypermediaAssembler
         if (page.page() < 10000 && page.page() + 1 < page.totalPages())
             link(links, "next", pageUrl(page.page() + 1, page.size(), search), "GET");
         result.set(LINKS, links);
+        return result;
+    }
+
+    public ObjectNode draft(AssignedDraft assignment)
+    {
+        ObjectNode result = draft(assignment.draft());
+        assignment.evidence().ifPresent(value -> result.set("suggestionEvidence", json.valueToTree(value)));
         return result;
     }
 

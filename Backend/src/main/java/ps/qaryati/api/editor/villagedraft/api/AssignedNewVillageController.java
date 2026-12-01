@@ -39,7 +39,7 @@ public class AssignedNewVillageController
     public ResponseEntity<ObjectNode> get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId)
     {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(hypermedia.draft(queries.get(editor(jwt), requestId)));
+                .body(hypermedia.draft(queries.getWithEvidence(editor(jwt), requestId)));
     }
 
     @PatchMapping(value = "/{requestId}", consumes = MediaType.APPLICATION_JSON_VALUE)
