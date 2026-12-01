@@ -108,6 +108,12 @@ Use [http://localhost:8081/](http://localhost:8081/) to browse the website. In A
 
 With a packaged JAR, run `java -Dqaryati.frontend.open-browser=true -jar <jar-file>` to opt in to automatic browser opening.
 
+## Deploy the public demo
+
+Connect this repository in Render and create a Blueprint from the branch containing [render.yaml](render.yaml). The Blueprint provisions the Docker web service and a separate, private PostgreSQL instance. It generates the application secrets on Render. The public HTTPS URL appears on the web service once the catalog health check passes.
+
+The demo database starts with the repository's seed catalog. Free Render PostgreSQL expires after 30 days, and the free web service sleeps after inactivity. For a longer-running deployment, build the same [Dockerfile](Dockerfile) with a dedicated Neon database using `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. Configure staff email separately before demonstrating password recovery.
+
 ## API at a glance
 
 | Request | Purpose |
