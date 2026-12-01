@@ -2,19 +2,27 @@ import {request} from "../core/api.mjs";
 import {date, label, number, t} from "../core/i18n.mjs";
 import {closeDialog, dialogView, e, empty, failure, fields, formAction, formError, icon, loading, notify, rows} from "../core/ui.mjs";
 
+/** Default number of rows per staff-list request. */
 export const PAGE_SIZE = 12;
+/** Creates the localized option representing a cleared filter. */
 export const ALL = () => ["", t("الكل", "All")];
+/** Returns the save label in the active language. */
 export const SAVE = () => t("احفظ التعديل", "Save changes");
 
+/** Displays a dashboard count with an optional link to its queue. */
 export function stat(symbol, heading, count, tab) {
-    return `<a class="stat" href="#staff/${tab}">
-        <span class="section-icon">${icon(symbol)}</span><strong>${number(count)}</strong><span>${heading}</span>
-    </a>`;
+    const content = `<div class="stat-top"><span class="section-icon">${icon(symbol, 21)}</span>
+        ${tab ? icon("chevron", 16) : ""}</div>
+        <strong>${number(count)}</strong><span class="stat-label">${e(heading)}</span>`;
+    return tab
+        ? `<a class="stat" data-symbol="${symbol}" href="#staff/${tab}">${content}</a>`
+        : `<div class="stat" data-symbol="${symbol}">${content}</div>`;
 }
 
+/** Builds a link from the dashboard to a staff workflow. */
 export function shortcut(symbol, heading, description, tab) {
     return `<a class="shortcut" href="#staff/${tab}"><span class="section-icon">${icon(symbol)}</span>
-        <div><strong>${heading}</strong><p>${description}</p></div></a>`;
+        <div><strong>${e(heading)}</strong><p>${e(description)}</p></div>${icon("chevron", 16)}</a>`;
 }
 
 /** Loads a short list from an existing staff queue and links to its full view. */
@@ -51,10 +59,10 @@ export function recentActivity(container) {
 export function tableView(container, {path, filters = "", actions = "", headings, cells, open, afterPage}, transforms = {}) {
     container.innerHTML = `
         <section class="table-card">
-            <div class="table-tools">
-                <form class="filter-form">${filters}
+            <div class="table-tools"${filters || actions ? "" : " hidden"}>
+                <form class="filter-form"${filters ? "" : " hidden"}>${filters}
                     ${filters ? `<button type="submit" class="btn secondary">${icon("search", 17)}${t("طبّق الفلاتر", "Apply filters")}</button>` : ""}
-                </form><div class="action-row" data-actions>${actions}</div>
+                </form><div class="action-row" data-actions${actions ? "" : " hidden"}>${actions}</div>
             </div>
             <div data-list aria-live="polite">${loading()}</div>
             <div class="pager" data-pager></div>
@@ -73,6 +81,7 @@ export function tableView(container, {path, filters = "", actions = "", headings
         currentRequest?.abort();
         currentRequest = new AbortController();
         const signal = currentRequest.signal;
+        list.setAttribute("aria-busy", "true");
         list.innerHTML = loading();
         pager.innerHTML = "";
         const exportButton = toolbar.querySelector("[data-export]");
@@ -80,12 +89,12 @@ export function tableView(container, {path, filters = "", actions = "", headings
         try {
             const result = await request(path, {query: {...appliedFilters, page, size: PAGE_SIZE}, signal});
             if (signal.aborted || !list.isConnected) return;
-            list.innerHTML = result.content.length ? `<div class="table-scroll"><table>
-                <thead><tr>${headings.map(heading => `<th scope="col">${e(heading)}</th>`).join("")}
-                ${open ? `<th scope="col">${t("التفاصيل", "Details")}</th>` : ""}</tr></thead>
-                <tbody>${result.content.map((row, index) => `<tr>
-                    ${cells(row).map(cell => `<td>${cell}</td>`).join("")}
-                    ${open ? `<td><button class="btn small secondary" type="button" data-row="${index}">${t("اعرض", "Open")}</button></td>` : ""}
+            list.innerHTML = result.content.length ? `<div class="table-scroll"><table class="staff-table" role="table">
+                <thead role="rowgroup"><tr role="row">${headings.map(heading => `<th scope="col" role="columnheader">${e(heading)}</th>`).join("")}
+                ${open ? `<th scope="col" role="columnheader" class="table-action">${t("التفاصيل", "Details")}</th>` : ""}</tr></thead>
+                <tbody role="rowgroup">${result.content.map((row, index) => `<tr role="row">
+                    ${cells(row).map((cell, column) => `<td role="cell"><span class="table-cell-label" aria-hidden="true">${e(headings[column])}</span><div>${cell}</div></td>`).join("")}
+                    ${open ? `<td class="table-action" role="cell"><button class="btn small secondary" type="button" data-row="${index}">${t("اعرض", "Open")}${icon("chevron", 14)}</button></td>` : ""}
                 </tr>`).join("")}</tbody>
             </table></div>` : empty();
             list.querySelectorAll("[data-row]").forEach(button => {
@@ -95,6 +104,8 @@ export function tableView(container, {path, filters = "", actions = "", headings
             afterPage?.(result, toolbar, {...appliedFilters});
         } catch (error) {
             if (!signal.aborted && list.isConnected) list.innerHTML = failure(error);
+        } finally {
+            if (!signal.aborted) list.removeAttribute("aria-busy");
         }
     }
     form.onsubmit = event => {
@@ -107,26 +118,31 @@ export function tableView(container, {path, filters = "", actions = "", headings
     return {toolbar, refresh: load};
 }
 
+/** Renders label-value pairs as a description list. */
 export function facts(entries) {
     return `<dl class="facts">${entries.filter(([, value]) => value !== "" && value != null)
         .map(([title, value]) => `<div><dt>${e(title)}</dt><dd dir="auto">${e(value)}</dd></div>`).join("")}</dl>`;
 }
 
+/** Formats a timestamp for a staff table or dashboard. */
 export function timeCell(value) {
     return `<time>${e(date(value))}</time>`;
 }
 
+/** Formats strings and structured values for display in staff details. */
 export function valueText(value) {
     if (value == null) return "—";
     if (typeof value === "object") return JSON.stringify(value, null, 2);
     return String(value);
 }
 
+/** Wraps supplied fields in the shared submit and error layout. */
 export function operationForm(fieldsHtml, submitLabel, {danger = false} = {}) {
     return `<form class="form-grid">${fieldsHtml}${formError}
         <div class="form-actions"><button type="submit" class="btn ${danger ? "danger" : "primary"}">${submitLabel}</button></div></form>`;
 }
 
+/** Opens a staff action dialog and refreshes the view after a successful request. */
 export function actionDialog({title, fieldsHtml, submit = SAVE(), danger = false, perform, refresh}) {
     const view = dialogView(title, operationForm(fieldsHtml, submit, {danger}));
     formAction(view.body.querySelector("form"), async form => {

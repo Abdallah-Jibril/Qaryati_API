@@ -11,6 +11,7 @@ const STAFF_ROLES = ["ADMIN", "EDITOR", "REVISOR"];
 const ACCOUNT_STATES = ["ACTIVE", "SUSPENDED", "DISABLED"];
 const ALERT_STATES = ["OPEN", "UNDER_REVIEW", "CLOSED"];
 
+/** Loads administrative counts and shortcuts into the dashboard. */
 export async function adminOverview(container) {
     container.innerHTML = `<div class="stat-grid" data-metrics aria-live="polite">${loading()}</div>
         <div class="workspace-links">
@@ -42,6 +43,7 @@ export async function adminOverview(container) {
     ].join("");
 }
 
+/** Lists new-village proposals and opens the administrative review actions. */
 export function adminSuggestions(container) {
     tableView(container, {
         path: SUGGESTIONS,
@@ -61,6 +63,7 @@ function suggestionName(suggestion) {
         suggestion.suggestedEnglishName || suggestion.suggestedArabicName);
 }
 
+/** Formats visitor-supplied attributes or external evidence for inspection. */
 function metadata(item) {
     return facts([
         [t("أصل التسمية", "Name origin"), item.nameOrigin],
@@ -74,6 +77,7 @@ function metadata(item) {
     ]);
 }
 
+/** Presents the original proposal and optional evidence alongside reject and assign actions. */
 function openSuggestion(item, refresh) {
     const view = dialogView(suggestionName(item), `${badge(item.status)}
         ${facts([[t("المصدر", "Source"), item.sourceValue], [t("وصف الموقع", "Location"), item.locationDescription],
@@ -118,6 +122,7 @@ function openSuggestion(item, refresh) {
     };
 }
 
+/** Lists staff with identity filters and account-management actions. */
 export function adminUsers(container) {
     const view = tableView(container, {
         path: USERS,
@@ -200,6 +205,7 @@ function staffProfile(user) {
     </div>`;
 }
 
+/** Lists system alerts and opens their status actions. */
 export function adminAlerts(container) {
     tableView(container, {
         path: ALERTS,
@@ -240,6 +246,7 @@ function openAlert(alert, refresh) {
     });
 }
 
+/** Shows villages and their available archive or restore actions. */
 export function adminVillages(container) {
     const view = tableView(container, {
         path: VILLAGES,

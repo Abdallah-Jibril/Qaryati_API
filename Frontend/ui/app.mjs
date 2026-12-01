@@ -10,6 +10,7 @@ const main = document.querySelector("#main");
 const header = document.querySelector("#site-header");
 let disposeView;
 
+/** Updates the theme toggle so its icon and label describe the available action. */
 function refreshThemeButton() {
     const button = header.querySelector("[data-theme-button]");
     const light = settings.theme === "light";
@@ -20,6 +21,7 @@ function refreshThemeButton() {
     button.setAttribute("aria-pressed", String(!light));
 }
 
+/** Builds the localized site navigation and staff entry point for the current route. */
 function renderHeader(staff, session) {
     header.innerHTML = `<div class="page-width topbar">
         <a class="brand" href="#explore" aria-label="${t("قريتي، استكشف القرى", "Qaryati, explore villages")}">
@@ -55,11 +57,13 @@ function renderHeader(staff, session) {
     };
 }
 
+/** Opens the staff workspace after a valid session is available. */
 function openWorkspace() {
     if (location.hash === "#staff") render();
     else location.hash = "#staff";
 }
 
+/** Renders the active hash route and disposes of the previous view. */
 function render() {
     closeDialog();
     disposeView?.();

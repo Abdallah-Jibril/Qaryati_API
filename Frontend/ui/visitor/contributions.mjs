@@ -5,6 +5,7 @@ import {closeDialog, dialogView, e, failure, fields, formAction, formError, inpu
 const base = "/api/v1/contribution/visitor-suggestions";
 const sourceTypes = ["URL", "DOCUMENT", "BOOK", "OTHER"];
 
+/** Builds the shared village fields used when proposing or reviewing information. */
 export function villageFields() {
     return [
         ["arabicName", t("الاسم العربي", "Arabic name")],
@@ -18,6 +19,7 @@ export function villageFields() {
     ];
 }
 
+/** Builds the required reference inputs for a visitor suggestion. */
 function sourceFields() {
     return `${select(t("نوع المصدر", "Source type"), "sourceType", sourceTypes, "URL", true)}
         ${input(t("رابط المصدر أو مرجعه", "Source link or reference"), "sourceValue", "required")}
@@ -25,6 +27,7 @@ function sourceFields() {
         ${textarea(t("ملاحظات", "Notes"), "explanation", 'rows="2"')}`;
 }
 
+/** Submits a sourced new-village suggestion with optional details and a Wikidata item ID. */
 export async function suggestVillage() {
     const title = t("اقترح قرية جديدة", "Suggest a village");
     const view = dialogView(title, loading(), true);
@@ -71,6 +74,7 @@ export async function suggestVillage() {
     }
 }
 
+/** Opens the correction form for the selected published village. */
 export function suggestCorrection(village) {
     const title = t("اقترح تصحيحًا", "Suggest a correction");
     const view = dialogView(title, `<p class="muted">${e(localizedName(village))}</p>
@@ -86,10 +90,12 @@ export function suggestCorrection(village) {
     });
 }
 
+/** Converts a supplied form value to a number while preserving omitted values. */
 function numeric(value) {
     return value === "" ? undefined : Number(value);
 }
 
+/** Closes the contribution form and displays the assigned submission reference. */
 function submitted(result) {
     closeDialog();
     notify(t("تم إرسال اقتراحك للمراجعة. رقم الطلب ", "Your suggestion was submitted for review. Reference ") + result.id);

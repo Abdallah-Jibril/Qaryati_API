@@ -130,7 +130,9 @@ Invoke-RestMethod 'http://localhost:8081/api/v1/geography/villages?name=Battir&p
 Invoke-RestMethod 'http://localhost:8081/api/v1/geography/villages/nearby?latitude=31.73&longitude=35.14&radiusKm=10'
 ```
 
-For a nearby search by village, use `villageId` and `radiusKm` as query parameters. Latitude and longitude are used together for coordinate-based searches. Staff requests use a Bearer token from login, and the server checks the account's role. Responses include HATEOAS links where applicable, including navigation from a village to its timeline and nearby search.
+On the website, open **Nearby**, choose a published village or enter latitude and longitude, then set the radius in kilometres. The village profile also offers a shortcut that uses that village as the search center. For direct API calls, send `villageId` or both `latitude` and `longitude` along with `radiusKm`.
+
+Staff requests use a Bearer token from login, and the server checks the account's role. Responses include HATEOAS links where applicable, including navigation from a village to its timeline and nearby search.
 
 ## Project structure
 

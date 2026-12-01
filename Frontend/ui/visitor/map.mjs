@@ -21,6 +21,7 @@ const REGIONS = [
     [[31.53, 35.10], "الخليل", "Hebron"],
 ];
 
+/** Checks that a village has a finite latitude and longitude before it is plotted. */
 export function hasCoordinates(village) {
     return village?.latitude != null && village.longitude != null
         && Number.isFinite(Number(village.latitude)) && Number.isFinite(Number(village.longitude));
@@ -42,6 +43,7 @@ export function createMap(element, selectVillage) {
         map.fitBounds(bounds, {padding: OVERVIEW_PADDING, maxZoom: 12, animate: false});
     };
 
+    /** Recalculates the widest allowed view from the available map dimensions. */
     function updateOverviewZoom() {
         const atOverview = map.getZoom() === map.getMinZoom();
         map.invalidateSize({pan: false});

@@ -6,6 +6,7 @@ import {citations, reviewRequests, revisorOverview, visitorCorrections} from "./
 import {audit} from "./audit.mjs";
 import {sources} from "./sources.mjs";
 
+/** Chooses the navigation available to the current staff role. */
 function tabs(role) {
     const common = ["audit", "clock", t("سجل العمليات", "Audit log"), node => audit(node, role)];
     if (role === "ADMIN") return [
@@ -48,27 +49,36 @@ function overviewHeading(role, title) {
     return `<div class="workspace-hero">
         <div class="workspace-hero-content">
             <h1>${title}</h1><p>${description}</p>
-            <a href="#staff/${tab}" class="btn">${action}</a>
+            <a href="#staff/${tab}" class="btn">${action}${icon("chevron", 16)}</a>
         </div>
         <div class="photo-credit"><a href="https://commons.wikimedia.org/wiki/File:Village_of_Battir.jpg" target="_blank" rel="noopener noreferrer">Labour Palestine</a>
             <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a></div>
     </div>`;
 }
 
+/** Keeps the name of the current section and a dashboard link above its controls. */
+function sectionHeading(symbol, title, dashboard) {
+    return `<header class="workspace-heading">
+        <a class="workspace-back" href="#staff">${icon("chevron", 14)}${e(dashboard)}</a>
+        <div class="workspace-title"><span class="section-icon">${icon(symbol, 23)}</span><h1>${e(title)}</h1></div>
+    </header>`;
+}
+
+/** Mounts the requested workspace tab when the staff role can open it. */
 export function mountWorkspace(container, session, tab, onLogout) {
     const links = tabs(session.role);
     const active = links.find(([key]) => key === tab) || links[0];
     container.innerHTML = `<div class="page-width workspace">
         <aside class="workspace-nav">
-            <div class="workspace-identity"><span class="section-icon">${icon("people")}</span>
-                <div><strong>${e(label(session.role))}</strong><span dir="ltr">${e(session.email)}</span></div>
+            <div class="workspace-identity"><span class="section-icon">${icon("shield", 21)}</span>
+                <div><strong>${e(label(session.role))}</strong><bdi dir="ltr" title="${e(session.email)}">${e(session.email)}</bdi></div>
             </div>
             <nav aria-label="${t("مساحة العمل", "Workspace")}">${links.map(([key, symbol, title]) => `
                 <a href="#staff/${key}" ${key === active[0] ? 'aria-current="page"' : ""}>${icon(symbol, 19)}${title}</a>`).join("")}</nav>
             <button class="btn text-btn workspace-logout" type="button" data-logout>${icon("login", 18)}${t("تسجيل الخروج", "Sign out")}</button>
         </aside>
         <section class="workspace-content">
-            ${active[0] === "overview" ? overviewHeading(session.role, active[2]) : `<div class="workspace-heading"><h1>${active[2]}</h1></div>`}
+            ${active[0] === "overview" ? overviewHeading(session.role, active[2]) : sectionHeading(active[1], active[2], links[0][2])}
             <div data-workspace-content></div>
         </section>
     </div>`;

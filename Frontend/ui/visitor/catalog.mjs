@@ -5,11 +5,17 @@ import {suggestCorrection, suggestVillage} from "./contributions.mjs";
 import {createMap, hasCoordinates} from "./map.mjs";
 import {villagePhotograph} from "./village-photos.mjs";
 
+/** Base catalog path used by directory and village navigation. */
 export const VILLAGES = "/api/v1/geography/villages";
 const BROWSE_SIZE = 8;
 const API_PAGE_SIZE = 100;
-const state = {name: "", governorateId: "", mode: "catalog", page: 0, radiusKm: 10};
+const state = {
+    name: "", governorateId: "", mode: "catalog", page: 0,
+    nearbyOrigin: "village", nearbyInputs: {villageId: "", latitude: "", longitude: "", radiusKm: "10"},
+    nearbyQuery: null,
+};
 
+/** Resolves the selected village's details link. */
 export function villagePath(item) {
     return apiPath(item._links?.self, VILLAGES + "/" + encodeURIComponent(item.id));
 }
@@ -51,14 +57,28 @@ export function mountCatalog(container) {
                         </div>
                     </form>
                     <form id="nearby-filters" class="catalog-filters nearby-filters" hidden>
-                        <p data-center class="center-description"></p>
-                        <div class="form-grid coordinates">
-                            <label>${t("دائرة العرض", "Latitude")}<input name="latitude" type="number" min="-90" max="90" step="any" required value="${e(state.latitude)}"></label>
-                            <label>${t("خط الطول", "Longitude")}<input name="longitude" type="number" min="-180" max="180" step="any" required value="${e(state.longitude)}"></label>
+                        <fieldset class="nearby-origin">
+                            <legend>${t("مركز البحث", "Search center")}</legend>
+                            <div class="segmented">
+                                <button type="button" data-origin="village">${icon("pin", 16)}${t("قرية", "Village")}</button>
+                                <button type="button" data-origin="coordinates">${icon("compass", 16)}${t("إحداثيات", "Coordinates")}</button>
+                            </div>
+                        </fieldset>
+                        <div class="nearby-village-picker">
+                            <label>${t("القرية", "Village")}
+                                <span class="select-control">
+                                    <select name="villageId" required></select>
+                                    ${icon("chevron", 17)}
+                                </span>
+                            </label>
+                            <button type="button" class="btn small secondary" data-retry-centers hidden>${t("أعد تحميل القرى", "Reload villages")}</button>
                         </div>
-                        <label>${t("المسافة بالكيلومتر", "Radius in km")}<input name="radiusKm" type="number" min="0.001" max="100" step="any" value="${e(state.radiusKm)}" required></label>
-                        <button type="submit" class="btn primary">${t("اعرض القرى القريبة", "Find nearby villages")}</button>
-                        <button type="button" class="btn text-btn" data-manual hidden>${t("استخدم الإحداثيات", "Use coordinates")}</button>
+                        <div class="form-grid coordinates">
+                            <label>${t("دائرة العرض", "Latitude")}<input name="latitude" type="number" min="-90" max="90" step="any" required value="${e(state.nearbyInputs.latitude)}"></label>
+                            <label>${t("خط الطول", "Longitude")}<input name="longitude" type="number" min="-180" max="180" step="any" required value="${e(state.nearbyInputs.longitude)}"></label>
+                        </div>
+                        <label>${t("المسافة بالكيلومتر", "Radius in km")}<input name="radiusKm" type="number" min="0.001" max="100" step="any" value="${e(state.nearbyInputs.radiusKm)}" required></label>
+                        <button type="submit" class="btn primary">${icon("search", 17)}${t("اعرض القرى القريبة", "Find nearby villages")}</button>
                     </form>
                     <div id="village-list" class="village-list" aria-live="polite">${loading()}</div>
                     <div id="village-pager" class="pager"></div>
@@ -89,12 +109,18 @@ export function mountCatalog(container) {
     const pager = container.querySelector("#village-pager");
     const catalogForm = container.querySelector("#catalog-filters");
     const nearbyForm = container.querySelector("#nearby-filters");
+    const villagePicker = nearbyForm.elements.villageId;
+    const retryCenters = nearbyForm.querySelector("[data-retry-centers]");
+    const nearbySubmit = nearbyForm.querySelector('[type="submit"]');
     const governorate = catalogForm.elements.governorateId;
     const mapCount = container.querySelector("#map-count");
     let governorates = new Map();
     let active = true;
     let search;
     let delay;
+    let centerVillages;
+    let centerRequest;
+    let centersFailed = false;
     const map = createMap(container.querySelector("#village-map"), openVillage);
     container.querySelector("[data-map-reset]").onclick = () => map.reset();
 
@@ -104,6 +130,7 @@ export function mountCatalog(container) {
         governorate.innerHTML = options([["", t("كل المحافظات", "All governorates")],
             ...items.map(item => [item.id, localizedName(item)])], state.governorateId);
         renderPlaceNames();
+        if (centerVillages) renderCenterChoices();
     }).catch(() => {
         if (active) governorate.options[0].textContent = t("المحافظات غير متاحة", "Governorates unavailable");
     });
@@ -114,17 +141,54 @@ export function mountCatalog(container) {
         });
     }
 
+    /** Keeps the list of possible search centers independent of the current result filters. */
+    function renderCenterChoices() {
+        const coordinateMode = state.nearbyOrigin === "coordinates";
+        const placeholder = centersFailed ? t("القائمة غير متاحة", "Village list unavailable")
+            : !centerVillages ? t("جارٍ تحميل القرى…", "Loading villages…")
+            : centerVillages.length ? t("اختر قرية", "Choose a village")
+            : t("ما في قرى منشورة بإحداثيات.", "No published villages have coordinates.");
+        const choices = (centerVillages || []).map(village => {
+            const name = localizedName(village);
+            const region = localizedName(governorates.get(village.governorateId));
+            return [village.id, region ? `${name} · ${region}` : name];
+        });
+        villagePicker.innerHTML = options([["", placeholder], ...choices], state.nearbyInputs.villageId);
+        villagePicker.disabled = coordinateMode || !centerVillages?.length;
+        retryCenters.hidden = !centersFailed;
+        nearbySubmit.disabled = !coordinateMode && !centerVillages?.length;
+    }
+
+    /** Loads published villages only when the village picker needs its options. */
+    async function loadCenterChoices() {
+        if (centerVillages || centerRequest) return;
+        centersFailed = false;
+        centerRequest = new AbortController();
+        renderCenterChoices();
+        try {
+            centerVillages = (await loadMatches(VILLAGES, {}, centerRequest.signal)).filter(hasCoordinates);
+        } catch {
+            centersFailed = true;
+        } finally {
+            centerRequest = undefined;
+            if (active) renderCenterChoices();
+        }
+    }
+
     function setMode() {
         const nearby = state.mode === "nearby";
+        const coordinateMode = state.nearbyOrigin === "coordinates";
         catalogForm.hidden = nearby;
         nearbyForm.hidden = !nearby;
-        const center = nearbyForm.querySelector("[data-center]");
-        center.hidden = !state.center;
-        center.textContent = state.center ? t("مركز البحث · ", "Search center · ") + localizedName(state.center) : "";
-        nearbyForm.querySelector(".coordinates").hidden = Boolean(state.center);
-        nearbyForm.elements.latitude.disabled = Boolean(state.center);
-        nearbyForm.elements.longitude.disabled = Boolean(state.center);
-        nearbyForm.querySelector("[data-manual]").hidden = !state.center;
+        nearbyForm.querySelector(".nearby-village-picker").hidden = coordinateMode;
+        nearbyForm.querySelector(".coordinates").hidden = !coordinateMode;
+        nearbyForm.elements.latitude.disabled = !coordinateMode;
+        nearbyForm.elements.longitude.disabled = !coordinateMode;
+        nearbyForm.querySelectorAll("[data-origin]").forEach(button => {
+            button.setAttribute("aria-pressed", String(button.dataset.origin === state.nearbyOrigin));
+        });
+        renderCenterChoices();
+        if (nearby && !coordinateMode && !centersFailed) loadCenterChoices();
         container.querySelectorAll("[data-mode]").forEach(button => {
             button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode));
         });
@@ -135,19 +199,24 @@ export function mountCatalog(container) {
         search = new AbortController();
         const signal = search.signal;
         const nearby = state.mode === "nearby";
-        const location = state.center ? {villageId: state.center.id} : {latitude: state.latitude, longitude: state.longitude};
         pager.innerHTML = "";
         mapCount.textContent = "";
         map.draw([]);
-        if (nearby && !state.center && (!state.latitude || !state.longitude)) {
-            list.innerHTML = empty(t("أدخل إحداثيات مركز البحث أو اختر قرية من الدليل.", "Enter coordinates or choose a village as the search center."));
+        if (nearby && !state.nearbyQuery) {
+            list.innerHTML = empty(state.nearbyOrigin === "village"
+                ? t("اختر قرية وحدّد المسافة للبحث حولها.", "Choose a village and a radius to search around it.")
+                : t("أدخل الإحداثيات والمسافة لعرض القرى القريبة.", "Enter coordinates and a radius to find nearby villages."));
             return;
         }
         list.innerHTML = loading();
         try {
-            const query = nearby ? {...location, radiusKm: state.radiusKm} : {name: state.name, governorateId: state.governorateId};
+            const query = nearby ? state.nearbyQuery : {name: state.name, governorateId: state.governorateId};
             const items = await loadMatches(nearby ? VILLAGES + "/nearby" : VILLAGES, query, signal);
             if (!active || signal.aborted) return;
+            if (!nearby && !query.name && !query.governorateId) {
+                centerVillages = items.filter(hasCoordinates);
+                centersFailed = false;
+            }
             renderPage(items);
             const pins = items.filter(hasCoordinates);
             map.draw(pins, Boolean(nearby || query.name || query.governorateId));
@@ -185,7 +254,13 @@ export function mountCatalog(container) {
             const village = await request(villagePath(item));
             if (!view.active()) return;
             renderDetails(view.body, village, governorates.get(village.governorateId), () => {
-                state.center = village;
+                state.nearbyOrigin = "village";
+                state.nearbyInputs.villageId = village.id;
+                if (!nearbyForm.elements.radiusKm.validity.valid) {
+                    state.nearbyInputs.radiusKm = "10";
+                    nearbyForm.elements.radiusKm.value = "10";
+                }
+                state.nearbyQuery = {villageId: village.id, radiusKm: state.nearbyInputs.radiusKm};
                 state.mode = "nearby";
                 state.page = 0;
                 closeDialog();
@@ -217,18 +292,25 @@ export function mountCatalog(container) {
         clearTimeout(delay);
         delay = setTimeout(() => { if (state.mode === "catalog") searchCatalog(event); }, 300);
     };
+    nearbyForm.oninput = () => Object.assign(state.nearbyInputs, fields(nearbyForm));
     nearbyForm.onsubmit = event => {
         event.preventDefault();
-        Object.assign(state, fields(nearbyForm), {page: 0});
-        load();
-    };
-    nearbyForm.querySelector("[data-manual]").onclick = () => {
-        state.center = null;
+        state.nearbyQuery = fields(nearbyForm);
+        Object.assign(state.nearbyInputs, state.nearbyQuery);
         state.page = 0;
-        setMode();
         load();
-        nearbyForm.elements.latitude.focus();
     };
+    retryCenters.onclick = loadCenterChoices;
+    nearbyForm.querySelectorAll("[data-origin]").forEach(button => {
+        button.onclick = () => {
+            if (state.nearbyOrigin === button.dataset.origin) return;
+            state.nearbyOrigin = button.dataset.origin;
+            state.nearbyQuery = null;
+            state.page = 0;
+            setMode();
+            load();
+        };
+    });
     container.querySelectorAll("[data-mode]").forEach(button => {
         button.onclick = () => {
             if (state.mode === button.dataset.mode) return;
@@ -242,9 +324,10 @@ export function mountCatalog(container) {
     container.querySelector("[data-suggest]").onclick = suggestVillage;
     setMode();
     load();
-    return () => { active = false; clearTimeout(delay); search?.abort(); map.dispose(); };
+    return () => { active = false; clearTimeout(delay); search?.abort(); centerRequest?.abort(); map.dispose(); };
 }
 
+/** Uses the local thumbnail or lazy-loads the credited archive photograph. */
 function directoryThumbnail(village) {
     const photograph = villagePhotograph(village);
     const source = photograph?.thumbnail ?? photograph?.src;
@@ -252,6 +335,7 @@ function directoryThumbnail(village) {
         <span class="village-icon"${source ? " hidden" : ""}>${icon("pin", 19)}</span>`;
 }
 
+/** Collects every result page so the map reflects the whole filtered set. */
 async function loadMatches(path, query, signal) {
     const items = new Map();
     let result;
@@ -264,6 +348,7 @@ async function loadMatches(path, query, signal) {
     return [...items.values()];
 }
 
+/** Fills the published village dialog and wires the nearby and correction actions. */
 function renderDetails(container, village, governorate, findNearby) {
     const facts = [
         [t("المحافظة", "Governorate"), localizedName(governorate)],
@@ -300,6 +385,7 @@ function renderDetails(container, village, governorate, findNearby) {
     container.querySelector("[data-correction]").onclick = () => suggestCorrection(village);
 }
 
+/** Renders the village photograph with a link to its source and available license. */
 function villageImage(village) {
     const photograph = villagePhotograph(village);
     if (!photograph) return "";
@@ -314,6 +400,7 @@ function villageImage(village) {
     </figure>`;
 }
 
+/** Shows the published profile categories that contain available records. */
 function renderHighlights(highlights) {
     const sections = [
         [t("المرافق والخدمات", "Facilities and services"), highlights?.publicFacilities],
@@ -332,6 +419,7 @@ function renderHighlights(highlights) {
         </section>`).join("");
 }
 
+/** Renders the supplied historical events in the order returned by the API. */
 function renderTimeline(events) {
     if (!events?.length) return empty(t("ما في أحداث منشورة لهالقرية.", "No historical events have been published for this village."));
     return `<ol class="timeline">${events.map(event => `<li><time>${year(event.startYear)}${event.endYear == null ? "" : " – " + year(event.endYear)}</time>

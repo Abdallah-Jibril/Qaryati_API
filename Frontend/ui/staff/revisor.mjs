@@ -1,7 +1,7 @@
 import {apiPath, request} from "../core/api.mjs";
 import {label, t} from "../core/i18n.mjs";
 import {badge, dialogView, e, empty, failure, loading, select, textarea} from "../core/ui.mjs";
-import {actionDialog, dashboardFeed, facts, recentActivity, shortcut, tableView, timeCell} from "./workspace-ui.mjs";
+import {actionDialog, dashboardFeed, facts, recentActivity, shortcut, stat, tableView, timeCell} from "./workspace-ui.mjs";
 import {showChanges} from "./editor.mjs";
 import {villageFields} from "../visitor/contributions.mjs";
 
@@ -9,8 +9,9 @@ const REVIEW = "/api/v1/revisor/review-requests";
 const CORRECTIONS = "/api/v1/revisor/visitor-correction-suggestions";
 const CITATIONS = "/api/v1/revisor/source-citations";
 
-export function revisorOverview(container) {
-    container.innerHTML = `<div class="workspace-links">
+/** Shows review shortcuts, the current review queue, and recent activity. */
+export async function revisorOverview(container) {
+    container.innerHTML = `<div class="stat-grid" data-metrics aria-live="polite">${loading()}</div><div class="workspace-links">
         ${shortcut("file", t("طلبات المراجعة", "Review queue"), t("افتح الطلبات المعيّنة واقرأ نسخة التعديلات المرسلة.", "Open your assigned requests and inspect their submitted changes."), "review")}
         ${shortcut("pin", t("تصحيحات الزوّار", "Visitor corrections"), t("قارن المعلومة الحالية مع اقتراح الزائر ومصدره.", "Compare the current value with the visitor proposal and source."), "corrections")}
         ${shortcut("check", t("تقييم المراجع", "Citation assessment"), t("راجع المراجع المرتبطة بطلبات التعديل.", "Assess citations attached to changes."), "citations")}
@@ -24,8 +25,22 @@ export function revisorOverview(container) {
             <span dir="auto">${e(t(item.villageArabicName, item.villageEnglishName))}</span></span>${timeCell(item.submittedAt)}</li>`,
     });
     recentActivity(container.querySelector("[data-activity]"));
+    const metrics = container.querySelector("[data-metrics]");
+    try {
+        const summary = await request("/api/v1/revisor/dashboard");
+        if (!metrics.isConnected) return;
+        metrics.innerHTML = [
+            stat("file", t("طلبات مراجعة معيّنة", "Assigned reviews"), summary.assignedReviewRequests, "review"),
+            stat("check", t("مصادر تنتظر التقييم", "Pending citation assessments"), summary.pendingCitationAssessments, "citations"),
+            stat("pin", t("تصحيحات تنتظر المراجعة", "Pending visitor corrections"), summary.pendingVisitorCorrections, "corrections"),
+            stat("bell", t("تعارضات مفتوحة", "Unresolved conflicts"), summary.unresolvedConflicts),
+        ].join("");
+    } catch (error) {
+        if (metrics.isConnected) metrics.innerHTML = failure(error);
+    }
 }
 
+/** Lists review requests assigned to the signed-in revisor. */
 export function reviewRequests(container) {
     tableView(container, {
         path: REVIEW,
@@ -38,6 +53,7 @@ export function reviewRequests(container) {
     });
 }
 
+/** Opens the submitted review snapshot and available decision actions. */
 async function openReview(item, refresh) {
     const path = apiPath(item._links?.self, REVIEW + "/" + encodeURIComponent(item.requestId));
     const view = dialogView(item.title || t("تفاصيل الطلب", "Request details"), loading(), true);
@@ -75,6 +91,7 @@ async function openReview(item, refresh) {
     }
 }
 
+/** Lists visitor correction proposals for reviewer assessment. */
 export function visitorCorrections(container) {
     const fields = new Map(villageFields());
     tableView(container, {
@@ -114,6 +131,7 @@ function openCorrection(item, refresh) {
     });
 }
 
+/** Lists the citations available to assess in the reviewer workspace. */
 export function citations(container) {
     tableView(container, {
         path: CITATIONS,
