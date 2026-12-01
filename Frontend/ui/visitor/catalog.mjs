@@ -12,7 +12,7 @@ const API_PAGE_SIZE = 100;
 const state = {
     name: "", governorateId: "", mode: "catalog", page: 0,
     nearbyOrigin: "village", nearbyInputs: {villageId: "", latitude: "", longitude: "", radiusKm: "10"},
-    nearbyQuery: null,
+    nearbyQuery: null, nearbyCenter: null,
 };
 
 /** Resolves the selected village's details link. */
@@ -199,9 +199,10 @@ export function mountCatalog(container) {
         search = new AbortController();
         const signal = search.signal;
         const nearby = state.mode === "nearby";
+        const center = nearby && state.nearbyOrigin === "village" ? state.nearbyCenter : null;
         pager.innerHTML = "";
         mapCount.textContent = "";
-        map.draw([]);
+        map.draw([], {center});
         if (nearby && !state.nearbyQuery) {
             list.innerHTML = empty(state.nearbyOrigin === "village"
                 ? t("اختر قرية وحدّد المسافة للبحث حولها.", "Choose a village and a radius to search around it.")
@@ -219,9 +220,9 @@ export function mountCatalog(container) {
             }
             renderPage(items);
             const pins = items.filter(hasCoordinates);
-            map.draw(pins, Boolean(nearby || query.name || query.governorateId));
+            map.draw(pins, {focus: Boolean(nearby || query.name || query.governorateId), center});
             mapCount.textContent = pins.length === items.length
-                ? `${number(pins.length)} ${t("على الخريطة", "on the map")}`
+                ? `${number(pins.length)} ${center ? t("قريبة", "nearby") : t("على الخريطة", "on the map")}`
                 : t(`${number(pins.length)} من ${number(items.length)} على الخريطة`, `${number(pins.length)} of ${number(items.length)} on the map`);
         } catch (error) {
             if (active && !signal.aborted) list.innerHTML = failure(error);
@@ -256,6 +257,7 @@ export function mountCatalog(container) {
             renderDetails(view.body, village, governorates.get(village.governorateId), () => {
                 state.nearbyOrigin = "village";
                 state.nearbyInputs.villageId = village.id;
+                state.nearbyCenter = village;
                 if (!nearbyForm.elements.radiusKm.validity.valid) {
                     state.nearbyInputs.radiusKm = "10";
                     nearbyForm.elements.radiusKm.value = "10";
@@ -293,6 +295,14 @@ export function mountCatalog(container) {
         delay = setTimeout(() => { if (state.mode === "catalog") searchCatalog(event); }, 300);
     };
     nearbyForm.oninput = () => Object.assign(state.nearbyInputs, fields(nearbyForm));
+    /** Previews a new center immediately and clears results from the previous center. */
+    villagePicker.onchange = () => {
+        state.nearbyInputs.villageId = villagePicker.value;
+        state.nearbyCenter = centerVillages?.find(village => village.id === villagePicker.value) ?? null;
+        state.nearbyQuery = null;
+        state.page = 0;
+        load();
+    };
     nearbyForm.onsubmit = event => {
         event.preventDefault();
         state.nearbyQuery = fields(nearbyForm);

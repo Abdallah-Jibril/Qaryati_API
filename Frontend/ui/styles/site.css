@@ -175,6 +175,9 @@ textarea { resize: vertical; }
 .map-unavailable { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--muted); }
 .village-marker span { display: grid; place-items: center; width: 24px; height: 24px; transform: rotate(-45deg); border-radius: 50% 50% 50% 6px; border: 2px solid #fff; background: #286442; box-shadow: 0 2px 6px #20332280; }
 .village-marker span::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+.search-center-marker span { width: 31px; height: 31px; background: #a4412b; box-shadow: 0 2px 8px #332018b0; }
+.leaflet-tooltip.search-center-label { border-color: #823621; background: #fff8e8; color: #63311e; font-weight: 800; }
+.leaflet-tooltip-top.search-center-label::before { border-top-color: #fff8e8; }
 .village-cluster { display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: #286442; color: #fff; font-size: .95rem; font-weight: 800; box-shadow: 0 2px 6px #20332280; }
 .map-village-choices { display: grid; gap: 6px; }
 .map-village-choices button { border: 1px solid #dfe7db; border-radius: 6px; padding: 4px 8px; background: #f4f7ef; color: #17412a; text-align: start; }

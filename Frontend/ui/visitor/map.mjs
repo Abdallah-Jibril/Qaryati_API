@@ -39,6 +39,7 @@ export function createMap(element, selectVillage) {
     const palestine = leaflet.latLngBounds(PALESTINE_BOUNDS);
     const map = leaflet.map(element, {zoomControl: false, scrollWheelZoom: true, minZoom: 7, maxZoom: 17,
         maxBounds: palestine.pad(.18), maxBoundsViscosity: 1, zoomSnap: ZOOM_STEP, zoomDelta: 1});
+    let focusBounds = null;
     const frame = (bounds = palestine) => {
         map.fitBounds(bounds, {padding: OVERVIEW_PADDING, maxZoom: 12, animate: false});
     };
@@ -53,7 +54,7 @@ export function createMap(element, selectVillage) {
         const scale = Math.min(size.x / extent.x, size.y / extent.y);
         const zoom = Math.floor(map.getScaleZoom(scale, 0) / ZOOM_STEP) * ZOOM_STEP;
         map.setMinZoom(Math.max(7, zoom));
-        if (atOverview) frame();
+        if (atOverview) frame(focusBounds || palestine);
     }
 
     updateOverviewZoom();
@@ -101,9 +102,22 @@ export function createMap(element, selectVillage) {
     });
 
     const markers = leaflet.layerGroup().addTo(map);
+    const searchCenter = leaflet.layerGroup().addTo(map);
     let villages = [];
-    let focusBounds = null;
     const position = village => [village.latitude, village.longitude];
+
+    /** Marks the chosen village separately from its nearby results. */
+    function drawSearchCenter(center) {
+        searchCenter.clearLayers();
+        if (!center) return;
+        const title = t("مركز البحث", "Search center") + " · " + localizedName(center);
+        const tooltip = document.createElement("span");
+        tooltip.textContent = title;
+        leaflet.marker(position(center), {title, zIndexOffset: 1000, icon: leaflet.divIcon({
+            className: "village-marker search-center-marker", html: "<span></span>", iconSize: [32, 36], iconAnchor: [16, 36],
+        })}).bindTooltip(tooltip, {permanent: true, direction: "top", offset: [0, -36], className: "search-center-label"})
+            .on("click", () => selectVillage(center)).addTo(searchCenter);
+    }
 
     function drawMarkers() {
         markers.clearLayers();
@@ -154,11 +168,14 @@ export function createMap(element, selectVillage) {
     const resizeObserver = new ResizeObserver(updateOverviewZoom);
     resizeObserver.observe(element);
     return {
-        draw(items, focus = false) {
-            villages = items.filter(hasCoordinates);
-            focusBounds = focus && villages.length ? leaflet.latLngBounds(villages.map(position)) : null;
+        draw(items, {focus = false, center = null} = {}) {
+            villages = items.filter(village => hasCoordinates(village) && village.id !== center?.id);
+            const points = focus ? villages.map(position) : [];
+            if (center) points.push(position(center));
+            focusBounds = points.length ? leaflet.latLngBounds(points) : null;
             frame(focusBounds || palestine);
             drawMarkers();
+            drawSearchCenter(center);
         },
         reset() { frame(focusBounds || palestine); },
         dispose() {
