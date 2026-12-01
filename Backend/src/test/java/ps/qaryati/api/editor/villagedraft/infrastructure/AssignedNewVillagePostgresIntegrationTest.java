@@ -72,9 +72,18 @@ class AssignedNewVillagePostgresIntegrationTest
         UUID village = UUID.randomUUID(), request = UUID.randomUUID(), source = UUID.randomUUID();
         jdbc.update("insert into villages(id,governorate_id,arabic_name,english_name,status) "
                         + "values (?,?,? ,?,'DRAFT')", village, governorate, "Draft Arabic", "Draft English");
-        jdbc.update("insert into village_content_requests(id,village_id,created_by_staff_id,assigned_editor_id,type,status,title) "
-                        + "values (?,?,?,?,'NEW_VILLAGE','DRAFT','Assigned village')",
-                request, village, other, owner);
+        UUID suggestion = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO visitor_suggestions(id, governorate_id, type, status, source_type, source_value,
+                    suggested_arabic_name, suggested_english_name, reviewed_at, visitor_details, wikidata_evidence)
+                VALUES (?, ?, 'NEW_VILLAGE', 'ACCEPTED', 'BOOK', 'Original source',
+                    'Suggested Arabic', 'Suggested English', CURRENT_TIMESTAMP,
+                    '{"historicalOverview":"Visitor history"}'::jsonb,
+                    '{"entityId":"Q2915285","elevationMeters":720,"retrievedAt":"2026-11-30T10:00:00Z"}'::jsonb)
+                """, suggestion, governorate);
+        jdbc.update("insert into village_content_requests(id,village_id,created_by_staff_id,assigned_editor_id,type,status,title,origin_suggestion_id) "
+                        + "values (?,?,?,?,'NEW_VILLAGE','DRAFT','Assigned village',?)",
+                request, village, other, owner, suggestion);
         jdbc.update("insert into sources(id,type,title,authority_type) values (?,'BOOK','Evidence','UNKNOWN')", source);
         assertEquals(1, queries.list(owner, new VillageDraftSearchRequest(null, 0, 20)).content().stream()
                 .filter(item -> request.equals(item.requestId())).count());
@@ -109,11 +118,38 @@ class AssignedNewVillagePostgresIntegrationTest
         String path = "/api/v1/editor/new-village-assignments/" + request;
         mvc.perform(get(path).with(editor)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.suggestionEvidence.suggestionId").value(suggestion.toString()))
+                .andExpect(jsonPath("$.suggestionEvidence.sourceValue").value("Original source"))
+                .andExpect(jsonPath("$.suggestionEvidence.visitorDetails.historicalOverview").value("Visitor history"))
+                .andExpect(jsonPath("$.suggestionEvidence.wikidataEvidence.entityId").value("Q2915285"))
+                .andExpect(jsonPath("$.suggestionEvidence.wikidataEvidence.retrievedAt").value("2026-11-30T10:00:00Z"))
                 .andExpect(jsonPath("$._links.update.method").value("PATCH"));
+        jdbc.update("update visitor_suggestions set wikidata_evidence=null where id=?", suggestion);
+        mvc.perform(get(path).with(editor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestionEvidence.visitorDetails.historicalOverview").value("Visitor history"))
+                .andExpect(jsonPath("$.suggestionEvidence.wikidataEvidence").doesNotExist());
+        jdbc.update("update visitor_suggestions set visitor_details=null, wikidata_evidence='{" +
+                "\"entityId\":\"Q2915285\"}'::jsonb where id=?", suggestion);
+        mvc.perform(get(path).with(editor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestionEvidence.visitorDetails").doesNotExist())
+                .andExpect(jsonPath("$.suggestionEvidence.wikidataEvidence.entityId").value("Q2915285"));
+        jdbc.update("update visitor_suggestions set wikidata_evidence=null where id=?", suggestion);
+        mvc.perform(get(path).with(editor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestionEvidence.suggestionId").value(suggestion.toString()))
+                .andExpect(jsonPath("$.suggestionEvidence.visitorDetails").doesNotExist());
         mvc.perform(get(path).with(otherEditor)).andExpect(status().isNotFound());
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/editor/new-village-assignments/" + UUID.randomUUID()).with(editor))
+                .andExpect(status().isNotFound());
+        var admin = jwt().jwt(token -> token.subject(other.toString()).claim("role", "ADMIN"))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        mvc.perform(get(path).with(admin)).andExpect(status().isForbidden());
+        jdbc.update("update village_content_requests set origin_suggestion_id=null where id=?", request);
+        mvc.perform(get(path).with(editor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestionEvidence").doesNotExist());
         mvc.perform(get("/api/v1/editor/new-village-assignments").with(editor))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].requestId").value(request.toString()));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].requestId").value(request.toString()))
+                .andExpect(jsonPath("$.content[0].suggestionEvidence").doesNotExist());
         mvc.perform(patch(path).with(editor).contentType("application/json")
                         .content("{\"expectedVersion\":1,\"changes\":[]}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
