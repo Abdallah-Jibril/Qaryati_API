@@ -112,7 +112,7 @@ With a packaged JAR, run `java -Dqaryati.frontend.open-browser=true -jar <jar-fi
 
 Connect this repository in Render and create a Blueprint from the branch containing [render.yaml](render.yaml). Set the PostgreSQL connection credentials and password setup key in the service environment. The public HTTPS URL is available after the catalog health check passes.
 
-Render redeploys after a push or merge to the linked branch. The team integrates features on `develop`. Once the release PR merges `develop` into `main`, set the existing web service's Blueprint `branch` to `main` and sync the Blueprint before removing the demo branch. Keep the same service to retain its public URL and database connection.
+The public web service tracks `develop` and Render builds and deploys each pushed commit or merged pull request on that branch. Keep the same web service to retain its public URL and database connection if the team later switches deploys to `main`.
 
 Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to use Neon with a dedicated application role. Set `SPRING_FLYWAY_ENABLED=false` for a runtime that connects to an already migrated database using a role without schema ownership. Published catalog changes are visible to visitors once they are committed to the shared database.
 

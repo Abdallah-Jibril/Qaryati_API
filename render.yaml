@@ -4,6 +4,7 @@ services:
     runtime: docker
     region: frankfurt
     plan: free
+    branch: develop
     dockerfilePath: ./Dockerfile
     autoDeployTrigger: commit
     healthCheckPath: /api/v1/geography/governorates
