@@ -173,7 +173,7 @@ class VillageQueryServiceTest {
 
         UUID villageId = village.getId();
         var profile = new VillageHighlights(List.of(), List.of(), List.of(),
-                List.of(new VillageHighlights.Item("مدرسة", "Village School", "SCHOOL", "Public school")));
+                List.of(new VillageHighlights.Item("مدرسة", "Village School", "SCHOOL", "Public school")), List.of());
 
         when(revisions.findPublishedVillageRevision(villageId))
                 .thenReturn(Optional.of(new PublishedVillageRevision(villageId, "current village revision")));

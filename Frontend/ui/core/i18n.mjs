@@ -65,6 +65,8 @@ const labels = {
     DOCUMENT: ["وثيقة", "Document"], OTHER: ["أخرى", "Other"],
     VILLAGE_COUNCIL: ["مجلس قروي", "Village council"], MUNICIPALITY: ["بلدية", "Municipality"],
     JOINT_COUNCIL: ["مجلس مشترك", "Joint council"],
+    CENSUS: ["تعداد", "Census"], OFFICIAL_ESTIMATE: ["تقدير رسمي", "Official estimate"],
+    RESEARCH_ESTIMATE: ["تقدير بحثي", "Research estimate"],
     SCHOOL: ["مدرسة", "School"], KINDERGARTEN: ["روضة", "Kindergarten"],
     CLINIC: ["عيادة", "Clinic"], HOSPITAL: ["مستشفى", "Hospital"],
     MOSQUE: ["مسجد", "Mosque"], CHURCH: ["كنيسة", "Church"], COMMUNITY_CENTER: ["مركز مجتمعي", "Community center"],

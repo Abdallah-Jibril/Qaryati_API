@@ -32,7 +32,8 @@ export function mountCatalog(container) {
                 <div class="hero-content">
                     <p class="hero-label">${icon("map", 19)} ${t("دليل القرى الفلسطينية", "Palestinian Village Atlas")}</p>
                     <h1 id="hero-title">${t("اكتشف قرى فلسطين", "Discover the villages of Palestine")}</h1>
-                    <p>${t("ابحث بالاسم أو المحافظة، واستكشف تاريخ كل قرية وموقعها على الخريطة.", "Search by name or governorate and explore each village’s history and location on the map.")}</p>
+                    <p class="hero-intro">${t("تصفّح القرى على الخريطة، واقرأ عن تاريخها وتراثها وحياة أهلها.", "Explore the map and discover the history, heritage, and everyday life of Palestinian villages.")}</p>
+                    <button type="button" class="btn hero-link" data-open-directory>${icon("map", 18)}${t("تصفّح القرى", "Browse villages")}${icon("chevron", 16)}</button>
                 </div>
             </section>
             <section class="explorer" aria-label="${t("استكشف القرى", "Explore villages")}">
@@ -50,9 +51,9 @@ export function mountCatalog(container) {
                         <label class="search-control">${icon("search", 19)}
                             <input name="name" type="search" aria-label="${t("اسم القرية", "Village name")}" placeholder="${t("ابحث عن قرية…", "Search for a village…")}" value="${e(state.name)}" maxlength="100">
                         </label>
-                        <label class="sr-only" for="governorate-filter">${t("المحافظة", "Governorate")}</label>
+                        <label class="sr-only" for="governorate-filter">${t("المنطقة", "Area")}</label>
                         <div class="select-control">
-                            <select name="governorateId" id="governorate-filter"><option value="">${t("كل المحافظات", "All governorates")}</option></select>
+                            <select name="governorateId" id="governorate-filter"><option value="">${t("كل المناطق", "All areas")}</option></select>
                             ${icon("chevron", 17)}
                         </div>
                     </form>
@@ -98,6 +99,10 @@ export function mountCatalog(container) {
             </footer>
         </div>`;
 
+    container.querySelector("[data-open-directory]").onclick = () => {
+        container.querySelector(".explorer").scrollIntoView({block: "start"});
+        container.querySelector('input[name="name"]').focus({preventScroll: true});
+    };
     const list = container.querySelector("#village-list");
     list.addEventListener("error", event => {
         const image = event.target;
@@ -127,7 +132,7 @@ export function mountCatalog(container) {
     request("/api/v1/geography/governorates").then(items => {
         if (!active) return;
         governorates = new Map(items.map(item => [item.id, item]));
-        governorate.innerHTML = options([["", t("كل المحافظات", "All governorates")],
+        governorate.innerHTML = options([["", t("كل المناطق", "All areas")],
             ...items.map(item => [item.id, localizedName(item)])], state.governorateId);
         renderPlaceNames();
         if (centerVillages) renderCenterChoices();
@@ -237,7 +242,8 @@ export function mountCatalog(container) {
                 ${directoryThumbnail(item)}
                 <span class="village-name"><strong>${e(localizedName(item))}</strong>
                     <span data-governorate="${e(item.governorateId)}"></span></span>
-                ${item.distanceKm == null ? "" : `<span class="distance">${number(item.distanceKm, 2)} ${t("كم", "km")}</span>`}
+                ${item.distanceKm == null ? `<span class="village-row-arrow">${icon("chevron", 17)}</span>`
+                    : `<span class="distance">${number(item.distanceKm, 2)} ${t("كم", "km")}</span>`}
             </button>`).join("") : empty(t("ما لقينا قرى حسب البحث الحالي.", "No villages match this search."));
         list.scrollTop = 0;
         renderPlaceNames();
@@ -361,7 +367,7 @@ async function loadMatches(path, query, signal) {
 /** Fills the published village dialog and wires the nearby and correction actions. */
 function renderDetails(container, village, governorate, findNearby) {
     const facts = [
-        [t("المحافظة", "Governorate"), localizedName(governorate)],
+        [t("المنطقة", "Area"), localizedName(governorate)],
         [t("الارتفاع", "Elevation"), village.elevationMeters == null ? null : `${number(village.elevationMeters, 2)} ${t("متر", "m")}`],
         [t("المساحة", "Land area"), village.landAreaDunams == null ? null : `${number(village.landAreaDunams, 2)} ${t("دونم", "dunams")}`],
         [t("الهيئة المحلية", "Local authority"), village.localAuthorityName],
@@ -374,6 +380,7 @@ function renderDetails(container, village, governorate, findNearby) {
         <p class="village-other-name" dir="auto">${e(t(village.englishName, village.arabicName))}</p>
         <dl class="facts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd dir="auto">${e(value)}</dd></div>`).join("")}</dl>
         ${paragraphs.map(([name, value]) => `<section class="detail-section"><h3>${name}</h3><p dir="auto">${e(value)}</p></section>`).join("")}
+        ${renderPopulation(village.highlights?.populationHistory)}
         ${renderHighlights(village.highlights)}
         <section class="detail-section"><h3>${icon("clock", 19)}${t("الخط الزمني", "Timeline")}</h3><div data-timeline>${loading()}</div></section>
         <div class="action-row">
@@ -385,7 +392,7 @@ function renderDetails(container, village, governorate, findNearby) {
         const showImageUnavailable = () => {
             image.hidden = true;
             image.closest("figure").querySelector("figcaption strong").textContent =
-                t("شوف الصورة من المصدر", "View photograph at the source");
+                t("اعرضها من المصدر", "View at the source");
         };
         image.addEventListener("error", showImageUnavailable, {once: true});
         if (image.complete && !image.naturalWidth) showImageUnavailable();
@@ -399,13 +406,16 @@ function renderDetails(container, village, governorate, findNearby) {
 function villageImage(village) {
     const photograph = villagePhotograph(village);
     if (!photograph) return "";
-    const caption = t("صورة للقرية", "Village photograph");
-    return `<figure class="village-photo">
+    const caption = photograph.archive
+        ? t("خريطة أرشيفية من الأربعينيات", "Archival map from the 1940s")
+        : t("صورة للقرية", "Village photograph");
+    return `<figure class="village-photo${photograph.archive ? " village-archive" : ""}">
         <img src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}" decoding="async" referrerpolicy="no-referrer">
         <figcaption><strong>${caption}</strong><span>
             <a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>
             ${photograph.license ? ` · <a href="${e(photograph.license)}" target="_blank" rel="noopener noreferrer">${e(photograph.licenseName)}</a>` : ""}
             ${photograph.thumbnail ? " · " + t("مضغوطة للعرض", "Resized for display") : ""}
+            ${photograph.historicalPhotograph ? ` · <a href="${e(photograph.historicalPhotograph)}" target="_blank" rel="noopener noreferrer">${t("صورة جوية من 1940", "1940 aerial photograph")}</a>` : ""}
         </span></figcaption>
     </figure>`;
 }
@@ -413,20 +423,32 @@ function villageImage(village) {
 /** Shows the published profile categories that contain available records. */
 function renderHighlights(highlights) {
     const sections = [
-        [t("المرافق والخدمات", "Facilities and services"), highlights?.publicFacilities],
-        [t("المعالم", "Landmarks"), highlights?.landmarks],
-        [t("التراث والأكلات والحرف", "Heritage, food and crafts"), highlights?.heritageItems],
-        [t("الزراعة والأنشطة الاقتصادية", "Agriculture and local economy"), highlights?.economicActivities],
+        ["grid", t("المرافق والخدمات", "Facilities and services"), highlights?.publicFacilities],
+        ["pin", t("المعالم", "Landmarks"), highlights?.landmarks],
+        ["file", t("التراث والأكلات والحرف", "Heritage, food and crafts"), highlights?.heritageItems],
+        ["tree", t("الزراعة والأنشطة الاقتصادية", "Agriculture and local economy"), highlights?.economicActivities],
     ];
-    return sections.filter(([, items]) => items?.length).map(([heading, items]) => `
+    return sections.filter(([, , items]) => items?.length).map(([symbol, heading, items]) => `
         <section class="detail-section">
-            <h3>${heading}</h3>
+            <h3>${icon(symbol, 19)}${heading}</h3>
             <ul class="profile-items">${items.map(item => `<li>
                 <strong dir="auto">${e(localizedName(item))}</strong>
                 <span class="profile-item-type">${e(label(item.type))}</span>
                 ${item.description ? `<p dir="auto">${e(item.description)}</p>` : ""}
             </li>`).join("")}</ul>
         </section>`).join("");
+}
+
+/** Displays population figures with their recorded years and statistical categories. */
+function renderPopulation(records) {
+    if (!records?.length) return "";
+    return `<section class="detail-section">
+        <h3>${icon("people", 19)}${t("السكان", "Population")}</h3>
+        <ul class="population-history">${records.map(record => `<li>
+            <strong>${number(record.population)}</strong>
+            <span><time>${year(record.referenceYear)}</time> · ${e(label(record.recordType))}</span>
+        </li>`).join("")}</ul>
+    </section>`;
 }
 
 /** Renders the supplied historical events in the order returned by the API. */

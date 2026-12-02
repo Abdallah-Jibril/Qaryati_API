@@ -25,7 +25,7 @@ Qaryati combines a public village atlas with an editorial workspace. The website
 
 | Feature | What you can do |
 | --- | --- |
-| **Bilingual village atlas** | Explore published villages through a map and directory in Arabic or English. Profiles bring together photographs, history, landmarks, public facilities, traditional food and crafts, and local activities when those records are available. |
+| **Bilingual village atlas** | Explore published villages through a map and directory in Arabic or English. Profiles bring together village photographs or archival material, dated population figures, history, landmarks, public facilities, traditional food and crafts, and local activities when records are available. |
 | **Smart name search** | Search in Arabic or English. The catalog normalizes spelling and punctuation, searches recorded alternative names, and ranks exact, partial, and close spelling matches. |
 | **Nearby villages** | Find published villages within a radius of a selected village or a pair of map coordinates. Results are ordered by straight-line distance. |
 | **Historical timeline** | Explore published events in chronological order alongside each village profile. |
@@ -39,7 +39,7 @@ The website supports right-to-left Arabic, left-to-right English, and light and 
 
 | Role | Responsibilities |
 | --- | --- |
-| **Visitor** | Browse published villages, filter by governorate, view profiles and timelines, search nearby, and submit a village suggestion or correction without a staff account. |
+| **Visitor** | Browse published villages, filter by area, view profiles and timelines, search nearby, and submit a village suggestion or correction without a staff account. |
 | **Administrator** | Manage staff accounts, roles, account status, and unlocks. Review new-village proposals, assign accepted proposals to editors, manage alerts, and archive or restore villages. |
 | **Editor** | Work on assigned villages or draft amendments for published villages, add proposed changes and evidence, and submit drafts for review. |
 | **Reviewer** (`REVISOR`) | Inspect assigned review requests, assess citations, review visitor corrections, and record approval or rejection decisions. |
@@ -174,7 +174,7 @@ For a browser smoke check, open a published village, switch between Arabic and E
 
 - The atlas uses [Leaflet](https://leafletjs.com/), label-free [EOxCloudless imagery](https://maps.eox.at/), and [Natural Earth map-unit boundaries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-details/) for the West Bank and Gaza Strip.
 - Register new photographs by village ID in [the photo catalog](Frontend/ui/visitor/village-photos.mjs). Store licensed local images in [the media directory](Frontend/ui/assets/media) as WebP files with a content hash in the filename. Provide a small thumbnail for the directory and a larger image for the profile. The browser can cache each version for a year, and replacing an image produces a new filename.
-- Village profiles link to the original photograph source and any listed license. The directory loads archive photographs on demand as visitors approach their rows.
+- Village profiles link to the source and license of the photographs or archival material they display. Their population records distinguish census counts from estimates, and historical sites can be listed under their historical district. The directory loads archive photographs on demand as visitors approach their rows.
 
 ## License
 

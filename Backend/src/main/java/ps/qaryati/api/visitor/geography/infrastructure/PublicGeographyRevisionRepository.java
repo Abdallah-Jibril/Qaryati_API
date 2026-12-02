@@ -14,6 +14,7 @@ import ps.qaryati.api.visitor.geography.village.domain.EconomicActivity;
 import ps.qaryati.api.visitor.geography.village.domain.HeritageItem;
 import ps.qaryati.api.visitor.geography.village.domain.HistoricalEvent;
 import ps.qaryati.api.visitor.geography.village.domain.Landmark;
+import ps.qaryati.api.visitor.geography.village.domain.PopulationRecord;
 import ps.qaryati.api.visitor.geography.village.domain.PublicFacility;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 import ps.qaryati.api.visitor.geography.village.infrastructure.VillageRepository;
@@ -81,13 +82,20 @@ public class PublicGeographyRevisionRepository
         String revision = entityManager.createQuery(row.query()).getSingleResultOrNull();
         return Optional.ofNullable(revision).map(value -> new PublishedVillageRevision(villageId, String.join(":",
                 value, highlightRevision(Landmark.class, villageId), highlightRevision(HeritageItem.class, villageId),
-                highlightRevision(EconomicActivity.class, villageId), highlightRevision(PublicFacility.class, villageId))));
+                highlightRevision(EconomicActivity.class, villageId), highlightRevision(PublicFacility.class, villageId),
+                villageChildRevision(PopulationRecord.class, villageId, ID, "populationValue", "referenceYear", "recordType"))));
     }
 
     /** Fingerprints the public entries of one profile section in a stable order. */
     private String highlightRevision(Class<?> entity, UUID villageId)
     {
-        var rows = revisionsOf(entity, ID, ARABIC_NAME, ENGLISH_NAME, "type", "description");
+        return villageChildRevision(entity, villageId, ID, ARABIC_NAME, ENGLISH_NAME, "type", "description");
+    }
+
+    /** Fingerprints the requested fields of records attached to one village. */
+    private String villageChildRevision(Class<?> entity, UUID villageId, String... fields)
+    {
+        var rows = revisionsOf(entity, fields);
         rows.query().where(rows.equalTo("villageId", villageId)).orderBy(rows.ascending(ID));
         return String.join(",", entityManager.createQuery(rows.query()).getResultList());
     }
