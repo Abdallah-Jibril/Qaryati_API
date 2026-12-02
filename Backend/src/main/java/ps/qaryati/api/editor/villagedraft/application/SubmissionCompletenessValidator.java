@@ -34,6 +34,7 @@ public class SubmissionCompletenessValidator
     private final SourceRepository sources;
     private final ObjectMapper json;
 
+    /** Checks that the proposal has usable changes and sources before a review cycle can open. */
     public void validate(UUID villageId, List<ContentChange> changes, List<SourceCitation> citations)
     {
         List<FieldViolation> errors = new ArrayList<>();
@@ -49,6 +50,7 @@ public class SubmissionCompletenessValidator
         if (!errors.isEmpty()) throw DraftException.invalid(errors);
     }
 
+    /** Collects the referenced source IDs that still exist in the catalog. */
     private Set<UUID> existingSources(List<SourceCitation> citations)
     {
         Set<UUID> sourceIds = new HashSet<>();
@@ -58,6 +60,7 @@ public class SubmissionCompletenessValidator
         return existing;
     }
 
+    /** Checks a change's supporting citations, applied state, and proposed target values. */
     private void validateChange(UUID villageId, ContentChange change, String path, List<SourceCitation> citations,
                                 Set<UUID> existingSources, Map<String, ObjectNode> effective, List<FieldViolation> errors)
     {
@@ -79,6 +82,7 @@ public class SubmissionCompletenessValidator
         validateCitations(change, path, citations, existingSources, errors);
     }
 
+    /** Parses the stored value and reports malformed JSON against the change. */
     private JsonNode proposedValue(ContentChange change, String path, List<FieldViolation> errors)
     {
         try { return json.readTree(change.getNewValue()); }
@@ -89,6 +93,7 @@ public class SubmissionCompletenessValidator
         }
     }
 
+    /** Checks the required fields and coordinate pair for a proposed child record. */
     private void validateAdd(ContentChange change, JsonNode proposed, String path, List<FieldViolation> errors)
     {
         if (change.getTargetType() == TargetType.VILLAGE || !proposed.isObject())
@@ -108,6 +113,7 @@ public class SubmissionCompletenessValidator
             ContentChangeValidator.error(errors, path + ".targetId", "ADD target already exists.");
     }
 
+    /** Validates the proposed field and checks the effective child record after the edit. */
     private void validateUpdate(UUID villageId, ContentChange change, JsonNode proposed, String path,
                                 Map<String, ObjectNode> effective, List<FieldViolation> errors)
     {
@@ -125,6 +131,7 @@ public class SubmissionCompletenessValidator
         { ContentChangeValidator.error(errors, path + ".targetId", "Target does not belong to this village."); }
     }
 
+    /** Reports citations whose referenced sources no longer exist. */
     private static void validateCitations(ContentChange change, String path, List<SourceCitation> citations,
                                           Set<UUID> existingSources, List<FieldViolation> errors)
     {
@@ -133,9 +140,11 @@ public class SubmissionCompletenessValidator
                 ContentChangeValidator.error(errors, path + ".citations", "Source not found.");
     }
 
+    /** Treats absent, null, and blank text values as missing. */
     private static boolean missing(JsonNode value)
     { return value == null || value.isNull() || (value.isTextual() && value.asText().isBlank()); }
 
+    /** Reports an incomplete coordinate pair on the effective record. */
     private static void coordinates(ObjectNode object, String path, List<FieldViolation> errors)
     {
         if (missing(object.get("latitude")) != missing(object.get("longitude")))

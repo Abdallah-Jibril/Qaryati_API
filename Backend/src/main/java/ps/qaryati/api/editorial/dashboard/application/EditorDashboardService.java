@@ -7,12 +7,14 @@ import ps.qaryati.api.editorial.dashboard.infrastructure.EditorDashboardReposito
 
 import java.util.UUID;
 
+/** Loads dashboard totals for the specified editor. */
 @Service
 @RequiredArgsConstructor
 public class EditorDashboardService
 {
     private final EditorDashboardRepository repository;
 
+    /** Reads the editor's counters in a read-only transaction. */
     @Transactional(readOnly = true)
     public EditorDashboardRepository.Counts summary(UUID editorId)
     {

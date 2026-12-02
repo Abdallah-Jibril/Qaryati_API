@@ -11,6 +11,7 @@ const ASSIGNMENTS = EDITOR + "/new-village-assignments";
 const SOURCES = "/api/v1/reference/sources";
 const numericFields = new Set(["elevationMeters", "landAreaDunams", "latitude", "longitude"]);
 
+/** Shows the editor's workload counters and links to the relevant queues. */
 export async function editorOverview(container) {
     container.innerHTML = loading();
     try {
@@ -19,8 +20,8 @@ export async function editorOverview(container) {
         container.innerHTML = `<div class="stat-grid">
             ${stat("file", t("مسوداتي", "My drafts"), summary.drafts, "drafts")}
             ${stat("map", t("قرى جديدة معيّنة", "New village assignments"), summary.newVillageAssignments, "assignments")}
-            <div class="stat"><span class="section-icon">${icon("clock")}</span><strong>${number(summary.pendingSubmissions)}</strong><span>${t("طلبات قيد المراجعة", "Submissions in review")}</span></div>
-            <div class="stat"><span class="section-icon">${icon("check")}</span><strong>${number(summary.approvedSubmissions)}</strong><span>${t("طلبات معتمدة", "Approved submissions")}</span></div>
+            ${stat("clock", t("طلبات قيد المراجعة", "Submissions in review"), summary.pendingSubmissions)}
+            ${stat("check", t("طلبات معتمدة", "Approved submissions"), summary.approvedSubmissions)}
         </div><div class="workspace-links">
             ${shortcut("file", t("كمّل مسوداتك", "Continue drafts"), t("افتح مسودة تعديل وكمّل المعلومات.", "Open an amendment draft and continue editing."), "drafts")}
             ${shortcut("map", t("القرى المعيّنة إليّ", "Assigned villages"), t("تابع القرى الجديدة اللي بتوثّقها.", "Track the new villages you are documenting."), "assignments")}
@@ -32,6 +33,7 @@ export async function editorOverview(container) {
     }
 }
 
+/** Opens either the editor's change drafts or assigned new-village drafts. */
 export function editorDrafts(container, assigned = false) {
     const base = assigned ? ASSIGNMENTS : DRAFTS;
     const table = tableView(container, {
@@ -78,6 +80,7 @@ function pickVillage(refresh) {
     search();
 }
 
+/** Loads an owned draft and shows the actions available for its current state. */
 async function openDraft(path, assigned, refresh) {
     const view = dialogView(t("تفاصيل المسودة", "Draft details"), loading(), true);
     try {
@@ -120,6 +123,7 @@ async function openDraft(path, assigned, refresh) {
     }
 }
 
+/** Renders proposed changes with their citations and optional remove controls. */
 export function showChanges(changes, allowRemove = false) {
     if (!changes?.length) return empty(t("ما في تعديلات مسجّلة.", "No changes have been recorded."));
     const labels = new Map(villageFields());
@@ -174,6 +178,7 @@ async function editDraft(draft, assigned, refresh) {
     }
 }
 
+/** Loads eligible revisors and submits the draft version to the selected reviewer. */
 async function submitDraft(draft, path, refresh) {
     const submit = dialogView(t("أرسل المسودة للمراجعة", "Submit draft for review"), loading());
     try {

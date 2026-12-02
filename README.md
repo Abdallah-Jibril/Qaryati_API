@@ -25,7 +25,7 @@ Qaryati combines a public village atlas with an editorial workspace. The website
 
 | Feature | What you can do |
 | --- | --- |
-| **Bilingual village atlas** | Explore published villages through a map and directory in Arabic or English. Profiles bring together photographs, history, landmarks, public facilities, traditional food and crafts, and local activities when those records are available. |
+| **Bilingual village atlas** | Explore published villages through a map and directory in Arabic or English. Profiles bring together village photographs or archival material, dated population figures, history, landmarks, public facilities, traditional food and crafts, and local activities when records are available. |
 | **Smart name search** | Search in Arabic or English. The catalog normalizes spelling and punctuation, searches recorded alternative names, and ranks exact, partial, and close spelling matches. |
 | **Nearby villages** | Find published villages within a radius of a selected village or a pair of map coordinates. Results are ordered by straight-line distance. |
 | **Historical timeline** | Explore published events in chronological order alongside each village profile. |
@@ -39,7 +39,7 @@ The website supports right-to-left Arabic, left-to-right English, and light and 
 
 | Role | Responsibilities |
 | --- | --- |
-| **Visitor** | Browse published villages, filter by governorate, view profiles and timelines, search nearby, and submit a village suggestion or correction without a staff account. |
+| **Visitor** | Browse published villages, filter by area, view profiles and timelines, search nearby, and submit a village suggestion or correction without a staff account. |
 | **Administrator** | Manage staff accounts, roles, account status, and unlocks. Review new-village proposals, assign accepted proposals to editors, manage alerts, and archive or restore villages. |
 | **Editor** | Work on assigned villages or draft amendments for published villages, add proposed changes and evidence, and submit drafts for review. |
 | **Reviewer** (`REVISOR`) | Inspect assigned review requests, assess citations, review visitor corrections, and record approval or rejection decisions. |
@@ -108,6 +108,16 @@ Use [http://localhost:8081/](http://localhost:8081/) to browse the website. In A
 
 With a packaged JAR, run `java -Dqaryati.frontend.open-browser=true -jar <jar-file>` to opt in to automatic browser opening.
 
+## Deploy the public demo
+
+Connect this repository in Render and create a Blueprint from the branch containing [render.yaml](render.yaml). Set the PostgreSQL connection credentials and password setup key in the service environment. The public HTTPS URL is available after the catalog health check passes.
+
+The public web service tracks `develop` and Render builds and deploys each pushed commit or merged pull request on that branch. Keep the same web service to retain its public URL and database connection if the team later switches deploys to `main`.
+
+Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to use Neon with a dedicated application role. Set `SPRING_FLYWAY_ENABLED=false` for a runtime that connects to an already migrated database using a role without schema ownership. Published catalog changes are visible to visitors once they are committed to the shared database.
+
+Instances sharing the password setup queue use the same `PASSWORD_SETUP_ENCRYPTION_KEY`. Set `QARYATI_PASSWORD_EMAIL_WORKER_ENABLED=false` on the free Render service and run the worker on an instance with SMTP access to deliver setup and reset emails.
+
 ## API at a glance
 
 | Request | Purpose |
@@ -130,7 +140,9 @@ Invoke-RestMethod 'http://localhost:8081/api/v1/geography/villages?name=Battir&p
 Invoke-RestMethod 'http://localhost:8081/api/v1/geography/villages/nearby?latitude=31.73&longitude=35.14&radiusKm=10'
 ```
 
-For a nearby search by village, use `villageId` and `radiusKm` as query parameters. Latitude and longitude are used together for coordinate-based searches. Staff requests use a Bearer token from login, and the server checks the account's role. Responses include HATEOAS links where applicable, including navigation from a village to its timeline and nearby search.
+On the website, open **Nearby**, choose a published village or enter latitude and longitude, then set the radius in kilometres. The village profile also offers a shortcut that uses that village as the search center. For direct API calls, send `villageId` or both `latitude` and `longitude` along with `radiusKm`.
+
+Staff requests use a Bearer token from login, and the server checks the account's role. Responses include HATEOAS links where applicable, including navigation from a village to its timeline and nearby search.
 
 ## Project structure
 
@@ -164,7 +176,8 @@ For a browser smoke check, open a published village, switch between Arabic and E
 
 - The atlas uses [Leaflet](https://leafletjs.com/), label-free [EOxCloudless imagery](https://maps.eox.at/), and [Natural Earth map-unit boundaries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-details/) for the West Bank and Gaza Strip.
 - Register new photographs by village ID in [the photo catalog](Frontend/ui/visitor/village-photos.mjs). Store licensed local images in [the media directory](Frontend/ui/assets/media) as WebP files with a content hash in the filename. Provide a small thumbnail for the directory and a larger image for the profile. The browser can cache each version for a year, and replacing an image produces a new filename.
-- Village profiles link to the original photograph source and any listed license. Photographs hosted by external archives load when visitors open the corresponding profile.
+- Village profiles link to the source and license of the photographs or archival material they display. Their population records distinguish census counts from estimates, and historical sites can be listed under their historical district. The directory loads archive photographs on demand as visitors approach their rows.
+- When publishing a new village, add a verified, credited photograph to the [village photo catalog](Frontend/ui/visitor/village-photos.mjs). Use the village ID when available, and include both catalog names for independently seeded environments. For images licensed for reuse, provide a compressed WebP and a smaller directory thumbnail. Deploy the photo catalog with the site.
 
 ## License
 

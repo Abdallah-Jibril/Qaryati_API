@@ -46,6 +46,7 @@ public class VillageTargetReader
         return village;
     }
 
+    /** Locks and reloads the village before confirming that the assigned target can be edited. */
     public Village requireAssignedDraftVillage(UUID id)
     {
         Village village = villages.findById(id).orElseThrow(DraftException::notFound);
@@ -56,6 +57,7 @@ public class VillageTargetReader
         return village;
     }
 
+    /** Requires a draft-status village when reading an assigned new-village request. */
     public void requireAssignedDraftVillageForRead(UUID id)
     {
         Village village = villages.findById(id).orElseThrow(DraftException::notFound);

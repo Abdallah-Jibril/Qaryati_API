@@ -1,6 +1,8 @@
 import {localizedName, number, t} from "../core/i18n.mjs";
 
 const PALESTINE_BOUNDS = [[31.19, 34.19], [32.56, 35.57]];
+const OVERVIEW_PADDING = [34, 28];
+const ZOOM_STEP = .25;
 const IMAGERY = "https://a.tiles.maps.eox.at";
 const SENTINEL_LAYER = "s2cloudless-2025_3857";
 const TILE_URL = IMAGERY + "/wmts/1.0.0/" + SENTINEL_LAYER + "/default/g/{z}/{y}/{x}.jpg";
@@ -19,12 +21,13 @@ const REGIONS = [
     [[31.53, 35.10], "الخليل", "Hebron"],
 ];
 
+/** Checks that a village has a finite latitude and longitude before it is plotted. */
 export function hasCoordinates(village) {
     return village?.latitude != null && village.longitude != null
         && Number.isFinite(Number(village.latitude)) && Number.isFinite(Number(village.longitude));
 }
 
-/** Opens close to Palestine and displays pins for the complete matching set. */
+/** Keeps navigation around Palestine and displays pins for the complete matching set. */
 export function createMap(element, selectVillage) {
     const leaflet = window.L;
     if (!leaflet) {
@@ -33,14 +36,30 @@ export function createMap(element, selectVillage) {
         return {draw() {}, reset() {}, dispose() {}};
     }
 
+    const palestine = leaflet.latLngBounds(PALESTINE_BOUNDS);
     const map = leaflet.map(element, {zoomControl: false, scrollWheelZoom: true, minZoom: 7, maxZoom: 17,
-        zoomSnap: .25, zoomDelta: 1});
-    const frame = (bounds = PALESTINE_BOUNDS, maxZoom = 12) => {
-        map.invalidateSize({pan: false});
-        map.fitBounds(bounds, {padding: [34, 28], maxZoom, animate: false});
+        maxBounds: palestine.pad(.18), maxBoundsViscosity: 1, zoomSnap: ZOOM_STEP, zoomDelta: 1});
+    let focusBounds = null;
+    const frame = (bounds = palestine) => {
+        map.fitBounds(bounds, {padding: OVERVIEW_PADDING, maxZoom: 12, animate: false});
     };
+
+    /** Recalculates the widest allowed view from the available map dimensions. */
+    function updateOverviewZoom() {
+        const atOverview = map.getZoom() === map.getMinZoom();
+        map.invalidateSize({pan: false});
+        const size = map.getSize().subtract(leaflet.point(OVERVIEW_PADDING).multiplyBy(2));
+        if (size.x <= 0 || size.y <= 0) return;
+        const extent = map.project(palestine.getSouthEast(), 0).subtract(map.project(palestine.getNorthWest(), 0));
+        const scale = Math.min(size.x / extent.x, size.y / extent.y);
+        const zoom = Math.floor(map.getScaleZoom(scale, 0) / ZOOM_STEP) * ZOOM_STEP;
+        map.setMinZoom(Math.max(7, zoom));
+        if (atOverview) frame(focusBounds || palestine);
+    }
+
+    updateOverviewZoom();
     frame();
-    leaflet.tileLayer(TILE_URL, {maxZoom: 17, maxNativeZoom: 14, attribution: IMAGERY_CREDIT}).addTo(map);
+    leaflet.tileLayer(TILE_URL, {maxZoom: 17, maxNativeZoom: 14, noWrap: true, attribution: IMAGERY_CREDIT}).addTo(map);
     leaflet.control.zoom({position: "topright", zoomInTitle: t("تكبير", "Zoom in"),
         zoomOutTitle: t("تصغير", "Zoom out")}).addTo(map);
     leaflet.control.scale({imperial: false, position: "bottomleft"}).addTo(map);
@@ -83,9 +102,22 @@ export function createMap(element, selectVillage) {
     });
 
     const markers = leaflet.layerGroup().addTo(map);
+    const searchCenter = leaflet.layerGroup().addTo(map);
     let villages = [];
-    let focusBounds = null;
     const position = village => [village.latitude, village.longitude];
+
+    /** Marks the chosen village separately from its nearby results. */
+    function drawSearchCenter(center) {
+        searchCenter.clearLayers();
+        if (!center) return;
+        const title = t("مركز البحث", "Search center") + " · " + localizedName(center);
+        const tooltip = document.createElement("span");
+        tooltip.textContent = title;
+        leaflet.marker(position(center), {title, zIndexOffset: 1000, icon: leaflet.divIcon({
+            className: "village-marker search-center-marker", html: "<span></span>", iconSize: [32, 36], iconAnchor: [16, 36],
+        })}).bindTooltip(tooltip, {permanent: true, direction: "top", offset: [0, -36], className: "search-center-label"})
+            .on("click", () => selectVillage(center)).addTo(searchCenter);
+    }
 
     function drawMarkers() {
         markers.clearLayers();
@@ -133,16 +165,19 @@ export function createMap(element, selectVillage) {
     }
 
     map.on("zoomend", drawMarkers);
-    const resizeObserver = new ResizeObserver(() => map.invalidateSize({pan: false}));
+    const resizeObserver = new ResizeObserver(updateOverviewZoom);
     resizeObserver.observe(element);
     return {
-        draw(items, focus = false) {
-            villages = items.filter(hasCoordinates);
-            focusBounds = focus && villages.length ? leaflet.latLngBounds(villages.map(position)) : null;
-            frame(focusBounds || PALESTINE_BOUNDS);
+        draw(items, {focus = false, center = null} = {}) {
+            villages = items.filter(village => hasCoordinates(village) && village.id !== center?.id);
+            const points = focus ? villages.map(position) : [];
+            if (center) points.push(position(center));
+            focusBounds = points.length ? leaflet.latLngBounds(points) : null;
+            frame(focusBounds || palestine);
             drawMarkers();
+            drawSearchCenter(center);
         },
-        reset() { frame(focusBounds || PALESTINE_BOUNDS); },
+        reset() { frame(focusBounds || palestine); },
         dispose() {
             boundaries.abort();
             resizeObserver.disconnect();

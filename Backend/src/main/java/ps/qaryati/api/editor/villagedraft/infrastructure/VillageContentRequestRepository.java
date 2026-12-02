@@ -130,6 +130,7 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
             """)
     int claimVersion(@Param("id") UUID id, @Param("owner") UUID owner, @Param("version") long version);
 
+    /** Advances an owned draft at the expected version to pending review and increments its cycle number. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update VillageContentRequest r

@@ -20,6 +20,7 @@ import ps.qaryati.api.visitor.geography.village.domain.EconomicActivity;
 import ps.qaryati.api.visitor.geography.village.domain.HeritageItem;
 import ps.qaryati.api.visitor.geography.village.domain.HistoricalEvent;
 import ps.qaryati.api.visitor.geography.village.domain.Landmark;
+import ps.qaryati.api.visitor.geography.village.domain.PopulationRecord;
 import ps.qaryati.api.visitor.geography.village.domain.PublicFacility;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 import ps.qaryati.api.visitor.geography.village.infrastructure.VillageRepository;
@@ -155,6 +156,42 @@ class PublicGeographyCachePostgresTest extends PostgresIntegrationTest
 
             update(school, ENGLISH_NAME, "Primary school");
             mvc.perform(get(DETAILS, village.getId())).andExpect(jsonPath(schoolPath).value("Primary school"));
+        }
+        finally
+        {
+            delete(List.of(village));
+        }
+    }
+
+    @Test
+    void refreshesPublishedPopulationFiguresAfterARecordChanges() throws Exception
+    {
+        String figures = "$.highlights.populationHistory";
+        Village village = publishedVillage(governorateId(), "Village population test", "قرية اختبار السكان");
+        persist(List.of(village));
+        try
+        {
+            mvc.perform(get(DETAILS, village.getId())).andExpect(status().isOk())
+                    .andExpect(jsonPath(figures).isEmpty());
+
+            PopulationRecord figure = BeanUtils.instantiateClass(PopulationRecord.class);
+            ReflectionTestUtils.setField(figure, "villageId", village.getId());
+            ReflectionTestUtils.setField(figure, "populationValue", 5300L);
+            ReflectionTestUtils.setField(figure, "referenceYear", 2026);
+            ReflectionTestUtils.setField(figure, "recordType", "OFFICIAL_ESTIMATE");
+            ReflectionTestUtils.setField(figure, "notes", "Internal source notes");
+            persist(List.of(figure));
+
+            String first = figures + "[0]";
+            mvc.perform(get(DETAILS, village.getId()))
+                    .andExpect(jsonPath(first + ".population").value(5300))
+                    .andExpect(jsonPath(first + ".referenceYear").value(2026))
+                    .andExpect(jsonPath(first + ".recordType").value("OFFICIAL_ESTIMATE"))
+                    .andExpect(jsonPath(first + ".notes").doesNotExist());
+
+            update(figure, "populationValue", 5400L);
+            mvc.perform(get(DETAILS, village.getId()))
+                    .andExpect(jsonPath(first + ".population").value(5400));
         }
         finally
         {

@@ -125,7 +125,7 @@ class VillageMapperTest {
                 village, "localAuthorityType", "MUNICIPALITY"
         );
 
-        var highlights = new VillageHighlights(List.of(), List.of(), List.of(), List.of());
+        var highlights = new VillageHighlights(List.of(), List.of(), List.of(), List.of(), List.of());
         VillageDetailsResponse response =
                 VillageMapper.toDetails(village, highlights);
 

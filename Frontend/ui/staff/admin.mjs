@@ -11,6 +11,7 @@ const STAFF_ROLES = ["ADMIN", "EDITOR", "REVISOR"];
 const ACCOUNT_STATES = ["ACTIVE", "SUSPENDED", "DISABLED"];
 const ALERT_STATES = ["OPEN", "UNDER_REVIEW", "CLOSED"];
 
+/** Loads administrative counts and shortcuts into the dashboard. */
 export async function adminOverview(container) {
     container.innerHTML = `<div class="stat-grid" data-metrics aria-live="polite">${loading()}</div>
         <div class="workspace-links">
@@ -28,20 +29,22 @@ export async function adminOverview(container) {
     });
     recentActivity(container.querySelector("[data-activity]"));
 
-    const [summary, villages, staff] = await Promise.allSettled([
-        request("/api/v1/admin/dashboard"),
-        request(VILLAGES, {query: {size: 1}}),
-        request(USERS, {query: {status: "ACTIVE", size: 1}}),
-    ]);
-    if (!container.isConnected) return;
-    container.querySelector("[data-metrics]").innerHTML = [
-        stat("pin", t("اقتراحات تنتظر المراجعة", "Pending village suggestions"), summary.value?.pendingNewVillageSuggestions, "suggestions"),
-        stat("bell", t("تنبيهات مفتوحة", "Open alerts"), summary.value?.openSystemAlerts, "alerts"),
-        stat("map", t("قرى منشورة", "Published villages"), villages.value?.totalElements, "villages"),
-        stat("people", t("موظفون نشطون", "Active staff"), staff.value?.totalElements, "users"),
-    ].join("");
+    const metrics = container.querySelector("[data-metrics]");
+    try {
+        const summary = await request("/api/v1/admin/dashboard");
+        if (!metrics.isConnected) return;
+        metrics.innerHTML = [
+            stat("pin", t("اقتراحات تنتظر المراجعة", "Pending village suggestions"), summary.pendingNewVillageSuggestions, "suggestions"),
+            stat("bell", t("تنبيهات مفتوحة", "Open alerts"), summary.openSystemAlerts, "alerts"),
+            stat("map", t("قرى منشورة", "Published villages"), summary.publishedVillages, "villages"),
+            stat("people", t("موظفون نشطون", "Active staff"), summary.activeStaff, "users"),
+        ].join("");
+    } catch (error) {
+        if (metrics.isConnected) metrics.innerHTML = failure(error);
+    }
 }
 
+/** Lists new-village proposals and opens the administrative review actions. */
 export function adminSuggestions(container) {
     tableView(container, {
         path: SUGGESTIONS,
@@ -61,6 +64,7 @@ function suggestionName(suggestion) {
         suggestion.suggestedEnglishName || suggestion.suggestedArabicName);
 }
 
+/** Formats visitor-supplied attributes or external evidence for inspection. */
 function metadata(item) {
     return facts([
         [t("أصل التسمية", "Name origin"), item.nameOrigin],
@@ -74,6 +78,7 @@ function metadata(item) {
     ]);
 }
 
+/** Presents the original proposal and optional evidence alongside reject and assign actions. */
 function openSuggestion(item, refresh) {
     const view = dialogView(suggestionName(item), `${badge(item.status)}
         ${facts([[t("المصدر", "Source"), item.sourceValue], [t("وصف الموقع", "Location"), item.locationDescription],
@@ -118,6 +123,7 @@ function openSuggestion(item, refresh) {
     };
 }
 
+/** Lists staff with identity filters and account-management actions. */
 export function adminUsers(container) {
     const view = tableView(container, {
         path: USERS,
@@ -169,7 +175,7 @@ function staffProfile(user) {
     const initials = user.fullName.trim().split(/\s+/u).slice(0, 2)
         .map(name => Array.from(name)[0]).join("").toLocaleUpperCase();
     const actions = [
-        ["profile", "edit", t("عدّل المعلومات", "Edit profile"), t("الاسم والبريد الإلكتروني", "Name and email address")],
+        ["profile", "edit", t("عدّل المعلومات", "Edit profile"), t("الاسم والبريد الإلكتروني", "Name and email")],
         ["role", "shield", t("غيّر الدور", "Change role"), t("صلاحيات الموظف", "Staff permissions")],
         ["status", "check", t("غيّر الحالة", "Change status"), t("حالة الحساب", "Account status")],
     ];
@@ -200,6 +206,7 @@ function staffProfile(user) {
     </div>`;
 }
 
+/** Lists system alerts and opens their status actions. */
 export function adminAlerts(container) {
     tableView(container, {
         path: ALERTS,
@@ -240,6 +247,7 @@ function openAlert(alert, refresh) {
     });
 }
 
+/** Shows villages and their available archive or restore actions. */
 export function adminVillages(container) {
     const view = tableView(container, {
         path: VILLAGES,
@@ -254,11 +262,15 @@ export function adminVillages(container) {
 
 function changeVillageStatus(id, status, refresh) {
     const archive = status === "ARCHIVED";
+    const title = archive ? t("أرشف القرية", "Archive village") : t("استعد القرية", "Restore village");
+    const reasonHint = archive ? t("اكتب سبب أرشفة القرية…", "Enter the reason for archiving this village…")
+        : t("اكتب سبب استعادة القرية…", "Enter the reason for restoring this village…");
     actionDialog({
-        title: archive ? t("أرشف القرية", "Archive village") : t("استعد القرية", "Restore village"),
+        title,
         fieldsHtml: (id ? facts([[t("معرّف القرية", "Village ID"), id]]) : input(t("معرّف القرية", "Village ID"), "id", 'required dir="ltr"')) +
             (archive ? "" : select(t("الحالة قبل الأرشفة", "Status before archiving"), "status", ["PUBLISHED", "DRAFT"], "PUBLISHED", true)) +
-            textarea(t("سبب التعديل", "Reason for the change"), "reason", 'required maxlength="500" rows="3"'),
+            textarea(t("سبب التعديل", "Reason for the change"), "reason", `required maxlength="500" rows="3" placeholder="${e(reasonHint)}"`),
+        submit: title,
         danger: archive, refresh,
         perform: body => request("/api/v1/admin/villages/" + encodeURIComponent(id || body.id) + "/administrative-status",
             {method: "PATCH", body: {status: status || body.status, reason: body.reason}}),

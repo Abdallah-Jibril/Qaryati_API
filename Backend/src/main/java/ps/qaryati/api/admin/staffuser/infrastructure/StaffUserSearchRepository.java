@@ -2,6 +2,7 @@ package ps.qaryati.api.admin.staffuser.infrastructure;
 
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.repository.Repository;
+import ps.qaryati.api.security.authentication.domain.AccountStatus;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
 
 import java.util.Optional;
@@ -12,6 +13,9 @@ public interface StaffUserSearchRepository
         extends Repository<StaffUser, UUID>,
         JpaSpecificationExecutor<StaffUser>
 {
+    /** Counts staff accounts with the given administrative status. */
+    long countByAccountStatus(AccountStatus accountStatus);
+
     /**
      * Finds the staff user search by its unique ID.
      *

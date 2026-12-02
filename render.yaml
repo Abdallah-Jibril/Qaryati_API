@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: qaryati-palestine
+    runtime: docker
+    region: frankfurt
+    plan: free
+    branch: develop
+    dockerfilePath: ./Dockerfile
+    autoDeployTrigger: commit
+    healthCheckPath: /api/v1/geography/governorates
+    domains:
+      - qaryatipalestine.com
+    envVars:
+      - key: PORT
+        value: "8081"
+      - key: PGHOST
+        fromDatabase:
+          name: qaryati-atlas-demo
+          property: host
+      - key: PGPORT
+        fromDatabase:
+          name: qaryati-atlas-demo
+          property: port
+      - key: PGDATABASE
+        fromDatabase:
+          name: qaryati-atlas-demo
+          property: database
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PASSWORD_SETUP_ENCRYPTION_KEY
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m -XX:ActiveProcessorCount=2"
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "1"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "4"
+
+databases:
+  - name: qaryati-atlas-demo
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: "18"
+    ipAllowList: []

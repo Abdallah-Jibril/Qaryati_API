@@ -26,17 +26,20 @@ const icons = {
     unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2M12 15v2"/>',
 };
 
+/** Returns the local SVG markup for a named interface icon. */
 export function icon(name, size = 20) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 }
 
+/** Escapes values interpolated into HTML text or quoted attributes. */
 export function e(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[char]);
 }
 
+/** Builds escaped select options and marks the current value. */
 export function options(items, selected) {
     return items.map(item => {
         const [value, text] = Array.isArray(item) ? item : [item, label(item)];
@@ -44,44 +47,54 @@ export function options(items, selected) {
     }).join("");
 }
 
+/** Builds a labeled select control from the supplied options. */
 export function select(text, name, items, selected, required = false) {
     return `<label>${text}<span class="select-control"><select name="${name}" ${required ? "required" : ""}>${options(items, selected)}</select>${icon("chevron", 17)}</span></label>`;
 }
 
+/** Builds a labeled input with trusted attribute markup from the view. */
 export function input(text, name, attributes = "") {
     return `<label>${text}<input name="${name}" ${attributes}></label>`;
 }
 
+/** Builds a labeled textarea with trusted attribute markup from the view. */
 export function textarea(text, name, attributes = "") {
     return `<label>${text}<textarea name="${name}" ${attributes}></textarea></label>`;
 }
 
+/** Reads successful form controls from the submitted form. */
 export function fields(form) {
     return Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, String(value).trim()]));
 }
 
+/** Drops empty form values so optional request fields can be omitted. */
 export function present(values) {
     return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "" && value != null));
 }
 
+/** Displays a localized status with its matching color treatment. */
 export function badge(value) {
     const colors = {ACTIVE: "green", ACCEPTED: "green", APPROVED: "green", PUBLISHED: "green", RESOLVED: "green",
         REJECTED: "red", SUSPENDED: "red", DISABLED: "red", SUBMITTED: "amber", OPEN: "amber", PENDING: "amber", IN_REVIEW: "amber"};
     return `<span class="badge ${colors[value] || ""}">${e(label(value))}</span>`;
 }
 
+/** Provides a status message while a view waits for data. */
 export function loading() {
     return `<div class="message" role="status"><span class="spinner"></span>${t("جاري التحميل", "Loading")}</div>`;
 }
 
+/** Renders the empty-state message for a list or dialog. */
 export function empty(text = t("ما في نتائج لهالفلاتر.", "No results match these filters.")) {
     return `<div class="message">${icon("file")}${e(text)}</div>`;
 }
 
+/** Renders a localized message for an unsuccessful request. */
 export function failure(error) {
     return `<div class="message error" role="alert">${e(errorMessage(error))}</div>`;
 }
 
+/** Renders pagination controls for the current result page. */
 export function rows(container, page, changePage) {
     const {totalPages = 0, totalElements = 0} = page;
     const index = page.page ?? page.number ?? 0;
@@ -111,12 +124,14 @@ export function dialogView(title, content, wide = false) {
     return {body: dialog.querySelector(".dialog-body"), active: () => dialog.open && dialogVersion === version};
 }
 
+/** Closes the active dialog and releases its content. */
 export function closeDialog() {
     dialogVersion++;
     if (dialog.open) dialog.close();
 }
 
 let noticeTimer;
+/** Displays a transient message through the site's live region. */
 export function notify(message) {
     const node = document.querySelector("#notice");
     node.textContent = message;
@@ -145,4 +160,5 @@ export function formAction(form, action) {
     });
 }
 
+/** Provides the alert container used to surface form validation errors. */
 export const formError = '<p class="form-error" data-error role="alert" hidden></p>';

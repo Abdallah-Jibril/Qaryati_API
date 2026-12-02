@@ -6,12 +6,14 @@ import org.springframework.stereotype.Repository;
 
 import java.util.UUID;
 
+/** Aggregates portfolio counters directly from requests assigned to the editor. */
 @Repository
 @RequiredArgsConstructor
 public class EditorDashboardRepository
 {
     private final JdbcTemplate jdbc;
 
+    /** Counts the editor's drafts, review states, and open new-village assignments in one query. */
     public Counts counts(UUID editorId)
     {
         return jdbc.queryForObject("""
@@ -28,6 +30,7 @@ public class EditorDashboardRepository
                 rs.getLong("rejected"), rs.getLong("approved")), editorId);
     }
 
+    /** Holds the dashboard counts for one editor. */
     public record Counts(long updateDrafts, long newVillageAssignments,
                          long pendingReview, long rejected, long approved) {}
 }

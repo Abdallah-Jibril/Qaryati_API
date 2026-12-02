@@ -5,6 +5,7 @@ import {dialogView, e, fields, formAction, formError, input, notify, icon, close
 const emailLabel = () => t("البريد الإلكتروني", "Email address");
 const email = (value = "") => input(emailLabel(), "email", `type="email" maxlength="100" required autocomplete="username" dir="ltr" value="${e(value)}"`);
 
+/** Prompts for staff credentials and opens the workspace after authentication. */
 export function showLogin(onLogin) {
     const view = dialogView(t("تسجيل دخول الموظفين", "Staff sign in"), `
         <div class="auth-intro"><span class="section-icon">${icon("login", 23)}</span>
@@ -19,12 +20,22 @@ export function showLogin(onLogin) {
         </form>`);
     view.body.querySelector("[data-reset]").onclick = () => showReset(onLogin, view.body.querySelector("[name=email]").value);
     formAction(view.body.querySelector("form"), async form => {
-        const session = await login(form.elements.email.value.trim(), form.elements.password.value);
-        closeDialog();
-        onLogin(session);
+        const button = form.querySelector('[type="submit"]');
+        const signInLabel = button.textContent;
+        button.textContent = t("جارٍ تسجيل الدخول…", "Signing in…");
+        form.setAttribute("aria-busy", "true");
+        try {
+            const session = await login(form.elements.email.value.trim(), form.elements.password.value);
+            closeDialog();
+            onLogin(session);
+        } finally {
+            button.textContent = signInLabel;
+            form.removeAttribute("aria-busy");
+        }
     });
 }
 
+/** Requests a password setup or recovery code for the supplied email address. */
 function showReset(onLogin, knownEmail) {
     const view = dialogView(t("استعادة كلمة المرور", "Reset your password"), `
         <form class="stack">
@@ -42,6 +53,7 @@ function showReset(onLogin, knownEmail) {
     });
 }
 
+/** Submits the email code and replacement password, then returns to sign-in. */
 function confirmReset(onLogin, knownEmail) {
     const view = dialogView(t("تعيين كلمة مرور جديدة", "Set a new password"), `
         <form class="stack">

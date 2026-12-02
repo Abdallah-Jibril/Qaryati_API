@@ -27,6 +27,7 @@ public class AssignedNewVillageController
     private final VillageSubmissionService submissions;
     private final AssignedNewVillageHypermediaAssembler hypermedia;
 
+    /** Pages the signed-in editor's open assignments for new villages. */
     @GetMapping
     public ResponseEntity<ObjectNode> list(@AuthenticationPrincipal Jwt jwt,
                                                           @Valid @ModelAttribute VillageDraftSearchRequest search)
@@ -35,6 +36,7 @@ public class AssignedNewVillageController
                 .body(hypermedia.page(queries.list(editor(jwt), search), search));
     }
 
+    /** Returns the specified assignment and its draft changes for the assigned editor. */
     @GetMapping("/{requestId}")
     public ResponseEntity<ObjectNode> get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId)
     {
@@ -42,6 +44,7 @@ public class AssignedNewVillageController
                 .body(hypermedia.draft(queries.getWithEvidence(editor(jwt), requestId)));
     }
 
+    /** Saves changes and citations on the assigned new-village draft. */
     @PatchMapping(value = "/{requestId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ObjectNode> save(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId,
             @Valid @RequestBody SaveVillageDraftRequest body, HttpServletRequest request)
@@ -51,6 +54,7 @@ public class AssignedNewVillageController
                         CorrelationIdFilter.getCorrelationId(request))));
     }
 
+    /** Submits the assigned draft and its supporting evidence to the selected revisor. */
     @PostMapping(value = "/{requestId}/submit", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<VillageSubmissionResponse> submit(@AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID requestId, @Valid @RequestBody SubmitVillageDraftRequest body,
@@ -61,6 +65,7 @@ public class AssignedNewVillageController
                 CorrelationIdFilter.getCorrelationId(request)));
     }
 
+    /** Checks the editor role and extracts a valid staff identifier from the token. */
     private static UUID editor(Jwt jwt)
     {
         if (jwt == null || !"EDITOR".equals(jwt.getClaimAsString("role")))

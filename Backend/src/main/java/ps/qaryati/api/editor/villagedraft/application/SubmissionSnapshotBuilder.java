@@ -9,12 +9,14 @@ import ps.qaryati.api.revisor.reviewrequest.domain.snapshot.*;
 import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 
+/** Builds the versioned content and source snapshots attached to a review cycle. */
 @Component
 @RequiredArgsConstructor
 public class SubmissionSnapshotBuilder
 {
     private final ObjectMapper json;
 
+    /** Captures the ordered draft operations and their old and proposed values. */
     public ContentSnapshot content(List<ContentChange> changes)
     {
         return ContentSnapshot.versionOne(changes.stream().map(change -> new ContentChangeSnapshot(
@@ -25,6 +27,7 @@ public class SubmissionSnapshotBuilder
                 change.getChangeReason(), change.getConflictKey())).toList());
     }
 
+    /** Captures citation data and the linked source details as they were at submission. */
     public SourceSnapshot sources(List<SourceCitation> citations, Collection<Source> sources)
     {
         Map<UUID, Source> byId = new HashMap<>();

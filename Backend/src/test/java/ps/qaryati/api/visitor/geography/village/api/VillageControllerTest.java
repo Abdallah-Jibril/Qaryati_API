@@ -115,7 +115,7 @@ class VillageControllerTest {
                 "Historical information",
                 "Beita Municipality",
                 "MUNICIPALITY",
-                new VillageHighlights(List.of(), List.of(), List.of(), List.of())
+                new VillageHighlights(List.of(), List.of(), List.of(), List.of(), List.of())
         );
     }
 

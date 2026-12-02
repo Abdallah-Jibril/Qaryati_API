@@ -21,6 +21,7 @@ import ps.qaryati.api.security.authentication.infrastructure.StaffUserRepository
 import java.time.Instant;
 import java.util.*;
 
+/** Submits editor drafts in one transaction with a review snapshot and an audit event. */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -44,12 +45,14 @@ public class VillageSubmissionService
     private final ReviewCycleRepository reviewCycles;
     private final CitationAssessmentHistoryRepository assessmentHistory;
 
+    /** Submits a draft that proposes changes to a published village. */
     public VillageSubmissionResponse submit(UUID editor, UUID draftId, long expectedVersion,
                                             UUID revisorId, String correlation)
     {
         return submit(editor, draftId, expectedVersion, revisorId, correlation, "UPDATE_VILLAGE", false);
     }
 
+    /** Submits an editor's assigned draft for a new village. */
     public VillageSubmissionResponse submitAssignedNewVillage(UUID editor, UUID draftId, long expectedVersion,
                                                                UUID revisorId, String correlation)
     {
@@ -77,6 +80,7 @@ public class VillageSubmissionService
                 request.getCurrentReviewCycle() + 1, submitted.version(), submitted.submittedAt());
     }
 
+    /** Checks ownership, draft version, completeness, and reviewer eligibility before freezing the review cycle. */
     private VillageSubmissionResponse submit(UUID editor, UUID draftId, long expectedVersion,
                                              UUID revisorId, String correlation, String type, boolean resubmission)
     {

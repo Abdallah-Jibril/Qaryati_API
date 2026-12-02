@@ -6,6 +6,7 @@ import {ALL, facts, tableView, timeCell} from "./workspace-ui.mjs";
 const PATH = "/api/v1/audit-logs";
 const EXPORT = PATH + "/export";
 
+/** Displays audit filters and export actions appropriate to the active staff role. */
 export function audit(container, role) {
     tableView(container, {
         path: PATH,
@@ -33,6 +34,7 @@ export function audit(container, role) {
     });
 }
 
+/** Downloads the filtered audit workbook returned by the API and releases the temporary URL. */
 async function download(button, path) {
     button.disabled = true;
     try {

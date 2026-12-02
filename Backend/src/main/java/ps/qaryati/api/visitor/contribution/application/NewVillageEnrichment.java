@@ -13,11 +13,13 @@ public class NewVillageEnrichment {
     private final GovernorateQueryService governorates;
     private final VillageEvidenceProvider provider;
 
+    /** Connects the local governorate catalog to the external evidence provider. */
     public NewVillageEnrichment(GovernorateQueryService governorates, VillageEvidenceProvider provider) {
         this.governorates = governorates;
         this.provider = provider;
     }
 
+    /** Looks up evidence using the official names of the request's governorate. */
     public Optional<WikidataEvidence> find(NewVillageSuggestionRequest request) {
         return governorates.listGovernorates().stream()
                 .filter(governorate -> governorate.id().equals(request.governorateId()))

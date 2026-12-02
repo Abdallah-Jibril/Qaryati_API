@@ -14,6 +14,7 @@ import ps.qaryati.api.shared.web.ApiLink;
 import java.util.List;
 import java.util.Map;
 
+/** Exposes the revisor choices available when an editor submits a draft. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(value = "/api/v1/editor/revisors", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -21,6 +22,7 @@ public class EligibleRevisorController
 {
     private final EligibleRevisorQueryService revisors;
 
+    /** Returns active, unlocked revisors with a link to the collection. */
     @GetMapping
     public ResponseEntity<EligibleRevisorsResponse> list()
     {
@@ -30,6 +32,7 @@ public class EligibleRevisorController
                 .body(new EligibleRevisorsResponse(revisors.list(), Map.of("self", new ApiLink(path, "GET"))));
     }
 
+    /** Contains the selectable reviewers and collection navigation. */
     public record EligibleRevisorsResponse(List<EligibleRevisorResponse> content,
                                            @com.fasterxml.jackson.annotation.JsonProperty("_links")
                                            Map<String, ApiLink> links) {}

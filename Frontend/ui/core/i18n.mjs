@@ -1,14 +1,17 @@
 const preferences = window.localStorage;
 
+/** Stores the language and theme preferences used when mounting the UI. */
 export const settings = {
     language: preferences.getItem("qaryati.language") === "en" ? "en" : "ar",
     theme: preferences.getItem("qaryati.theme") === "dark" ? "dark" : "light",
 };
 
+/** Selects the Arabic or English text for the active language. */
 export function t(ar, en) {
     return settings.language === "ar" ? ar : en;
 }
 
+/** Applies and persists the browser language, direction, and theme. */
 export function applySettings() {
     document.documentElement.lang = settings.language;
     document.documentElement.dir = t("rtl", "ltr");
@@ -20,11 +23,13 @@ export function applySettings() {
     preferences.setItem("qaryati.theme", settings.theme);
 }
 
+/** Selects an item's display name, falling back to the other language when needed. */
 export function localizedName(item) {
     if (!item) return "";
     return t(item.arabicName || item.englishName, item.englishName || item.arabicName) || "";
 }
 
+/** Formats numeric values using the site's current language. */
 export function number(value, digits = 0) {
     return value == null ? "—" : new Intl.NumberFormat(settings.language, {maximumFractionDigits: digits}).format(value);
 }
@@ -34,6 +39,7 @@ export function year(value) {
     return new Intl.NumberFormat(settings.language, {useGrouping: false}).format(value);
 }
 
+/** Formats a valid timestamp in the current language. */
 export function date(value) {
     if (!value) return "—";
     return new Intl.DateTimeFormat(settings.language, {dateStyle: "medium", timeStyle: "short"}).format(new Date(value));
@@ -59,6 +65,8 @@ const labels = {
     DOCUMENT: ["وثيقة", "Document"], OTHER: ["أخرى", "Other"],
     VILLAGE_COUNCIL: ["مجلس قروي", "Village council"], MUNICIPALITY: ["بلدية", "Municipality"],
     JOINT_COUNCIL: ["مجلس مشترك", "Joint council"],
+    CENSUS: ["تعداد", "Census"], OFFICIAL_ESTIMATE: ["تقدير رسمي", "Official estimate"],
+    RESEARCH_ESTIMATE: ["تقدير بحثي", "Research estimate"],
     SCHOOL: ["مدرسة", "School"], KINDERGARTEN: ["روضة", "Kindergarten"],
     CLINIC: ["عيادة", "Clinic"], HOSPITAL: ["مستشفى", "Hospital"],
     MOSQUE: ["مسجد", "Mosque"], CHURCH: ["كنيسة", "Church"], COMMUNITY_CENTER: ["مركز مجتمعي", "Community center"],
@@ -74,6 +82,7 @@ const labels = {
     SERVICES: ["خدمات", "Services"], TOURISM: ["سياحة", "Tourism"],
 };
 
+/** Converts a known API code to its localized display label. */
 export function label(value) {
     return labels[value] ? t(...labels[value]) : (value || "—");
 }

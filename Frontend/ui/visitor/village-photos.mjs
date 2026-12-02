@@ -21,8 +21,13 @@ const commonsPhotographs = [
         "wadi-fukin.c4c492ea4dc8.webp", "wadi-fukin-thumb.9605e9c39024.webp", "Wadi_Fukin.jpg", "Davidbena"],
 ];
 
-/** Panoramas served by their original public archives. */
+/** Village photographs served by their public archives. */
 const archivePhotographs = [
+    [null, "Al-Abbasiyya", "العباسية", {
+        src: "https://pal48.ps/images/articles/441/151728598755.webp",
+        source: "https://pal48.ps/ar/article/441/العباسية",
+        author: "Palestine Our Home", beforeNakba: true,
+    }],
     ["f28bf0c0-e044-4fb7-be41-cff9bc7146ba", "Al Walaja", "الولجة", {
         src: "https://upload.wikimedia.org/wikipedia/commons/f/fa/Al-Walaja.jpg",
         source: "https://commons.wikimedia.org/wiki/File:Al-Walaja.jpg",
@@ -48,9 +53,14 @@ const localPhotographs = commonsPhotographs.map(([id, english, arabic, filename,
     author, license: `https://creativecommons.org/${license}/`, licenseName,
 }]);
 for (const [id, english, arabic, photo] of [...localPhotographs, ...archivePhotographs]) {
-    creditById.set(id, photo);
+    if (id) creditById.set(id, photo);
     creditBySeedName.set(seedName(english, arabic), photo);
 }
+creditBySeedName.set(seedName("Kafr Rumman", "كفر رمان"), {
+    src: "/ui/assets/media/kafr-rumman.255baefcaa51.webp",
+    thumbnail: "/ui/assets/media/kafr-rumman-thumb.e06e06246888.webp",
+    author: "Qassam Bdeir",
+});
 
 /** Matches a photo by village ID, with a bilingual match for independently seeded development databases. */
 export function villagePhotograph(village) {

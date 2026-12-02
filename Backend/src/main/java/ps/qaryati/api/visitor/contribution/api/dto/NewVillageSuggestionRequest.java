@@ -26,6 +26,8 @@ import java.util.UUID;
  * @param latitude the latitude in decimal degrees
  * @param longitude the longitude in decimal degrees
  * @param explanation the explanation supplied to this operation
+ * @param details optional village attributes reported by the visitor
+ * @param wikidataId optional Wikidata item ID used to look up separate evidence
  */
 public record NewVillageSuggestionRequest(
 
@@ -68,6 +70,7 @@ public record NewVillageSuggestionRequest(
         @Pattern(regexp = "Q[1-9]\\d{0,11}") String wikidataId
 
 ) {
+    /** Creates a suggestion request using the original fields without optional enrichment. */
     public NewVillageSuggestionRequest(UUID governorateId, String suggestedArabicName, String suggestedEnglishName,
                                       SuggestionSourceType sourceType, String sourceValue, String sourceTitle,
                                       String locationDescription, BigDecimal latitude, BigDecimal longitude,

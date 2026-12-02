@@ -58,11 +58,13 @@ public class VisitorSuggestionCommandService {
         return persistNewVillage(request, correlationId, null);
     }
 
+    /** Saves the suggestion and its optional provider evidence with a submission audit event. */
     @Transactional
     public UUID submitNewVillage(NewVillageSuggestionRequest request, String correlationId, WikidataEvidence evidence) {
         return persistNewVillage(request, correlationId, evidence);
     }
 
+    /** Checks the governorate and persists the original visitor values beside the external evidence. */
     private UUID persistNewVillage(NewVillageSuggestionRequest request, String correlationId, WikidataEvidence evidence) {
         if (!governorateRepository.existsById(request.governorateId())) {
             throw new ResponseStatusException(

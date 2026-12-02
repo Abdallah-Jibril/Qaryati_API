@@ -2,6 +2,7 @@ package ps.qaryati.api.security.authentication.application;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
@@ -13,10 +14,11 @@ import ps.qaryati.api.security.authentication.infrastructure.PasswordSetupEmailS
 import java.time.Instant;
 import java.util.Optional;
 
-/** Claims password setup jobs and records delivery outcomes using the retry schedule. */
+/** Claims password setup jobs on an instance configured to deliver email. */
 @Service
 @EnableScheduling
 @ConditionalOnProperty(name = "PASSWORD_SETUP_ENCRYPTION_KEY")
+@ConditionalOnBooleanProperty(name = "qaryati.password-email.worker-enabled", matchIfMissing = true)
 public class PasswordSetupEmailWorker
 {
     private static final Logger LOGGER =

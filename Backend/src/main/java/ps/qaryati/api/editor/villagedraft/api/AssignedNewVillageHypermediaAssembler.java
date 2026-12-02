@@ -5,8 +5,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 import ps.qaryati.api.editor.villagedraft.api.dto.*;
-import ps.qaryati.api.shared.web.ApiLink;
 import ps.qaryati.api.editor.villagedraft.application.AssignedNewVillageQueryService.AssignedDraft;
+import ps.qaryati.api.shared.web.ApiLink;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -22,6 +22,7 @@ public class AssignedNewVillageHypermediaAssembler
     private static final String EDITOR_SEGMENT = "editor";
     private final ObjectMapper json;
 
+    /** Adds assignment links and exposes submission when the proposed changes have citations. */
     public ObjectNode draft(VillageDraftResponse draft)
     {
         ObjectNode result = json.valueToTree(draft);
@@ -38,6 +39,7 @@ public class AssignedNewVillageHypermediaAssembler
         return result;
     }
 
+    /** Adds resource links to the assignments and pagination links to the collection. */
     public ObjectNode page(VillageDraftPageResponse page, VillageDraftSearchRequest search)
     {
         ObjectNode result = json.valueToTree(page);
@@ -54,6 +56,7 @@ public class AssignedNewVillageHypermediaAssembler
         return result;
     }
 
+    /** Adds the original village suggestion evidence when it is available for the assignment. */
     public ObjectNode draft(AssignedDraft assignment)
     {
         ObjectNode result = draft(assignment.draft());
@@ -61,6 +64,7 @@ public class AssignedNewVillageHypermediaAssembler
         return result;
     }
 
+    /** Builds the links for reading and editing an individual assignment. */
     private ObjectNode resourceLinks(UUID requestId, String status)
     {
         ObjectNode links = json.createObjectNode();
@@ -74,20 +78,24 @@ public class AssignedNewVillageHypermediaAssembler
         return links;
     }
 
+    /** Stores a link with its relation and HTTP method. */
     private void link(ObjectNode links, String relation, String href, String method)
     { links.set(relation, json.valueToTree(new ApiLink(href, method))); }
 
+    /** Starts a relative URI builder at the application's servlet context. */
     private static UriComponentsBuilder contextPath()
     {
         String context = ServletUriComponentsBuilder.fromCurrentContextPath().build().getPath();
         return UriComponentsBuilder.fromPath(Objects.requireNonNullElse(context, ""));
     }
 
+    /** Returns the common base path for new-village assignment links. */
     private static UriComponentsBuilder path()
     {
         return contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "new-village-assignments");
     }
 
+    /** Builds a page link while retaining the village filter. */
     private static String pageUrl(int page, int size, VillageDraftSearchRequest search)
     {
         var uri = path().queryParam("page", page).queryParam("size", size);

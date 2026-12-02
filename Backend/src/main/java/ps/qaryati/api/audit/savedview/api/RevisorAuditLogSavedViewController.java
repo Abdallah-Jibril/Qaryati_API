@@ -30,12 +30,14 @@ public class RevisorAuditLogSavedViewController
 {
     private final AuditLogSavedViewService savedViews;
 
+    /** Lists the saved audit-log filters owned by the signed-in revisor. */
     @GetMapping
     public ResponseEntity<AuditLogSavedViewListResponse> list(@AuthenticationPrincipal Jwt jwt)
     {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(savedViews.list(owner(jwt)));
     }
 
+    /** Creates a named filter for the signed-in revisor and returns its location. */
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AuditLogSavedViewResponse> create(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SaveAuditLogViewRequest request)
@@ -45,6 +47,7 @@ public class RevisorAuditLogSavedViewController
                 .cacheControl(CacheControl.noStore()).body(saved);
     }
 
+    /** Replaces the filters and name of a view owned by the signed-in revisor. */
     @PutMapping(value = "/{viewId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AuditLogSavedViewResponse> update(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID viewId,
@@ -54,6 +57,7 @@ public class RevisorAuditLogSavedViewController
                 .body(savedViews.update(owner(jwt), viewId, request));
     }
 
+    /** Reads the revisor's staff identifier from the authenticated token. */
     private static UUID owner(Jwt jwt)
     {
         return UUID.fromString(jwt.getSubject());

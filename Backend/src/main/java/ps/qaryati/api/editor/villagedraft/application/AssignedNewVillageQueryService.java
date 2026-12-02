@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Reads assigned drafts within a consistent transaction and enforces editor ownership. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -29,6 +30,7 @@ public class AssignedNewVillageQueryService
     private final VillageTargetReader targets;
     private final AssignedVillageSuggestionEvidenceReader evidence;
 
+    /** Lists the editor's open new-village assignments with stable pagination. */
     public VillageDraftPageResponse list(UUID editor, VillageDraftSearchRequest search)
     {
         var page = assignments.findOpen(editor, search.villageId(), PageRequest.of(search.page(), search.size(),
@@ -37,6 +39,7 @@ public class AssignedNewVillageQueryService
                 page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
+    /** Loads the editor's assignment together with the draft changes and source citations. */
     public VillageDraftResponse get(UUID editor, UUID requestId)
     {
         return toDraft(requireAssignedDraft(editor, requestId));

@@ -13,6 +13,7 @@ const AUTHORITIES = () => [["OFFICIAL", t("رسمي", "Official")], ["ACADEMIC",
     ["COMMUNITY", t("مجتمعي", "Community")], ["PERSONAL", t("شخصي", "Personal")],
     ["UNKNOWN", t("غير محدّد", "Unknown")]];
 
+/** Mounts the source catalog with its filters and permitted maintenance actions. */
 export async function sources(container) {
     container.innerHTML = loading();
     try {
@@ -35,6 +36,7 @@ export async function sources(container) {
     }
 }
 
+/** Reads the selected source and opens its details. */
 async function openSource(item, refresh) {
     const view = dialogView(item.title, loading());
     try {
@@ -51,6 +53,7 @@ async function openSource(item, refresh) {
     }
 }
 
+/** Opens the form for creating or updating source metadata. */
 function editSource(source, refresh) {
     const value = source || {};
     actionDialog({
