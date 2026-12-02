@@ -347,7 +347,8 @@ export function mountCatalog(container) {
 function directoryThumbnail(village) {
     const photograph = villagePhotograph(village);
     const source = photograph?.thumbnail ?? photograph?.src;
-    return `${source ? `<img class="village-thumbnail" src="${e(source)}" width="54" height="40" alt="" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">` : ""}
+    const framing = photograph?.focusOnVillage ? " village-photo-focus" : "";
+    return `${source ? `<img class="village-thumbnail${framing}" src="${e(source)}" width="54" height="40" alt="" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">` : ""}
         <span class="village-icon"${source ? " hidden" : ""}>${icon("pin", 19)}</span>`;
 }
 
@@ -411,8 +412,9 @@ function villageImage(village) {
     const caption = photograph.beforeNakba
         ? t("العباسية قبل النكبة", "Al-Abbasiyya before the Nakba")
         : t("صورة للقرية", "Village photograph");
+    const framing = photograph.focusOnVillage ? ' class="village-photo-focus"' : "";
     return `<figure class="village-photo${photograph.beforeNakba ? " village-archive" : ""}">
-        <img src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}" decoding="async" referrerpolicy="no-referrer">
+        <img${framing} src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}" decoding="async" referrerpolicy="no-referrer">
         <figcaption><strong>${caption}</strong><span>
             ${photograph.source
                 ? `<a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>`

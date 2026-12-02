@@ -233,6 +233,11 @@ dialog::backdrop { background: #142920a8; backdrop-filter: blur(2px); }
 .profile-action small { color: var(--muted); font-size: .77rem; }
 .village-photo { margin: 0; overflow: hidden; border-radius: 15px; border: 1px solid var(--line); background: var(--surface-alt); }
 .village-photo img { display: block; width: 100%; height: clamp(156px, 33vh, 310px); object-fit: cover; object-position: 50% 57%; }
+.village-photo .village-photo-focus { height: auto; aspect-ratio: 2 / 1; max-height: 310px; }
+.village-photo img.village-photo-focus, .village-thumbnail.village-photo-focus {
+    object-position: center bottom;
+    object-view-box: inset(32% 0 0);
+}
 .village-photo.village-archive img { object-fit: contain; object-position: center; }
 .village-photo figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 12px; padding: 9px 13px; color: var(--muted); font-size: .8rem; }
 .village-photo figcaption a { color: var(--accent); }
