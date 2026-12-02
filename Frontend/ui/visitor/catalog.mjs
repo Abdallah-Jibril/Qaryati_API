@@ -375,20 +375,21 @@ function renderDetails(container, village, governorate, findNearby) {
     const paragraphs = [[t("الموقع", "Location"), village.locationDescription],
         [t("أصل التسمية", "Name origin"), village.nameOrigin],
         [t("لمحة تاريخية", "Historical overview"), village.historicalOverview]].filter(([, value]) => value);
+    const photograph = villagePhotograph(village);
     container.innerHTML = `
-        ${villageImage(village)}
+        ${villageImage(village, photograph)}
         <p class="village-other-name" dir="auto">${e(t(village.englishName, village.arabicName))}</p>
         <dl class="facts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd dir="auto">${e(value)}</dd></div>`).join("")}</dl>
         ${paragraphs.map(([name, value]) => `<section class="detail-section"><h3>${name}</h3><p dir="auto">${e(value)}</p></section>`).join("")}
         ${renderPopulation(village.highlights?.populationHistory)}
         ${renderHighlights(village.highlights)}
+        ${photograph?.landmark ? `<section class="detail-section">${villageImage(village, photograph.landmark, true)}</section>` : ""}
         <section class="detail-section"><h3>${icon("clock", 19)}${t("الخط الزمني", "Timeline")}</h3><div data-timeline>${loading()}</div></section>
         <div class="action-row">
             ${hasCoordinates(village) ? `<button class="btn primary" type="button" data-nearby>${icon("compass", 18)}${t("قرى قريبة", "Nearby villages")}</button>` : ""}
             <button class="btn secondary" type="button" data-correction>${t("اقترح تصحيحًا", "Suggest a correction")}</button>
         </div>`;
-    const image = container.querySelector(".village-photo img");
-    if (image) {
+    container.querySelectorAll(".village-photo img").forEach(image => {
         const showImageUnavailable = () => {
             image.hidden = true;
             const frame = image.closest("figure");
@@ -398,25 +399,25 @@ function renderDetails(container, village, governorate, findNearby) {
         };
         image.addEventListener("error", showImageUnavailable, {once: true});
         if (image.complete && !image.naturalWidth) showImageUnavailable();
-    }
+    });
     const nearby = container.querySelector("[data-nearby]");
     if (nearby) nearby.onclick = findNearby;
     container.querySelector("[data-correction]").onclick = () => suggestCorrection(village);
 }
 
 /** Renders the village photograph with a link to its source and available license. */
-function villageImage(village) {
-    const photograph = villagePhotograph(village);
+function villageImage(village, photograph, lazy = false) {
     if (!photograph) return "";
     const caption = photograph.caption ? t(...photograph.caption) : photograph.beforeNakba
         ? t("العباسية قبل النكبة", "Al-Abbasiyya before the Nakba")
         : t("صورة للقرية", "Village photograph");
+    const credit = photograph.archive ? t(...photograph.archive) : photograph.author;
     return `<figure class="village-photo${photograph.beforeNakba ? " village-archive" : ""}">
-        <img src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}" decoding="async" referrerpolicy="no-referrer">
+        <img src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}"${lazy ? ' loading="lazy"' : ""} decoding="async" referrerpolicy="no-referrer">
         <figcaption><strong>${caption}</strong><span>
             ${photograph.source
-                ? `<a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>`
-                : e(photograph.author)}
+                ? `<a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(credit)}</a>`
+                : e(credit)}
             ${photograph.license ? ` · <a href="${e(photograph.license)}" target="_blank" rel="noopener noreferrer">${e(photograph.licenseName)}</a>` : ""}
             ${photograph.thumbnail ? " · " + t("مضغوطة للعرض", "Resized for display") : ""}
         </span></figcaption>
