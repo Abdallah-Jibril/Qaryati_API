@@ -1,0 +1,407 @@
+{
+  "name": "Withdraw Pending Submission",
+  "method": "post",
+  "path": "/api/v1/editor/submissions/{submissionId}/withdraw",
+  "description": "Withdraw an undecided submission, returning it to DRAFT and recording the reason.",
+  "status": "designing",
+  "tags": [
+    "Editor"
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": {
+      "token": "{{editorAccessToken}}"
+    }
+  },
+  "parameters": {
+    "path": [
+      {
+        "name": "submissionId",
+        "type": "string",
+        "required": true,
+        "enable": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "11111111-1111-4111-8111-111111111111",
+        "id": "submissionId#0"
+      }
+    ]
+  },
+  "responses": [
+    {
+      "name": "Withdrawn",
+      "code": "200",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "submissionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewCycleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "withdrawnAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "properties": {
+              "draft": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PATCH"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              },
+              "review": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PATCH"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              }
+            },
+            "required": [
+              "draft",
+              "review"
+            ]
+          }
+        },
+        "required": [
+          "submissionId",
+          "status",
+          "version",
+          "reviewCycleId",
+          "withdrawnAt",
+          "_links"
+        ]
+      }
+    },
+    {
+      "name": "Invalid request",
+      "code": "400",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      }
+    },
+    {
+      "name": "Unauthenticated",
+      "code": "401",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      }
+    },
+    {
+      "name": "Wrong role",
+      "code": "403",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      }
+    },
+    {
+      "name": "Missing or unowned",
+      "code": "404",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      }
+    },
+    {
+      "name": "Lifecycle conflict",
+      "code": "409",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      }
+    }
+  ],
+  "requestBody": {
+    "type": "application/json",
+    "required": true,
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+        "maxLength": 2000,
+        "pattern": ".*\\S.*"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "reason",
+        "expectedVersion"
+      ]
+    },
+    "data": "{\"reason\":\"Incorrect source\",\"expectedVersion\":4}"
+  },
+  "mockScript": {
+    "enable": true,
+    "value": "if ($$.mockResponse.code < 400) { const id = $$.mockRequest.getParam('submissionId'); const v = Number($$.mockRequest.getParam('expectedVersion')); const assigned = $$.mockRequest.getParam('mockType') === 'NEW_VILLAGE'; const draft = assigned?'/api/v1/editor/new-village-assignments/'+id:'/api/v1/editor/drafts/'+id; $$.mockResponse.setBody({submissionId:id,status:'DRAFT',version:Number.isSafeInteger(v)&&v>=0?v+1:5,reviewCycleId:'22222222-2222-4222-8222-222222222222',withdrawnAt:'2026-12-01T10:00:00Z',_links:{draft:{href:draft,method:'GET'},review:{href:'/api/v1/editor/submissions/'+id+'/review',method:'GET'}}}); }"
+  }
+}

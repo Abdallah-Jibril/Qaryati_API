@@ -39,6 +39,9 @@ public class ReviewCycle extends BaseEntity
     @Column(name = "decided_at")
     private Instant decidedAt;
 
+    @Column(name = "snapshot_hash", updatable = false)
+    private String snapshotHash;
+
     /**
      * Records approval on the cycle without changing any submitted snapshot fields.
      *

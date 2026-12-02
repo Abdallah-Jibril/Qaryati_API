@@ -24,8 +24,8 @@ public class AssignedNewVillageHypermediaAssembler
     public ObjectNode draft(VillageDraftResponse draft)
     {
         ObjectNode result = json.valueToTree(draft);
-        ObjectNode links = resourceLinks(draft.requestId());
-        if (!draft.changes().isEmpty()
+        ObjectNode links = resourceLinks(draft.requestId(), draft.status());
+        if ("DRAFT".equals(draft.status()) && !draft.changes().isEmpty()
                 && draft.changes().stream().allMatch(change -> !change.citations().isEmpty()))
         {
             link(links, "submit", path().path("/{id}/submit")
@@ -42,7 +42,8 @@ public class AssignedNewVillageHypermediaAssembler
         ObjectNode result = json.valueToTree(page);
         var content = result.withArray("content");
         for (int i = 0; i < page.content().size(); i++)
-            ((ObjectNode) content.get(i)).set(LINKS, resourceLinks(page.content().get(i).requestId()));
+            ((ObjectNode) content.get(i)).set(LINKS,
+                    resourceLinks(page.content().get(i).requestId(), page.content().get(i).status()));
         ObjectNode links = json.createObjectNode();
         link(links, "self", pageUrl(page.page(), page.size(), search), "GET");
         if (page.page() > 0) link(links, "prev", pageUrl(page.page() - 1, page.size(), search), "GET");
@@ -59,12 +60,15 @@ public class AssignedNewVillageHypermediaAssembler
         return result;
     }
 
-    private ObjectNode resourceLinks(UUID requestId)
+    private ObjectNode resourceLinks(UUID requestId, String status)
     {
         ObjectNode links = json.createObjectNode();
         String self = path().path("/{id}").buildAndExpand(requestId).toUriString();
         link(links, "self", self, "GET");
         link(links, "update", self, "PATCH");
+        if ("REJECTED".equals(status))
+            link(links, "review", contextPath().pathSegment("api", "v1", "editor", "submissions",
+                    requestId.toString(), "review").toUriString(), "GET");
         link(links, "assignments", path().toUriString(), "GET");
         return links;
     }

@@ -32,7 +32,9 @@ public class VillageDraftQueryService
     {
         VillageContentRequest request = requests.findByIdAndAssignedEditorId(requestId, owner)
                 .orElseThrow(DraftException::notFound);
-        requireDraft(request);
+        if (!"UPDATE_VILLAGE".equals(request.getType())
+                || !("DRAFT".equals(request.getStatus()) || "REJECTED".equals(request.getStatus())))
+            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
         var rows = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
         return mapper.draft(request, rows, rows.isEmpty() ? List.of() :
                 citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(rows.stream().map(ContentChange::getId).toList()));

@@ -1,0 +1,15 @@
+# EDT-07/08/09 Apidog verification
+
+Verified 2026-12-02 against Apidog project **Qaryati API** (`1400042`), main branch, using Apidog CLI 2.2.12.
+
+| Use case | Method and path | Endpoint ID | Responses documented | Mock expectations |
+| --- | --- | ---: | --- | ---: |
+| EDT-07 | `GET /api/v1/editor/submissions/{submissionId}/review` | 47915395 | 200, 400, 401, 403, 404 | 5 |
+| EDT-08 | `POST /api/v1/editor/submissions/{submissionId}/resubmit` | 47915454 | 200, 400, 401, 403, 404, 409 | 9 |
+| EDT-09 | `POST /api/v1/editor/submissions/{submissionId}/withdraw` | 47915455 | 200, 400, 401, 403, 404, 409 | 8 |
+
+All three published endpoint definitions include Editor bearer authentication, UUID path parameters, response schemas, response examples, conditional HATEOAS links, and enabled mock scripts. EDT-08 documents required `expectedVersion` and `revisorId`; EDT-09 documents required `reason` (nonblank, maximum 2000 characters) and `expectedVersion`. EDT-07 is read-only and has no request body. The remote EDT-09 definition has a fuller description than the earlier local worktree JSON; the remote definition should be retained.
+
+The current **Local Mock** environment (`6887695`) specifies `http://127.0.0.1:3658/mock/1400042`. Using that exact base URL returned HTTP 200 for GET review, POST resubmit, and POST withdraw. Additional mock checks returned `PENDING_REVIEW` with only `self` and `withdraw` links for `mockStatus=IN_REVIEW`, and a NEW_VILLAGE draft link to `/api/v1/editor/new-village-assignments/{submissionId}` for `mockType=NEW_VILLAGE`. The earlier 404 was caused by use of a different mock URL. These calls verify the local Apidog mock, not the application or database.
+
+The remote Apidog resources already exist and were read back; no Apidog write was needed. Endpoint statuses remain `designing` for EDT-07 and `testing` for EDT-08/09. Promote those statuses only after application integration verification and the team's release review.

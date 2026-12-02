@@ -60,9 +60,14 @@ class CitationAssessmentPostgresIntegrationTest extends PostgresIntegrationTest
                 """, change, request, village);
         jdbc.update("""
                 insert into review_cycles(request_id,reviewer_id,cycle_number,status,submitted_at,
-                    content_snapshot,source_snapshot,snapshot_hash)
-                values (?,?,1,'IN_REVIEW',CURRENT_TIMESTAMP,'{}'::jsonb,'{}'::jsonb,?)
-                """, request, revisor, UUID.randomUUID().toString());
+                    content_snapshot,source_snapshot,snapshot_hash,assessment_history_complete)
+                values (?,?,1,'IN_REVIEW',CURRENT_TIMESTAMP,'{}'::jsonb,
+                    jsonb_build_object('schemaVersion',1,'citations',jsonb_build_array(
+                        jsonb_build_object('citationId',?::text,'contentChangeId',?::text,
+                            'sourceId',?::text,'sourceType','BOOK','title','Source',
+                            'authorityType','UNKNOWN','referenceNote','Page supports the proposed value.'))),
+                    ?,TRUE)
+                """, request, revisor, citation, change, source, UUID.randomUUID().toString());
         jdbc.update("insert into source_citations(id,source_id,content_change_id,reference_note) values (?,?,?,?)",
                 citation, source, change, "Page supports the proposed value.");
     }

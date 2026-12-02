@@ -107,6 +107,9 @@ public class DraftHypermediaAssembler
         if (access == null) return links;
         link(links, "self", path(DRAFTS + "/{id}").buildAndExpand(requestId).toUriString(), "GET");
         link(links, "drafts", path(DRAFTS).toUriString(), "GET");
+        if (access.version() == version && "REJECTED".equals(access.status()))
+            link(links, "review", path("/api/v1/editor/submissions/{id}/review")
+                    .buildAndExpand(requestId).toUriString(), "GET");
         if (access.published() && villageId.equals(access.villageId()))
             link(links, "village", path("/api/v1/geography/villages/{id}")
                     .buildAndExpand(villageId).toUriString(), "GET");

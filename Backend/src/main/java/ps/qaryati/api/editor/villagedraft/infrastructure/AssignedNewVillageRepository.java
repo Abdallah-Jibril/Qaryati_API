@@ -14,7 +14,7 @@ import java.util.UUID;
 public interface AssignedNewVillageRepository extends Repository<VillageContentRequest, UUID>
 {
     @Query("select r from VillageContentRequest r where r.assignedEditorId = :owner "
-            + "and r.type = 'NEW_VILLAGE' and r.status = 'DRAFT' "
+            + "and r.type = 'NEW_VILLAGE' and r.status in ('DRAFT', 'REJECTED') "
             + "and exists (select v.id from Village v where v.id = r.villageId and v.status = 'DRAFT') "
             + "and (:villageId is null or r.villageId = :villageId)")
     Page<VillageContentRequest> findOpen(@Param("owner") UUID owner,
@@ -25,4 +25,10 @@ public interface AssignedNewVillageRepository extends Repository<VillageContentR
             + "r.updatedAt = CURRENT_TIMESTAMP where r.id = :id and r.assignedEditorId = :owner "
             + "and r.type = 'NEW_VILLAGE' and r.status = 'DRAFT' and r.version = :version")
     int claimVersion(@Param("id") UUID id, @Param("owner") UUID owner, @Param("version") long version);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update VillageContentRequest r set r.version = r.version + 1, "
+            + "r.updatedAt = CURRENT_TIMESTAMP where r.id = :id and r.assignedEditorId = :owner "
+            + "and r.type = 'NEW_VILLAGE' and r.status = 'REJECTED' and r.version = :version")
+    int claimRejectedVersion(@Param("id") UUID id, @Param("owner") UUID owner, @Param("version") long version);
 }

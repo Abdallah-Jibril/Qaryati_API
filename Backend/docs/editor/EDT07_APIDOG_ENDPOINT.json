@@ -1,0 +1,574 @@
+{
+  "name": "View Review Feedback",
+  "method": "get",
+  "path": "/api/v1/editor/submissions/{submissionId}/review",
+  "description": "Read the owner's current review and historical cycles without mutation.",
+  "status": "designing",
+  "tags": [
+    "Editor"
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": {
+      "token": "{{editorAccessToken}}"
+    }
+  },
+  "parameters": {
+    "path": [
+      {
+        "name": "submissionId",
+        "type": "string",
+        "required": true,
+        "enable": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "11111111-1111-4111-8111-111111111111",
+        "id": "submissionId#0"
+      }
+    ]
+  },
+  "responses": [
+    {
+      "name": "Review feedback",
+      "code": "200",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "submissionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_REVIEW",
+              "REJECTED",
+              "APPROVED",
+              "DRAFT"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currentReviewCycle": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewCycles": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "reviewCycleId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "IN_REVIEW",
+                    "APPROVED",
+                    "REJECTED",
+                    "WITHDRAWN"
+                  ]
+                },
+                "decision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "APPROVED",
+                    "REJECTED",
+                    null
+                  ]
+                },
+                "reviewComment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "submittedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reviewedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "withdrawnAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "reviewer": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "fullName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fullName"
+                  ]
+                },
+                "assessmentHistoryComplete": {
+                  "type": "boolean",
+                  "description": "False means historical assessment records may be incomplete; an empty list does not prove no assessment."
+                },
+                "citationAssessments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "citationId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "evidenceStatus": {
+                        "type": "string",
+                        "enum": [
+                          "ACCEPTED",
+                          "REJECTED"
+                        ]
+                      },
+                      "assessmentNote": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "assessedBy": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "assessedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "citationSnapshot": {
+                        "type": "object"
+                      },
+                      "sourceSnapshot": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "citationId",
+                      "sourceId",
+                      "evidenceStatus",
+                      "assessmentNote",
+                      "assessedBy",
+                      "assessedAt",
+                      "citationSnapshot",
+                      "sourceSnapshot"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "reviewCycleId",
+                "revision",
+                "status",
+                "decision",
+                "reviewComment",
+                "submittedAt",
+                "reviewedAt",
+                "withdrawnAt",
+                "reviewer",
+                "assessmentHistoryComplete",
+                "citationAssessments"
+              ]
+            }
+          },
+          "_links": {
+            "type": "object",
+            "properties": {
+              "self": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              },
+              "correct": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              },
+              "withdraw": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "POST"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              },
+              "draft": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              }
+            },
+            "required": [
+              "self"
+            ]
+          }
+        },
+        "required": [
+          "submissionId",
+          "status",
+          "version",
+          "currentReviewCycle",
+          "reviewCycles",
+          "_links"
+        ]
+      },
+      "id": "edt07-200",
+      "description": "Owned review history, newest cycle first."
+    },
+    {
+      "name": "Invalid request",
+      "code": "400",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt07-400",
+      "description": "Malformed UUID."
+    },
+    {
+      "name": "Unauthenticated",
+      "code": "401",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt07-401",
+      "description": "Missing or invalid Bearer token."
+    },
+    {
+      "name": "Wrong role",
+      "code": "403",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt07-403",
+      "description": "Authenticated caller lacks EDITOR role."
+    },
+    {
+      "name": "Missing or unowned",
+      "code": "404",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt07-404",
+      "description": "Missing, nonowned, or never-submitted request."
+    }
+  ],
+  "mockScript": {
+    "enable": true,
+    "value": "if ($$.mockResponse.code < 400) { const id = $$.mockRequest.getParam('submissionId'); const kind = $$.mockRequest.getParam('mockStatus') || 'REJECTED'; const pending = kind === 'IN_REVIEW'; const withdrawn = kind === 'WITHDRAWN'; const status = withdrawn ? 'DRAFT' : pending ? 'PENDING_REVIEW' : kind; const base = '/api/v1/editor/submissions/' + id; const links = {self:{href:base+'/review',method:'GET'}}; if (kind === 'REJECTED') links.correct = {href:'/api/v1/editor/drafts/'+id,method:'GET'}; if (pending) links.withdraw = {href:base+'/withdraw',method:'POST'}; if (withdrawn) links.draft = {href:'/api/v1/editor/drafts/'+id,method:'GET'}; $$.mockResponse.setBody({submissionId:id,status:status,version:4,currentReviewCycle:1,reviewCycles:[{reviewCycleId:'22222222-2222-4222-8222-222222222222',revision:1,status:kind,decision:pending||withdrawn?null:kind,reviewComment:kind==='REJECTED'?'أرفق مصدراً موثوقاً':null,submittedAt:'2026-12-01T09:00:00Z',reviewedAt:pending||withdrawn?null:'2026-12-01T10:00:00Z',withdrawnAt:withdrawn?'2026-12-01T10:00:00Z':null,assessmentHistoryComplete:true,citationAssessments:[],reviewer:{id:'33333333-3333-4333-8333-333333333333',fullName:'مراجع المثال'}}],_links:links}); } else { const id = $$.mockRequest.getParam('submissionId'); const code = Number($$.mockResponse.code); const kinds = {400:['validation-error','The provided parameter has an invalid value.','QRY-VAL-001','Bad Request'],401:['authentication-required','A valid Bearer access token is required.','QRY-AUTH-004','Unauthorized'],403:['admin-access-required','You do not have permission to access this resource.','QRY-AUTH-005','Forbidden'],404:['editor-draft','The requested resource was not found.','QRY-EDT-404','Not Found']}; const e = kinds[code]; if (e) $$.mockResponse.setBody({type:'https://api.qaryati.ps/problems/'+e[0],title:e[3],status:code,detail:e[1],instance:'/api/v1/editor/submissions/'+id+'/review',errorCode:e[2],timestamp:new Date().toISOString(),correlationId:'mock-'+id}); }"
+  },
+  "responseExamples": [
+    {
+      "name": "200 rejected with correction link",
+      "responseId": "edt07-200",
+      "description": "Correction link requires EDT-08 detail reader integration.",
+      "data": "{\"submissionId\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"status\": \"REJECTED\", \"version\": 4, \"currentReviewCycle\": 1, \"reviewCycles\": [{\"reviewCycleId\": \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\", \"revision\": 1, \"status\": \"REJECTED\", \"decision\": \"REJECTED\", \"reviewComment\": \"أرفق مصدراً موثوقاً\", \"submittedAt\": \"2026-12-01T09:00:00Z\", \"reviewedAt\": \"2026-12-01T10:00:00Z\", \"withdrawnAt\": null, \"reviewer\": {\"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"fullName\": \"مراجع المثال\"}, \"assessmentHistoryComplete\": true, \"citationAssessments\": [{\"citationId\": \"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee\", \"sourceId\": \"ffffffff-ffff-4fff-8fff-ffffffffffff\", \"evidenceStatus\": \"REJECTED\", \"assessmentNote\": \"Source is unreliable\", \"assessedBy\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"assessedAt\": \"2026-12-01T09:45:00Z\", \"citationSnapshot\": {\"referenceNote\": \"page 12\"}, \"sourceSnapshot\": {\"title\": \"Book\"}}]}], \"_links\": {\"self\": {\"href\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"method\": \"GET\"}, \"correct\": {\"href\": \"/api/v1/editor/drafts/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"method\": \"GET\"}}}"
+    },
+    {
+      "name": "200 approved",
+      "responseId": "edt07-200",
+      "description": "Approval comment is nullable.",
+      "data": "{\"submissionId\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"status\": \"APPROVED\", \"version\": 4, \"currentReviewCycle\": 1, \"reviewCycles\": [{\"reviewCycleId\": \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\", \"revision\": 1, \"status\": \"APPROVED\", \"decision\": \"APPROVED\", \"reviewComment\": null, \"submittedAt\": \"2026-12-01T09:00:00Z\", \"reviewedAt\": \"2026-12-01T10:00:00Z\", \"withdrawnAt\": null, \"reviewer\": {\"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"fullName\": \"مراجع المثال\"}, \"assessmentHistoryComplete\": true, \"citationAssessments\": []}], \"_links\": {\"self\": {\"href\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"method\": \"GET\"}}}"
+    },
+    {
+      "name": "200 pending",
+      "responseId": "edt07-200",
+      "description": "Withdrawal eligibility follows EDT-09 rules.",
+      "data": "{\"submissionId\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"status\": \"PENDING_REVIEW\", \"version\": 4, \"currentReviewCycle\": 1, \"reviewCycles\": [{\"reviewCycleId\": \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\", \"revision\": 1, \"status\": \"IN_REVIEW\", \"decision\": null, \"reviewComment\": null, \"submittedAt\": \"2026-12-01T09:00:00Z\", \"reviewedAt\": null, \"withdrawnAt\": null, \"reviewer\": {\"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"fullName\": \"مراجع المثال\"}, \"assessmentHistoryComplete\": true, \"citationAssessments\": []}], \"_links\": {\"self\": {\"href\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"method\": \"GET\"}, \"withdraw\": {\"href\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/withdraw\", \"method\": \"POST\"}}}"
+    },
+    {
+      "name": "200 withdrawn",
+      "responseId": "edt07-200",
+      "description": "Withdrawn cycle remains in history.",
+      "data": "{\"submissionId\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"status\": \"DRAFT\", \"version\": 4, \"currentReviewCycle\": 1, \"reviewCycles\": [{\"reviewCycleId\": \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\", \"revision\": 1, \"status\": \"WITHDRAWN\", \"decision\": null, \"reviewComment\": null, \"submittedAt\": \"2026-12-01T09:00:00Z\", \"reviewedAt\": null, \"withdrawnAt\": \"2026-12-01T10:00:00Z\", \"reviewer\": {\"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"fullName\": \"مراجع المثال\"}, \"assessmentHistoryComplete\": true, \"citationAssessments\": []}], \"_links\": {\"self\": {\"href\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"method\": \"GET\"}, \"draft\": {\"href\": \"/api/v1/editor/drafts/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"method\": \"GET\"}}}"
+    },
+    {
+      "name": "400 invalid UUID",
+      "responseId": "edt07-400",
+      "description": "Dynamic instance, timestamp, and correlation ID.",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/validation-error\", \"title\": \"Bad Request\", \"status\": 400, \"detail\": \"The provided parameter has an invalid value.\", \"instance\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"errorCode\": \"QRY-VAL-001\", \"timestamp\": \"2026-12-02T09:00:00Z\", \"correlationId\": \"example-correlation-id\"}"
+    },
+    {
+      "name": "401 unauthenticated",
+      "responseId": "edt07-401",
+      "description": "Dynamic instance, timestamp, and correlation ID.",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/authentication-required\", \"title\": \"Unauthorized\", \"status\": 401, \"detail\": \"A valid Bearer access token is required.\", \"instance\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"errorCode\": \"QRY-AUTH-004\", \"timestamp\": \"2026-12-02T09:00:00Z\", \"correlationId\": \"example-correlation-id\"}"
+    },
+    {
+      "name": "403 wrong role",
+      "responseId": "edt07-403",
+      "description": "Dynamic instance, timestamp, and correlation ID.",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/admin-access-required\", \"title\": \"Forbidden\", \"status\": 403, \"detail\": \"You do not have permission to access this resource.\", \"instance\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"errorCode\": \"QRY-AUTH-005\", \"timestamp\": \"2026-12-02T09:00:00Z\", \"correlationId\": \"example-correlation-id\"}"
+    },
+    {
+      "name": "404 missing or unowned",
+      "responseId": "edt07-404",
+      "description": "Dynamic instance, timestamp, and correlation ID.",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/editor-draft\", \"title\": \"Not Found\", \"status\": 404, \"detail\": \"The requested resource was not found.\", \"instance\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"errorCode\": \"QRY-EDT-404\", \"timestamp\": \"2026-12-02T09:00:00Z\", \"correlationId\": \"example-correlation-id\"}"
+    },
+    {
+      "name": "200 current and legacy historical cycles",
+      "responseId": "edt07-200",
+      "description": "Legacy cycle has incomplete assessment history; empty citationAssessments does not mean no prior assessments.",
+      "data": "{\"submissionId\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"status\": \"REJECTED\", \"version\": 4, \"currentReviewCycle\": 2, \"reviewCycles\": [{\"reviewCycleId\": \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\", \"revision\": 2, \"status\": \"REJECTED\", \"decision\": \"REJECTED\", \"reviewComment\": \"أرفق مصدراً موثوقاً\", \"submittedAt\": \"2026-12-01T09:00:00Z\", \"reviewedAt\": \"2026-12-01T10:00:00Z\", \"withdrawnAt\": null, \"reviewer\": {\"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"fullName\": \"مراجع المثال\"}, \"assessmentHistoryComplete\": true, \"citationAssessments\": [{\"citationId\": \"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee\", \"sourceId\": \"ffffffff-ffff-4fff-8fff-ffffffffffff\", \"evidenceStatus\": \"REJECTED\", \"assessmentNote\": \"Source is unreliable\", \"assessedBy\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"assessedAt\": \"2026-12-01T09:45:00Z\", \"citationSnapshot\": {\"referenceNote\": \"page 12\"}, \"sourceSnapshot\": {\"title\": \"Book\"}}]}, {\"reviewCycleId\": \"dddddddd-dddd-4ddd-8ddd-dddddddddddd\", \"revision\": 1, \"status\": \"REJECTED\", \"decision\": \"REJECTED\", \"reviewComment\": \"Earlier feedback\", \"submittedAt\": \"2026-12-01T09:00:00Z\", \"reviewedAt\": \"2026-12-01T10:00:00Z\", \"withdrawnAt\": null, \"reviewer\": {\"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\", \"fullName\": \"مراجع المثال\"}, \"assessmentHistoryComplete\": false, \"citationAssessments\": []}], \"_links\": {\"self\": {\"href\": \"/api/v1/editor/submissions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/review\", \"method\": \"GET\"}, \"correct\": {\"href\": \"/api/v1/editor/drafts/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"method\": \"GET\"}}}"
+    }
+  ]
+}

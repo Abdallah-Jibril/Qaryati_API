@@ -12,6 +12,7 @@ import ps.qaryati.api.editor.villagedraft.api.dto.*;
 import ps.qaryati.api.editor.villagedraft.domain.*;
 import ps.qaryati.api.editor.villagedraft.infrastructure.*;
 import ps.qaryati.api.reference.source.domain.SourceCitation;
+import ps.qaryati.api.reference.source.domain.EvidenceStatus;
 import ps.qaryati.api.reference.source.infrastructure.*;
 import ps.qaryati.api.security.authentication.domain.StaffRole;
 import ps.qaryati.api.security.authentication.domain.StaffUser;
@@ -48,6 +49,7 @@ public class VillageDraftService
     private final AuditLogWriter audit;
     private final StaffUserRepository staffUsers;
     private final AssignedNewVillageRepository assignedNewVillages;
+    private final CitationAssessmentHistoryRepository assessmentHistory;
 
     /**
      * Type and identifier of the record addressed by a draft change.
@@ -119,14 +121,16 @@ public class VillageDraftService
         {
             root = owned(owner, input.requestId());
             if (!root.getVillageId().equals(villageId)) throw DraftException.notFound();
-            VillageDraftQueryService.requireDraft(root);
+            requireEditableProposal(root, "UPDATE_VILLAGE");
             targets.requireEditableVillage(villageId);
             previous = responses.summary(root);
-            claim(owner, root.getId(), input.expectedVersion());
+            if ("REJECTED".equals(root.getStatus())) claimRejected(owner, root.getId(), input.expectedVersion());
+            else claim(owner, root.getId(), input.expectedVersion());
             root = owned(owner, root.getId());
         }
         List<ContentChange> current = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(root.getId());
         List<SourceCitation> refs = loadCitations(current);
+        requireAssessmentHistoryPreserved(root, refs);
         var before = previous == null ? null : snapshot(previous, current, refs);
         List<Plan> plans = prepare(villageId, input.changes(), current);
         for (Plan plan : plans) apply(owner, root, plan, current, refs, correlation);
@@ -148,14 +152,17 @@ public class VillageDraftService
         if (input.expectedVersion() == null || input.expectedVersion() < 0)
             throw DraftException.invalid(EXPECTED_VERSION, NON_NEGATIVE_VERSION);
         VillageContentRequest root = owned(owner, requestId);
-        requireAssignedNewVillage(root);
+        requireEditableProposal(root, "NEW_VILLAGE");
         targets.requireAssignedDraftVillage(root.getVillageId());
         var previous = responses.summary(root);
-        if (assignedNewVillages.claimVersion(requestId, owner, input.expectedVersion()) != 1)
+        if (("REJECTED".equals(root.getStatus())
+                ? assignedNewVillages.claimRejectedVersion(requestId, owner, input.expectedVersion())
+                : assignedNewVillages.claimVersion(requestId, owner, input.expectedVersion())) != 1)
             throw DraftException.conflict(STALE_VERSION);
         root = owned(owner, requestId);
         List<ContentChange> current = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
         List<SourceCitation> refs = loadCitations(current);
+        requireAssessmentHistoryPreserved(root, refs);
         var before = snapshot(previous, current, refs);
         List<Plan> plans = prepare(root.getVillageId(), input.changes(), current);
         for (Plan plan : plans) apply(owner, root, plan, current, refs, correlation);
@@ -172,6 +179,27 @@ public class VillageDraftService
     {
         if (!"NEW_VILLAGE".equals(request.getType()) || !"DRAFT".equals(request.getStatus()))
             throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
+    }
+
+    private static void requireEditableProposal(VillageContentRequest request, String type)
+    {
+        if (!type.equals(request.getType())
+                || !("DRAFT".equals(request.getStatus()) || "REJECTED".equals(request.getStatus())))
+            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
+    }
+
+    private void claimRejected(UUID owner, UUID id, long version)
+    {
+        if (requests.claimRejectedVersion(id, owner, version) != 1)
+            throw DraftException.conflict(STALE_VERSION);
+    }
+
+    private void requireAssessmentHistoryPreserved(VillageContentRequest root, List<SourceCitation> refs)
+    {
+        if ("REJECTED".equals(root.getStatus())
+                && refs.stream().anyMatch(c -> c.getEvidenceStatus() != EvidenceStatus.PENDING)
+                && !assessmentHistory.canReplaceCurrentAssessments(root.getId(), root.getCurrentReviewCycle()))
+            throw DraftException.conflict("QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION");
     }
 
     /**

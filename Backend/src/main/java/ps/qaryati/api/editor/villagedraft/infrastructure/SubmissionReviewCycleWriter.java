@@ -19,8 +19,9 @@ public class SubmissionReviewCycleWriter
     {
         jdbc.update("""
                 insert into review_cycles(request_id, reviewer_id, cycle_number, status, submitted_at,
-                                          content_snapshot, source_snapshot, snapshot_hash)
-                values (?, ?, ?, 'IN_REVIEW', ?, ?::jsonb, ?::jsonb, ?)
+                                          content_snapshot, source_snapshot, snapshot_hash,
+                                          assessment_history_complete)
+                values (?, ?, ?, 'IN_REVIEW', ?, ?::jsonb, ?::jsonb, ?, TRUE)
                 """, requestId, revisorId, cycleNumber, submittedAt.atOffset(ZoneOffset.UTC),
                 snapshot.contentJson(), snapshot.sourceJson(), snapshot.snapshotHash());
     }

@@ -11,6 +11,7 @@ import java.util.Optional;
 /** Persistence operations for review cycle records. */
 public interface ReviewCycleRepository extends Repository<ReviewCycle, UUID>
 {
+    Optional<ReviewCycle> findByRequestIdAndCycleNumber(UUID requestId, int cycleNumber);
     /**
      * Checks whether a review cycle record matches the given reviewer ID and status.
      *
