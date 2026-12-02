@@ -7,6 +7,8 @@ services:
     dockerfilePath: ./Dockerfile
     autoDeployTrigger: commit
     healthCheckPath: /api/v1/geography/governorates
+    domains:
+      - qaryatipalestine.com
     envVars:
       - key: PORT
         value: "8081"
