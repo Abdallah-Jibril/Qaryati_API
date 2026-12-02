@@ -174,7 +174,7 @@ function staffProfile(user) {
     const initials = user.fullName.trim().split(/\s+/u).slice(0, 2)
         .map(name => Array.from(name)[0]).join("").toLocaleUpperCase();
     const actions = [
-        ["profile", "edit", t("عدّل المعلومات", "Edit profile"), t("الاسم والبريد الإلكتروني", "Name and email address")],
+        ["profile", "edit", t("عدّل المعلومات", "Edit profile"), t("الاسم والبريد الإلكتروني", "Name and email")],
         ["role", "shield", t("غيّر الدور", "Change role"), t("صلاحيات الموظف", "Staff permissions")],
         ["status", "check", t("غيّر الحالة", "Change status"), t("حالة الحساب", "Account status")],
     ];
@@ -261,11 +261,15 @@ export function adminVillages(container) {
 
 function changeVillageStatus(id, status, refresh) {
     const archive = status === "ARCHIVED";
+    const title = archive ? t("أرشف القرية", "Archive village") : t("استعد القرية", "Restore village");
+    const reasonHint = archive ? t("اكتب سبب أرشفة القرية…", "Enter the reason for archiving this village…")
+        : t("اكتب سبب استعادة القرية…", "Enter the reason for restoring this village…");
     actionDialog({
-        title: archive ? t("أرشف القرية", "Archive village") : t("استعد القرية", "Restore village"),
+        title,
         fieldsHtml: (id ? facts([[t("معرّف القرية", "Village ID"), id]]) : input(t("معرّف القرية", "Village ID"), "id", 'required dir="ltr"')) +
             (archive ? "" : select(t("الحالة قبل الأرشفة", "Status before archiving"), "status", ["PUBLISHED", "DRAFT"], "PUBLISHED", true)) +
-            textarea(t("سبب التعديل", "Reason for the change"), "reason", 'required maxlength="500" rows="3"'),
+            textarea(t("سبب التعديل", "Reason for the change"), "reason", `required maxlength="500" rows="3" placeholder="${e(reasonHint)}"`),
+        submit: title,
         danger: archive, refresh,
         perform: body => request("/api/v1/admin/villages/" + encodeURIComponent(id || body.id) + "/administrative-status",
             {method: "PATCH", body: {status: status || body.status, reason: body.reason}}),
