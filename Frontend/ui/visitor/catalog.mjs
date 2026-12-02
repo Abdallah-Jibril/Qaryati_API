@@ -406,16 +406,15 @@ function renderDetails(container, village, governorate, findNearby) {
 function villageImage(village) {
     const photograph = villagePhotograph(village);
     if (!photograph) return "";
-    const caption = photograph.archive
-        ? t("خريطة أرشيفية من الأربعينيات", "Archival map from the 1940s")
+    const caption = photograph.beforeNakba
+        ? t("العباسية قبل النكبة", "Al-Abbasiyya before the Nakba")
         : t("صورة للقرية", "Village photograph");
-    return `<figure class="village-photo${photograph.archive ? " village-archive" : ""}">
+    return `<figure class="village-photo${photograph.beforeNakba ? " village-archive" : ""}">
         <img src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}" decoding="async" referrerpolicy="no-referrer">
         <figcaption><strong>${caption}</strong><span>
             <a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>
             ${photograph.license ? ` · <a href="${e(photograph.license)}" target="_blank" rel="noopener noreferrer">${e(photograph.licenseName)}</a>` : ""}
             ${photograph.thumbnail ? " · " + t("مضغوطة للعرض", "Resized for display") : ""}
-            ${photograph.historicalPhotograph ? ` · <a href="${e(photograph.historicalPhotograph)}" target="_blank" rel="noopener noreferrer">${t("صورة جوية من 1940", "1940 aerial photograph")}</a>` : ""}
         </span></figcaption>
     </figure>`;
 }

@@ -21,19 +21,13 @@ const commonsPhotographs = [
         "wadi-fukin.c4c492ea4dc8.webp", "wadi-fukin-thumb.9605e9c39024.webp", "Wadi_Fukin.jpg", "Davidbena"],
 ];
 
-/** Attributed archive material for a historical locality. */
-const abbasiyyaMap = {
-    src: "/ui/assets/media/al-abbasiyya-map.7cfe395ac936.webp",
-    thumbnail: "/ui/assets/media/al-abbasiyya-map-thumb.96126e5321fe.webp",
-    source: "https://commons.wikimedia.org/wiki/File:Historical_map_series_for_the_area_of_al-%27Abbasiyya_(1940s).jpg",
-    author: "Survey of Palestine", archive: true,
-    license: "https://creativecommons.org/publicdomain/mark/1.0/", licenseName: "Public domain",
-    historicalPhotograph: "https://www.palestineremembered.com/Jaffa/al-%27Abbasiyya/Picture119925.html",
-};
-
-/** Panoramas served by their original public archives. */
+/** Village photographs served by their public archives. */
 const archivePhotographs = [
-    [null, "Al-Abbasiyya", "العباسية", abbasiyyaMap],
+    [null, "Al-Abbasiyya", "العباسية", {
+        src: "https://pal48.ps/images/articles/441/151728598755.webp",
+        source: "https://pal48.ps/ar/article/441/العباسية",
+        author: "Palestine Our Home", beforeNakba: true,
+    }],
     ["f28bf0c0-e044-4fb7-be41-cff9bc7146ba", "Al Walaja", "الولجة", {
         src: "https://upload.wikimedia.org/wikipedia/commons/f/fa/Al-Walaja.jpg",
         source: "https://commons.wikimedia.org/wiki/File:Al-Walaja.jpg",
