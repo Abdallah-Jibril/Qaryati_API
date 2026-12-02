@@ -408,7 +408,7 @@ function renderDetails(container, village, governorate, findNearby) {
 function villageImage(village) {
     const photograph = villagePhotograph(village);
     if (!photograph) return "";
-    const caption = photograph.beforeNakba
+    const caption = photograph.caption ? t(...photograph.caption) : photograph.beforeNakba
         ? t("العباسية قبل النكبة", "Al-Abbasiyya before the Nakba")
         : t("صورة للقرية", "Village photograph");
     return `<figure class="village-photo${photograph.beforeNakba ? " village-archive" : ""}">

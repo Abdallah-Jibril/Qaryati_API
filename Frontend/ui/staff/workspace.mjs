@@ -1,7 +1,7 @@
 import {label, t} from "../core/i18n.mjs";
 import {e, icon} from "../core/ui.mjs";
 import {adminAlerts, adminOverview, adminSuggestions, adminUsers, adminVillages} from "./admin.mjs";
-import {editorDrafts, editorOverview} from "./editor.mjs";
+import {editorDrafts, editorOverview, editorSubmissions} from "./editor.mjs";
 import {citations, reviewRequests, revisorOverview, visitorCorrections} from "./revisor.mjs";
 import {audit} from "./audit.mjs";
 import {sources} from "./sources.mjs";
@@ -21,6 +21,7 @@ function tabs(role) {
         ["overview", "grid", t("لوحة المحرّر", "Editor dashboard"), editorOverview],
         ["drafts", "file", t("مسوداتي", "My drafts"), node => editorDrafts(node)],
         ["assignments", "map", t("القرى المعيّنة إليّ", "Village assignments"), node => editorDrafts(node, true)],
+        ["submissions", "clock", t("طلباتي المرسلة", "My submissions"), editorSubmissions],
         common,
     ];
     return [

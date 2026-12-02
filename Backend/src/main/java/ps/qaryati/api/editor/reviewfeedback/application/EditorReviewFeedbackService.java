@@ -2,11 +2,14 @@ package ps.qaryati.api.editor.reviewfeedback.application;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import ps.qaryati.api.editor.reviewfeedback.api.dto.ReviewFeedbackResponse;
 import ps.qaryati.api.editor.reviewfeedback.infrastructure.EditorReviewFeedbackRepository;
 import ps.qaryati.api.editor.villagedraft.application.DraftException;
+import ps.qaryati.api.editor.villagedraft.infrastructure.VillageContentRequestRepository;
 import ps.qaryati.api.shared.web.ApiLink;
 
 import java.util.List;
@@ -21,6 +24,20 @@ import java.util.stream.Collectors;
 public class EditorReviewFeedbackService
 {
     private final EditorReviewFeedbackRepository repository;
+    private final VillageContentRequestRepository requests;
+
+    /** Lists submitted requests belonging to the authenticated editor, newest activity first. */
+    @Transactional(readOnly = true)
+    public ReviewFeedbackResponse.SubmissionPage list(UUID editorId, int page, int size)
+    {
+        var order = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt", "id"));
+        var submissions = requests.findByAssignedEditorIdAndCurrentReviewCycleGreaterThan(editorId, 0, order)
+                .map(request -> new ReviewFeedbackResponse.Submission(request.getId(), request.getTitle(),
+                        request.getStatus(), request.getCurrentReviewCycle(), request.getUpdatedAt(),
+                        Map.of("review", new ApiLink(reviewPath(request.getId()), "GET"))));
+        return new ReviewFeedbackResponse.SubmissionPage(submissions.getContent(), page, size,
+                submissions.getTotalElements(), submissions.getTotalPages());
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReviewFeedbackResponse get(UUID editorId, UUID submissionId)
@@ -37,9 +54,8 @@ public class EditorReviewFeedbackService
                 cycle.revision(), cycle.status(), cycle.decision(), cycle.reviewComment(), cycle.submittedAt(),
                 cycle.reviewedAt(), cycle.withdrawnAt(), cycle.reviewer(), cycle.assessmentHistoryComplete(),
                 assessments.getOrDefault(cycle.reviewCycleId(), List.of()))).toList();
-        String href = "/api/v1/editor/submissions/" + submissionId + "/review";
         Map<String, ApiLink> links = new HashMap<>();
-        links.put("self", new ApiLink(href, "GET"));
+        links.put("self", new ApiLink(reviewPath(submissionId), "GET"));
         String draft = "NEW_VILLAGE".equals(request.type())
                 ? "/api/v1/editor/new-village-assignments/" + submissionId
                 : "/api/v1/editor/drafts/" + submissionId;
@@ -51,5 +67,10 @@ public class EditorReviewFeedbackService
             links.put("withdraw", new ApiLink("/api/v1/editor/submissions/" + submissionId + "/withdraw", "POST"));
         return new ReviewFeedbackResponse(submissionId, request.status(), request.version(),
                 request.currentReviewCycle(), cycles, Map.copyOf(links));
+    }
+
+    private static String reviewPath(UUID submissionId)
+    {
+        return "/api/v1/editor/submissions/" + submissionId + "/review";
     }
 }

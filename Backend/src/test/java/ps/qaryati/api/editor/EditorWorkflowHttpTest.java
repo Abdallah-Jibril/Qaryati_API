@@ -80,6 +80,17 @@ class EditorWorkflowHttpTest
         String path = "/api/v1/editor/submissions/" + draft.requestId();
         String editorToken = token(editor);
 
+        String listPath = "/api/v1/editor/submissions";
+        var page = call("GET", listPath + "?page=0&size=1", editorToken, null);
+        assertEquals(200, page.statusCode());
+        var row = json.readTree(page.body()).path("content").get(0);
+        assertEquals(draft.requestId().toString(), row.path("submissionId").asText());
+        assertEquals(path + "/review", row.path("_links").path("review").path("href").asText());
+        assertEquals(0, json.readTree(call("GET", listPath, token(anotherEditor), null).body())
+                .path("totalElements").asInt());
+        assertEquals(403, call("GET", listPath, token(revisor), null).statusCode());
+        assertEquals(400, call("GET", listPath + "?size=101", editorToken, null).statusCode());
+
         var feedback = call("GET", path + "/review", editorToken, null);
         assertEquals(200, feedback.statusCode());
         var body = json.readTree(feedback.body());

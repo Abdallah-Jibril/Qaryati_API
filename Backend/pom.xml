@@ -140,6 +140,7 @@
                 <targetPath>static</targetPath>
                 <includes>
                     <include>index.html</include>
+                    <include>favicon.ico</include>
                     <include>ui/**</include>
                 </includes>
             </resource>

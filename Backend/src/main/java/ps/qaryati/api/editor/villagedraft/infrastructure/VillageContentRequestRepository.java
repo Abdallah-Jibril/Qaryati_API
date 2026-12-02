@@ -27,6 +27,10 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
      * @return the matching village content request if present
      */
     Optional<VillageContentRequest> findByIdAndAssignedEditorId(UUID id, UUID editorId);
+
+    /** Lists owned requests that have already entered a review cycle. */
+    Page<VillageContentRequest> findByAssignedEditorIdAndCurrentReviewCycleGreaterThan(
+            UUID editorId, int cycle, Pageable pageable);
     /**
      * Finds the village content request by its unique ID.
      *
