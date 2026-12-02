@@ -100,7 +100,9 @@ public class DraftHypermediaAssembler
      * @param requestId the content request ID
      * @param villageId the village ID
      * @param version the record version used for optimistic concurrency
-     * @param access the access supplied to this operation
+     * @param owner authenticated editor used to check resubmission eligibility
+     * @param access current draft access and state
+     * @param detail whether links are for an individual draft rather than a collection row
      * @return the resulting object node
      */
     private ObjectNode links(UUID owner, UUID requestId, UUID villageId, long version, Access access, boolean detail)

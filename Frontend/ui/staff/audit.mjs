@@ -25,7 +25,7 @@ export function audit(container, role) {
                 [t("نوع السجل", "Resource type"), item.resourceType], [t("معرّف السجل", "Resource ID"), item.resourceId]])),
         afterPage: (page, toolbar) => {
             const button = toolbar.querySelector("[data-export]");
-            button.disabled = false;
+            button.disabled = button.hasAttribute("aria-busy");
             button.onclick = () => download(button, apiPath(page._links?.export, EXPORT));
         },
     }, {
@@ -36,7 +36,10 @@ export function audit(container, role) {
 
 /** Downloads the filtered audit workbook returned by the API and releases the temporary URL. */
 async function download(button, path) {
+    const label = button.innerHTML;
     button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = t("جارٍ تجهيز Excel…", "Preparing Excel…");
     try {
         const response = await request(path, {download: true});
         const file = URL.createObjectURL(await response.blob());
@@ -51,6 +54,8 @@ async function download(button, path) {
     } catch (error) {
         notify(errorMessage(error));
     } finally {
+        button.innerHTML = label;
+        button.removeAttribute("aria-busy");
         button.disabled = false;
     }
 }

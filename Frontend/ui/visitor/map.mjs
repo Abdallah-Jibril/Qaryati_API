@@ -1,7 +1,7 @@
 import {localizedName, number, t} from "../core/i18n.mjs";
 
 const PALESTINE_BOUNDS = [[31.19, 34.19], [32.56, 35.57]];
-const OVERVIEW_PADDING = [34, 28];
+const OVERVIEW_PADDING = [34, 48];
 const ZOOM_STEP = .25;
 const IMAGERY = "https://a.tiles.maps.eox.at";
 const SENTINEL_LAYER = "s2cloudless-2025_3857";
@@ -39,8 +39,9 @@ export function createMap(element, selectVillage) {
     const palestine = leaflet.latLngBounds(PALESTINE_BOUNDS);
     const map = leaflet.map(element, {zoomControl: false, scrollWheelZoom: true, minZoom: 7, maxZoom: 17,
         maxBounds: palestine.pad(.18), maxBoundsViscosity: 1, zoomSnap: ZOOM_STEP, zoomDelta: 1});
+    let overviewBounds = palestine;
     let focusBounds = null;
-    const frame = (bounds = palestine) => {
+    const frame = (bounds = overviewBounds) => {
         map.fitBounds(bounds, {padding: OVERVIEW_PADDING, maxZoom: 12, animate: false});
     };
 
@@ -50,11 +51,12 @@ export function createMap(element, selectVillage) {
         map.invalidateSize({pan: false});
         const size = map.getSize().subtract(leaflet.point(OVERVIEW_PADDING).multiplyBy(2));
         if (size.x <= 0 || size.y <= 0) return;
-        const extent = map.project(palestine.getSouthEast(), 0).subtract(map.project(palestine.getNorthWest(), 0));
+        const extent = map.project(overviewBounds.getSouthEast(), 0)
+            .subtract(map.project(overviewBounds.getNorthWest(), 0));
         const scale = Math.min(size.x / extent.x, size.y / extent.y);
         const zoom = Math.floor(map.getScaleZoom(scale, 0) / ZOOM_STEP) * ZOOM_STEP;
         map.setMinZoom(Math.max(7, zoom));
-        if (atOverview) frame(focusBounds || palestine);
+        if (atOverview) frame(focusBounds || overviewBounds);
     }
 
     updateOverviewZoom();
@@ -173,11 +175,16 @@ export function createMap(element, selectVillage) {
             const points = focus ? villages.map(position) : [];
             if (center) points.push(position(center));
             focusBounds = points.length ? leaflet.latLngBounds(points) : null;
-            frame(focusBounds || palestine);
+            if (!focusBounds) {
+                overviewBounds = leaflet.latLngBounds(PALESTINE_BOUNDS);
+                for (const village of villages) overviewBounds.extend(position(village));
+                updateOverviewZoom();
+            }
+            frame(focusBounds || overviewBounds);
             drawMarkers();
             drawSearchCenter(center);
         },
-        reset() { frame(focusBounds || palestine); },
+        reset() { frame(focusBounds || overviewBounds); },
         dispose() {
             boundaries.abort();
             resizeObserver.disconnect();
