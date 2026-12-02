@@ -1,11 +1,11 @@
 services:
   - type: web
-    name: qaryati-atlas
+    name: qaryati-palestine
     runtime: docker
     region: frankfurt
     plan: free
     dockerfilePath: ./Dockerfile
-    autoDeployTrigger: "off"
+    autoDeployTrigger: commit
     healthCheckPath: /api/v1/geography/governorates
     envVars:
       - key: PORT
