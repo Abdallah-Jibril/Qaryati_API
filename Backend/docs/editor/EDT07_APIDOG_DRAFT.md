@@ -130,6 +130,6 @@ For this GET, the exact request body is empty. The required path variable is `{{
 
 Historical citation assessment details come only from `review_cycle_citation_assessments`, never from mutable current citation rows. The new table and `review_cycles.assessment_history_complete` are supplied by the local proposed V13 migration, which is not yet deployed to shared databases and requires Abdullah's review. A legacy cycle can report `assessmentHistoryComplete=false` and an empty list without claiming no prior assessment.
 
-The `correct` link on a rejected request depends on EDT-08's draft detail changes. The standalone EDT-07 worktree does not include those changes; verify this link against the combined implementation before release. The NEW_VILLAGE correction path follows the current team's REJECTED lifecycle, whose wording conflicts with a preliminary EDT-10 PDF example.
+The combined implementation includes EDT-08's rejected-request detail and correction paths. The API owner confirmed that both `UPDATE_VILLAGE` and `NEW_VILLAGE` remain `REJECTED` after review, and their owners can follow `correct`, edit the existing request, and resubmit it with a new review cycle.
 
 The newly fetched `origin/develop` at `ae1f98a3ec00a29d174af824120746273416b128` adds EDT-10 suggestion evidence reading in assigned new-village flows. It does not add durable historical citation assessment fields to review-cycle snapshots or alter this feedback contract. This EDT-07 worktree remains at the earlier verified baseline; no Git synchronization occurred here.

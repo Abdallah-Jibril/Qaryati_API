@@ -14,7 +14,7 @@ Use a disposable backend and PostgreSQL database with approved Flyway V1–V13, 
 
 ## Negative and integrity checks
 
-Repeat resubmit while pending (409), send a stale version (409), omit revisorId (400), select an inactive/locked Revisor (400), submit with no changed snapshot after a new rejection (400), use an unknown field such as preliminary `editorNote` (400), use another Editor (404), a non-Editor role (403), and no token (401). For an assessed legacy citation lacking a durable V13 history row, expect `409 QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION`; no assessment may be silently erased. On every failure compare request version, cycle count, citation state, audit count and published content before/after; all remain unchanged.
+Repeat resubmit while pending (409), send a stale version (409), omit revisorId (400), select an inactive/locked Revisor (400), submit with no changed snapshot after a new rejection (400), use an unknown field such as `editorNote` (400; excluded by the confirmed contract), use another Editor (404), a non-Editor role (403), and no token (401). For an assessed legacy citation lacking a durable V13 history row, expect `409 QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION`; no assessment may be silently erased. On every failure compare request version, cycle count, citation state, audit count and published content before/after; all remain unchanged.
 
 ## Local Mock
 

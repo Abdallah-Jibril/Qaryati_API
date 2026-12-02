@@ -2,7 +2,7 @@
 
 ## Overview
 
-The three Editor features are integrated on `integration/editor-edt07-edt08-edt09` at `ae1f98a`. A fresh fetch confirmed `origin/develop` is also `ae1f98a`. The work remains uncommitted. The EDT-10 suggestion evidence implementation and its regression tests remain present.
+The three Editor features are integrated and pushed on `integration/editor-edt07-edt08-edt09`. The integration commit is `62aae908ba32ba2c35e84a25b84673a87b3deefc`, based on develop commit `ae1f98a`. The EDT-10 suggestion evidence implementation and its regression tests remain present.
 
 ## Implemented Features
 
@@ -52,19 +52,23 @@ The real HTTP tests start Spring on a random port with signed staff JWTs and dis
 - [x] Disposable PostgreSQL migration and workflow tests
 - [x] Current Apidog endpoint definitions and local mock HTTP verification; see [Apidog verification](EDT07_EDT08_EDT09_APIDOG_VERIFICATION.md)
 - [x] Full Maven verification and measured JaCoCo report
-- [ ] Abdullah's migration review and approved deployment
+- [x] Abdullah's conditional V13 approval recorded
+- [ ] Abdullah's final compatibility and database-safety checks, backup, and approved V13 deployment
 - [ ] Remote SonarCloud analysis and Quality Gate
-- [ ] Commit, push, and pull request after approval
+- [x] Integration branch committed and pushed for review
+- [ ] Pull request creation and merge
 
 ## Notes
 
 A **combined PR** is recommended: the three features share V13, the citation history writer, and conditional navigation. Separate PRs would require coordinated stacked changes and a single owner for V13.
 
-### Contract decisions requested from the API owner
+### Confirmed API decisions
 
-| Preliminary wording | Established behavior and evidence | Recommended decision |
-| --- | --- | --- |
-| A rejected `NEW_VILLAGE` assignment returns to `DRAFT`. | `ReviewRejectionService` calls `VillageContentRequest.recordRejection()`, which sets `REJECTED` for both request types; Editor assignment list/detail/PATCH and resubmission explicitly support `REJECTED`. V13 review history also records the rejection. | Keep `REJECTED` as the review outcome and correct the preliminary wording. If the product requires `DRAFT`, define a separate transition and its effects on feedback, links, queues, and audit in a later cross-team change. |
-| EDT-08 resubmit accepts `editorNote`. | The established request accepts only `expectedVersion` and `revisorId`; correction content and sources are supplied through PATCH. No field, audit rule, or response contract defines where `editorNote` persists. Unknown fields return 400 and Apidog documents that behavior. | Confirm the two-field resubmit contract. If a note is required, specify storage, validation, audit/history visibility, and backward compatibility before implementation. |
+| Decision | Implementation and documentation check |
+| --- | --- |
+| Rejected `UPDATE_VILLAGE` and `NEW_VILLAGE` requests remain `REJECTED`. | Revisor rejection sets `REJECTED` for both types; owner-scoped detail and correction paths accept that state. |
+| Editor reviews feedback, corrects, and resubmits the same request ID. | EDT-07 feedback links to correction; EDT-08 PATCH and resubmit retain the original ID and create the next review cycle. |
+| Prior decisions and assessments remain preserved. | Review cycles and V13 assessment rows remain immutable; the real HTTP and PostgreSQL tests verify first-cycle history after resubmission. |
+| Resubmit accepts `expectedVersion` and `revisorId` only. | Java request DTO and published Apidog schema have exactly these two required fields; unknown fields return 400. `editorNote` is not introduced. |
 
-No authoritative use-case source file was present in this worktree; the preliminary wording above comes from the existing EDT-07/08 feature notes. No production behavior was changed on that basis.
+The API owner has resolved the earlier preliminary wording. No production change was required. Abdullah's conditional V13 approval does not authorize migration on shared Neon; see the deployment preflight in the database report.

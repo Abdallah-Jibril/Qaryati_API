@@ -2,7 +2,7 @@
   "name": "Resubmit Corrected Rejected Changes",
   "method": "post",
   "path": "/api/v1/editor/submissions/{submissionId}/resubmit",
-  "description": "EDITOR bearer authentication. Correct a rejected UPDATE_VILLAGE request through EDT-04 or a rejected assigned NEW_VILLAGE request through EDT-10 before this call. Resubmission retains submissionId, requires current expectedVersion and an eligible revisorId, creates a new immutable review cycle, and resets current citation assessment state only after durable history is preserved. The accepted request body has expectedVersion and revisorId only; preliminary editorNote is unsupported and is rejected as an unknown field. Only the owner may act; another Editor receives 404. Invalid fields or uncorrected content receive 400. Stale version, duplicate submission, or ineligible lifecycle receive 409. No published village content changes. Previous review cycles and assessment records remain available through EDT-07. An assessed legacy citation with no durable history row is blocked with 409 to avoid historical loss. The response uses relative conditional _links.",
+  "description": "EDITOR bearer authentication. Both UPDATE_VILLAGE and NEW_VILLAGE remain REJECTED after Revisor rejection. Read feedback and correct the same request through EDT-04 or EDT-10 before this call. Resubmission retains submissionId, requires current expectedVersion and an eligible revisorId, creates a new immutable review cycle, and resets current citation assessment state only after durable history is preserved. The confirmed request body requires expectedVersion and revisorId only; editorNote is not part of the contract and returns 400 as an unknown field. Only the owner may act; another Editor receives 404. Invalid fields or uncorrected content receive 400. Stale version, duplicate submission, or ineligible lifecycle receive 409. No published village content changes. Previous review cycles and assessment records remain available through EDT-07. An assessed legacy citation with no durable history row is blocked with 409 to avoid historical loss. The response uses relative conditional _links.",
   "status": "testing",
   "tags": [
     "Editor"
@@ -425,7 +425,7 @@
       ]
     },
     "data": "{\"expectedVersion\": 3, \"revisorId\": \"33333333-3333-4333-8333-333333333333\"}",
-    "description": "Send application/json. Unknown fields, including the preliminary editorNote field, are rejected."
+    "description": "Send application/json. Unknown fields, including editorNote, are rejected."
   },
   "mockScript": {
     "enable": true,

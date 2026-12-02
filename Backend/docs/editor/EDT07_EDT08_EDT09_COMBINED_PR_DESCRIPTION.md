@@ -22,7 +22,8 @@ Integrates EDT-07 review feedback, EDT-08 rejected-change correction and resubmi
 - V13 is the only new migration. It adds immutable review-cycle citation assessment history; pre-V13 cycles are marked as potentially incomplete. V1–V12 are unchanged.
 - Review decisions, snapshots, assessor identities, notes, and timestamps survive correction, resubmission, and withdrawal. Legacy assessed citations lacking durable history are blocked from destructive reset.
 - Owner and role checks, optimistic versions, lock order, and transactions protect state changes and audit consistency. Published village content is unchanged until Revisor approval.
-- Abdullah must review V13 and coordinate deployment before the new application version. During application rollback, older versions must pause citation assessment and resubmission writes because they do not populate history.
+- Abdullah has conditionally approved V13. Deployment remains gated on his final compatibility and database-safety checks, backup, and approved migration schedule. During application rollback, older versions must pause citation assessment and resubmission writes because they do not populate history.
+- Confirmed contract: both `UPDATE_VILLAGE` and `NEW_VILLAGE` remain `REJECTED` after Revisor rejection; the Editor views feedback, corrects the same request, and resubmits its original ID into a new cycle. Resubmit accepts only `expectedVersion` and `revisorId`; `editorNote` is not part of the API.
 
 # Testing & Verification
 
@@ -52,13 +53,15 @@ Local review covered transaction boundaries, ownership, concurrency, version che
 - [x] Full Maven verification with zero failures, errors, or skips
 - [x] Disposable PostgreSQL migration and real HTTP workflow tests
 - [x] Published Apidog contracts and current local mock verification
-- [ ] API-owner confirmation of the two preliminary contract discrepancies in Notes
-- [ ] Abdullah's V13 review and approved deployment
+- [x] API-owner confirmation of the rejected-request lifecycle and two-field resubmit contract
+- [x] Abdullah's conditional V13 approval recorded
+- [ ] Abdullah's final compatibility and database-safety checks, backup, and approved V13 deployment
 - [ ] Remote SonarCloud Quality Gate
-- [ ] Commit, push, and PR creation after approval
+- [x] Integration branch committed and pushed for review
+- [ ] Pull request creation and merge
 
 # Notes
 
-The Revisor rejection path sets `REJECTED` for both request types, and Editor correction supports that state. Preliminary EDT-10 wording says rejected NEW_VILLAGE returns to `DRAFT`; recommend correcting that wording unless the API owner specifies a new lifecycle transition. The preliminary EDT-08 `editorNote` has no agreed storage, audit, or response contract; resubmit accepts `expectedVersion` and `revisorId` only and returns 400 for unknown fields. Recommend confirming this two-field contract before adding a note. No authoritative use-case source file was present in this worktree.
+The API owner confirmed that both request types remain `REJECTED`, use the same request ID for correction and resubmission, and preserve earlier decisions and citation assessments. The resubmit request has exactly `expectedVersion` and `revisorId`; unknown fields return 400. Earlier preliminary `DRAFT` and `editorNote` wording is superseded by these decisions.
 
-This is a local, uncommitted integration. No shared Neon database, remote branch, or pull request was changed.
+The integration branch is committed and pushed for team review. No pull request or merge has been created, and no shared Neon migration has been executed.

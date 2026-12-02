@@ -16,7 +16,7 @@ Allows the owner to correct rejected UPDATE_VILLAGE or assigned NEW_VILLAGE cont
 
 # Business Rules & Data Integrity
 
-Requires REJECTED status, an actual corrected snapshot, current `expectedVersion`, and eligible `revisorId`. The old cycle and its assessment history remain immutable; the next cycle starts IN_REVIEW. An assessed legacy citation lacking durable history is blocked with 409. The preliminary PDF `editorNote` has no established persistence field and is rejected as unknown input. Published village rows are unchanged. Current Revisor behavior leaves rejected NEW_VILLAGE requests REJECTED, despite preliminary EDT-10 wording saying DRAFT.
+Requires REJECTED status for both UPDATE_VILLAGE and NEW_VILLAGE, an actual corrected snapshot, current `expectedVersion`, and eligible `revisorId`. The request ID stays the same; the old cycle and its assessment history remain immutable while the next cycle starts IN_REVIEW. An assessed legacy citation lacking durable history is blocked with 409. The API owner confirmed that `editorNote` is not part of the resubmit contract; unknown fields return 400. Published village rows are unchanged.
 
 # Testing & Verification
 
@@ -38,12 +38,15 @@ Local review covered transaction boundaries, ownership, version conflicts, snaps
 - [x] Historical assessment preservation, Revisor eligibility, security, audit, and HATEOAS tests
 - [x] APIDOG endpoint 47915454 published; six schemas and nine saved examples validated
 - [x] Local Mock HTTP: current Apidog mock URL returned 200 for EDT-07, EDT-08, and EDT-09
-- [ ] Abdullah/Revisor review and authorized V13 deployment
-- [x] Real HTTP feedback/withdrawal integration on disposable PostgreSQL; [ ] external resubmission HTTP session, commit, push, and PR creation
+- [x] Abdullah's conditional V13 approval recorded
+- [ ] Final compatibility and safety checks and authorized V13 deployment
+- [x] Real HTTP feedback, withdrawal, and resubmission integration on disposable PostgreSQL
+- [x] Combined integration branch committed and pushed for review
+- [ ] Pull request creation and merge
 
 # Notes
 
-The combined integration worktree is uncommitted at baseline `ae1f98a`; `origin/develop` was fetched and remains at the same commit. No shared database was modified.
+The combined integration branch was committed and pushed for review from baseline `ae1f98a`. No shared database was modified.
 
 Depends on V13 and coordinated Revisor assessment writer/locking. The integration worktree retains EDT-10 suggestion evidence and its regression tests. Manual steps: `EDT08_MANUAL_TESTING.md`.
 

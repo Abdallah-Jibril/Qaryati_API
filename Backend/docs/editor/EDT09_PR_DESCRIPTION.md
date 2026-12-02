@@ -39,12 +39,15 @@ Local review covered lock order, ownership, version conflicts, unique-draft hand
 - [x] Isolated PostgreSQL, security, audit, lifecycle, rollback, and HATEOAS tests
 - [x] APIDOG endpoint 47915455 published; six schemas and nine saved examples validated
 - [x] Local Mock HTTP: current Apidog mock URL returned 200 for EDT-07, EDT-08, and EDT-09
-- [ ] Abdullah/Revisor review and authorized V13 deployment
-- [x] Real HTTP feedback/withdrawal integration on disposable PostgreSQL; [ ] external resubmission HTTP session, commit, push, and PR creation
+- [x] Abdullah's conditional V13 approval recorded
+- [ ] Final compatibility and safety checks and authorized V13 deployment
+- [x] Real HTTP feedback, withdrawal, and resubmission integration on disposable PostgreSQL
+- [x] Combined integration branch committed and pushed for review
+- [ ] Pull request creation and merge
 
 # Notes
 
-The combined integration worktree is uncommitted at baseline `ae1f98a`; `origin/develop` was fetched and remains at the same commit. No shared database was modified.
+The combined integration branch was committed and pushed for review from baseline `ae1f98a`. No shared database was modified.
 
 Depends on V13 and coordinated Revisor requestâ†’cycleâ†’citation locking. Manual steps: `EDT09_MANUAL_TESTING.md`.
 

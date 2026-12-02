@@ -30,7 +30,7 @@ Published in Qaryati APIDOG project 1400042 under Editor / EDT-08, endpoint 4791
 ```
 
 `expectedVersion` is required and nonnegative. `revisorId` is a required UUID identifying an eligible active, unlocked Revisor. The caller's Editor identity comes only from the JWT. The corrected changes and citations are saved through the existing PATCH endpoints before resubmission.
-Unknown fields are rejected with `400`; the preliminary PDF's `editorNote` and `sourceId` cannot be sent to this endpoint until an agreed persistence contract exists. Sources are supplied on the correction PATCH request.
+The confirmed request contract requires only `expectedVersion` and `revisorId`. Unknown fields, including `editorNote` and `sourceId`, return `400`. Sources are supplied on the correction PATCH request.
 
 ### `200 OK`
 
@@ -66,7 +66,7 @@ The original `submissionId` remains unchanged. `revision` is the new `review_cyc
 | `404` | Request is absent or not owned by the authenticated Editor |
 | `409` | Wrong lifecycle state, duplicate resubmission, stale `expectedVersion`, or conflicting concurrent transition |
 
-V13 stores each new citation assessment with its review cycle and immutable citation/source snapshot. Assessed citations may be corrected and resubmitted after their history is durably recorded; current assessment fields reset to PENDING for the new cycle. A legacy assessed citation with no corresponding durable history row still returns `409 QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION` to prevent data loss. Sending the preliminary `editorNote` field returns `400` as an unknown field.
+V13 stores each new citation assessment with its review cycle and immutable citation/source snapshot. Assessed citations may be corrected and resubmitted after their history is durably recorded; current assessment fields reset to PENDING for the new cycle. A legacy assessed citation with no corresponding durable history row still returns `409 QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION` to prevent data loss. `editorNote` is not part of the confirmed contract and returns `400` as an unknown field.
 
 Example `409` body (timestamp and correlation ID are dynamic):
 
@@ -85,7 +85,7 @@ Example `409` body (timestamp and correlation ID are dynamic):
 
 The error example's exact `type` and `title` must be checked against a saved backend response before publication.
 
-The published endpoint documents `QRY-EDT-STALE-VERSION`, `QRY-EDT-NOT-REJECTED`, `QRY-EDT-ALREADY-SUBMITTED`, and the legacy history-preservation conflict. The preliminary PDF `editorNote` has no established persistence contract; the implemented request accepts `expectedVersion` and `revisorId` only. The saved APIDOG examples were validated against the saved response schemas. Manual backend testing remains separate.
+The published endpoint documents `QRY-EDT-STALE-VERSION`, `QRY-EDT-NOT-REJECTED`, `QRY-EDT-ALREADY-SUBMITTED`, and the legacy history-preservation conflict. The API owner confirmed that the request accepts `expectedVersion` and `revisorId` only. The saved APIDOG examples were validated against the saved response schemas. Manual backend testing remains separate.
 
 ## Manual integration sequence (isolated database only)
 
@@ -120,7 +120,7 @@ Use an isolated test backend and database. Set APIDOG variables `baseUrl`, `edit
 7. Check review history: the first cycle remains `REJECTED` with its original comment, decision time, frozen content/source snapshots, and persisted citation assessments; the new cycle is `IN_REVIEW` with a different snapshot hash. Check a `CONTENT_REQUEST_SUBMITTED` audit record for the resubmission and current citations reset to PENDING. Confirm published village rows did not change.
 8. Retry the resubmit request without a new rejection. Expect `409`. Try an old `expectedVersion`; expect `409`. Try another Editor's token; expect `404`. Try a Revisor token; expect `403`. Try no token; expect `401`. Try no correction after a fresh rejection; expect `400`. Check that all failed calls leave cycle count and audit count unchanged.
 
-`NEW_VILLAGE` rejection produces `REJECTED` in the current Revisor implementation; the PDF's EDT-10 `DRAFT` wording conflicts with that team implementation. The combined implementation follows `REJECTED`, retains the request ID, and preserves assessed citations in V13 history before correction and resubmission. The team should review this specification discrepancy during PR review.
+The API owner confirmed that `NEW_VILLAGE` and `UPDATE_VILLAGE` both remain `REJECTED` after Revisor rejection. The Editor views feedback, corrects the same request, and resubmits its original ID into a new review cycle. Earlier decisions and citation assessments remain in V13 history.
 
 EDT-08 extends the owner-scoped assignments list and detail query to include rejected `NEW_VILLAGE` requests. The combined integration overlay preserves EDT-10 `suggestionEvidence`; origin/develop is at the integration baseline. APIDOG publication and current Local Mock HTTP verification are complete. Dynamic request-body version extraction has not been observed over HTTP.
 

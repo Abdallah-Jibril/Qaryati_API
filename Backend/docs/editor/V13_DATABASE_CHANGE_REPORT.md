@@ -23,9 +23,12 @@ V13 does not backfill earlier assessments because their exact decisions, notes, 
 
 ## Deployment for Abdullah
 
-1. Review the SQL, next migration version, foreign keys, triggers, and application rollout with the Revisor developer. Confirm no newer migration has claimed V13.
-2. Back up the target database and schedule the normal Flyway deployment through the team's approved pipeline. Do not run the migration on shared Neon from an Editor worktree.
-3. Deploy V13 before the application version that writes assessment history. Verify Flyway applied V13, the default incomplete flag on old cycles, and that new assessments create immutable rows.
-4. Monitor migration locks, error logs, and assessment writes. Retain V13 if the application is rolled back. An older application version can read its preexisting tables, but its Revisor assessment writer does not populate immutable history. During rollback, pause new citation assessments and resubmissions until the history-aware application is restored or a separately reviewed compatibility plan is in place. Do not delete history or run a destructive down migration. Restore from the approved backup only under the database owner's incident procedure.
+Abdullah has **conditionally approved** V13, subject to final compatibility and database-safety checks. This approval has not triggered a shared Neon migration. The combined integration branch contains one authoritative V13 and leaves V1–V12 unchanged.
 
-EDT-08 and EDT-09 branches currently carry local copies of V13 and the shared writer so each can run independently. Before merging PRs, keep one authoritative V13 migration in the dependency branch and reconcile duplicate shared changes under explicit Git integration approval.
+1. Before deployment, compare the target Flyway schema history with the repository. Confirm V1–V12 checksums and that no applied or pending migration has claimed version 13 or a later version that conflicts with V13. Confirm the target PostgreSQL version supports the SQL, that `review_cycles` and `staff_users` have the expected keys, and that the new table, columns, functions, and triggers do not already exist under another migration.
+2. Confirm application rollout order with the Revisor developer. The history-aware Revisor assessment writer and Editor correction/resubmission/withdrawal code must be deployed together after V13. Pause assessment and resubmission writes during a rollback to an older application version, because that version does not write immutable history.
+3. Take a verified backup and agree on a maintenance window and rollback owner. Run the approved Flyway deployment through Abdullah's normal pipeline. Do not run V13 from an Editor worktree or through this report.
+4. Verify Flyway records V13 once, preexisting cycles retain `assessment_history_complete=false`, new cycles use `true`, and a new assessment creates one immutable history row. Check application logs, lock duration, and assessment errors before enabling normal traffic.
+5. If application rollback is needed, retain the additive V13 schema and history. Do not run destructive down SQL or delete historical rows. Restore from the approved backup only under Abdullah's incident procedure, accounting for any writes made since that backup.
+
+The exact migration SQL is linked above. No SQL was executed against shared Neon during Editor integration or this documentation update.
