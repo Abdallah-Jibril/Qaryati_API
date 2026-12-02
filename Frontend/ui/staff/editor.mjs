@@ -14,23 +14,25 @@ const numericFields = new Set(["elevationMeters", "landAreaDunams", "latitude", 
 
 /** Shows the editor's workload counters and links to the relevant queues. */
 export async function editorOverview(container) {
-    container.innerHTML = loading();
-    try {
-        const summary = await request(EDITOR + "/dashboard");
-        if (!container.isConnected) return;
-        container.innerHTML = `<div class="stat-grid">
-            ${stat("file", t("مسوداتي", "My drafts"), summary.drafts, "drafts")}
-            ${stat("map", t("قرى جديدة معيّنة", "New village assignments"), summary.newVillageAssignments, "assignments")}
-            ${stat("clock", t("طلبات قيد المراجعة", "Submissions in review"), summary.pendingSubmissions, "submissions")}
-            ${stat("check", t("طلبات معتمدة", "Approved submissions"), summary.approvedSubmissions, "submissions")}
-        </div><div class="workspace-links">
+    container.innerHTML = `<div class="stat-grid" data-metrics aria-live="polite">${loading()}</div>
+        <div class="workspace-links">
             ${shortcut("file", t("كمّل مسوداتك", "Continue drafts"), t("افتح مسودة تعديل وكمّل المعلومات.", "Open an amendment draft and continue editing."), "drafts")}
             ${shortcut("map", t("القرى المعيّنة إليّ", "Assigned villages"), t("تابع القرى الجديدة اللي بتوثّقها.", "Track the new villages you are documenting."), "assignments")}
             ${shortcut("clock", t("سجل العمليات", "Audit log"), t("تتبّع أعمال حسابك وصدّرها إلى Excel.", "Review your account’s activity and export it to Excel."), "audit")}
         </div><div data-activity></div>`;
-        recentActivity(container.querySelector("[data-activity]"));
+    const metrics = container.querySelector("[data-metrics]");
+    recentActivity(container.querySelector("[data-activity]"));
+    try {
+        const summary = await request(EDITOR + "/dashboard");
+        if (!metrics.isConnected) return;
+        metrics.innerHTML = [
+            stat("file", t("مسوداتي", "My drafts"), summary.drafts, "drafts"),
+            stat("map", t("قرى جديدة معيّنة", "New village assignments"), summary.newVillageAssignments, "assignments"),
+            stat("clock", t("طلبات قيد المراجعة", "Submissions in review"), summary.pendingSubmissions, "submissions"),
+            stat("check", t("طلبات معتمدة", "Approved submissions"), summary.approvedSubmissions, "submissions"),
+        ].join("");
     } catch (error) {
-        if (container.isConnected) container.innerHTML = failure(error);
+        if (metrics.isConnected) metrics.innerHTML = failure(error);
     }
 }
 
@@ -146,7 +148,7 @@ async function openDraft(path, assigned, refresh) {
         const reload = () => openDraft(path, assigned, refresh);
         const editable = Boolean(draft._links?.update);
         const canSubmit = Boolean(draft._links?.submit);
-        const canResubmit = editable && draft.status === "REJECTED";
+        const canResubmit = Boolean(draft._links?.resubmit);
         const reviewPath = apiPath(draft._links?.review, submissionPath(draft.requestId) + "/review");
         view.body.innerHTML = `${badge(draft.status)}
             ${facts([[t("معرّف القرية", "Village ID"), draft.villageId], [t("الإصدار", "Version"), number(draft.version)]])}
@@ -243,7 +245,7 @@ async function editDraft(draft, assigned, refresh) {
 
 /** Loads eligible revisors and submits the draft version to the selected reviewer. */
 async function submitDraft(draft, path, reviewPath, refresh) {
-    const resubmitting = draft.status === "REJECTED";
+    const resubmitting = Boolean(draft._links?.resubmit);
     const title = resubmitting ? t("أعد إرسال المسودة", "Resubmit the draft") : t("أرسل المسودة للمراجعة", "Submit draft for review");
     const submit = dialogView(title, loading());
     try {
@@ -257,7 +259,9 @@ async function submitDraft(draft, path, reviewPath, refresh) {
         submit.body.innerHTML = operationForm(select(t("المراجع", "Reviewer"), "revisorId",
             revisors.map(item => [item.id, item.fullName]), "", true), t("أكد الإرسال", "Confirm submission"));
         formAction(submit.body.querySelector("form"), async form => {
-            const target = resubmitting ? submissionPath(draft.requestId) + "/resubmit" : apiPath(draft._links?.submit, path + "/submit");
+            const target = resubmitting
+                ? apiPath(draft._links.resubmit, submissionPath(draft.requestId) + "/resubmit")
+                : apiPath(draft._links?.submit, path + "/submit");
             await request(target, {
                 method: "POST", body: {expectedVersion: draft.version, revisorId: fields(form).revisorId},
             });

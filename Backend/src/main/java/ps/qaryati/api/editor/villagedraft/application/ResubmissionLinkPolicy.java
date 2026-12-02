@@ -31,7 +31,15 @@ public class ResubmissionLinkPolicy
     private final EligibleRevisorQueryService revisors;
     private final VillageRepository villages;
 
-    /** Checks the same persisted proposal, history, target and reviewer conditions as resubmit. */
+    /**
+     * Checks whether an owned rejected draft has a valid correction and can advertise resubmission.
+     * The command validates the current version and selected reviewer again when the action is used.
+     *
+     * @param owner authenticated editor that owns the request
+     * @param requestId content request to inspect
+     * @param version draft version returned to the caller
+     * @return whether the draft detail can include the resubmit and revisors links
+     */
     public boolean eligible(UUID owner, UUID requestId, long version)
     {
         var request = requests.findByIdAndAssignedEditorId(requestId, owner).orElse(null);
