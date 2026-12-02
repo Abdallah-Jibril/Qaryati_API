@@ -10,6 +10,9 @@ import ps.qaryati.api.revisor.citationassessment.api.dto.*;
 import ps.qaryati.api.revisor.citationassessment.infrastructure.*;
 import ps.qaryati.api.reference.source.domain.*;
 import ps.qaryati.api.reference.source.infrastructure.SourceCitationRepository;
+import ps.qaryati.api.reference.source.infrastructure.CitationAssessmentHistoryRepository;
+import ps.qaryati.api.editor.villagedraft.infrastructure.ReviewCycleRepository;
+import ps.qaryati.api.editor.villagedraft.infrastructure.VillageContentRequestRepository;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +26,9 @@ public class CitationAssessmentCommandService
     private final CitationAssessmentQueryRepository queries;
     private final CitationAssessmentMapper mapper;
     private final AuditLogWriter audit;
+    private final VillageContentRequestRepository requests;
+    private final ReviewCycleRepository cycles;
+    private final CitationAssessmentHistoryRepository history;
 
     /**
      * Locks the citation, checks the active assignment and pending state, and records the evidence decision with its audit event.
@@ -38,19 +44,32 @@ public class CitationAssessmentCommandService
             AssessCitationRequest request, String correlationId)
     {
         validate(request);
+        CitationAssessmentContext located = queries.findContext(citationId)
+                .orElseThrow(CitationAssessmentNotFoundException::new);
+        var contentRequest = requests.findLockedById(located.requestId())
+                .orElseThrow(CitationAssessmentNotFoundException::new);
+        var cycle = cycles.findLockedByRequestIdAndCycleNumber(
+                contentRequest.getId(), contentRequest.getCurrentReviewCycle())
+                .orElseThrow(CitationAssessmentNotFoundException::new);
         SourceCitation citation = citations.findByIdForUpdate(citationId)
                 .orElseThrow(CitationAssessmentNotFoundException::new);
         CitationAssessmentContext context = queries.findContext(citationId)
                 .orElseThrow(CitationAssessmentNotFoundException::new);
+        if (!contentRequest.getId().equals(context.requestId()) || !"IN_REVIEW".equals(cycle.getStatus()))
+            throw CitationAssessmentStateException.requestNotPendingReview();
         if (!"PENDING_REVIEW".equals(context.requestStatus()))
             throw CitationAssessmentStateException.requestNotPendingReview();
         CitationAssessmentQueryService.requireActiveCycleRevisor(context, revisorId);
+        if (!revisorId.equals(cycle.getReviewerId()))
+            throw new CitationAssessmentAuthorizationException();
         if (citation.getEvidenceStatus() != EvidenceStatus.PENDING)
             throw CitationAssessmentStateException.alreadyAssessed();
 
         Instant assessedAt = Instant.now();
         citation.assess(request.evidenceStatus(), revisorId, request.assessmentNote(), assessedAt);
         citations.saveAndFlush(citation);
+        if (history.recordAssessment(cycle.getId(), citation, revisorId, assessedAt) != 1)
+            throw CitationAssessmentStateException.requestNotPendingReview();
         audit.write(new AuditContext(revisorId, "REVISOR", context.villageId(), context.requestId(), correlationId),
                 new AuditEvent("CONTENT_REQUEST_UPDATED", "SOURCE_CITATION", citationId, "CITATION_ASSESSED"),
                 Map.of("evidenceStatus", EvidenceStatus.PENDING),

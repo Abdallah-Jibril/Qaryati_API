@@ -19,19 +19,20 @@ import java.util.UUID;
 public class AssignedNewVillageHypermediaAssembler
 {
     private static final String LINKS = "_links";
+    private static final String EDITOR_SEGMENT = "editor";
     private final ObjectMapper json;
 
     /** Adds assignment links and exposes submission when the proposed changes have citations. */
     public ObjectNode draft(VillageDraftResponse draft)
     {
         ObjectNode result = json.valueToTree(draft);
-        ObjectNode links = resourceLinks(draft.requestId());
-        if (!draft.changes().isEmpty()
+        ObjectNode links = resourceLinks(draft.requestId(), draft.status());
+        if ("DRAFT".equals(draft.status()) && !draft.changes().isEmpty()
                 && draft.changes().stream().allMatch(change -> !change.citations().isEmpty()))
         {
             link(links, "submit", path().path("/{id}/submit")
                     .buildAndExpand(draft.requestId()).toUriString(), "POST");
-            link(links, "revisors", contextPath().pathSegment("api", "v1", "editor", "revisors")
+            link(links, "revisors", contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "revisors")
                     .toUriString(), "GET");
         }
         result.set(LINKS, links);
@@ -44,7 +45,8 @@ public class AssignedNewVillageHypermediaAssembler
         ObjectNode result = json.valueToTree(page);
         var content = result.withArray("content");
         for (int i = 0; i < page.content().size(); i++)
-            ((ObjectNode) content.get(i)).set(LINKS, resourceLinks(page.content().get(i).requestId()));
+            ((ObjectNode) content.get(i)).set(LINKS,
+                    resourceLinks(page.content().get(i).requestId(), page.content().get(i).status()));
         ObjectNode links = json.createObjectNode();
         link(links, "self", pageUrl(page.page(), page.size(), search), "GET");
         if (page.page() > 0) link(links, "prev", pageUrl(page.page() - 1, page.size(), search), "GET");
@@ -63,12 +65,15 @@ public class AssignedNewVillageHypermediaAssembler
     }
 
     /** Builds the links for reading and editing an individual assignment. */
-    private ObjectNode resourceLinks(UUID requestId)
+    private ObjectNode resourceLinks(UUID requestId, String status)
     {
         ObjectNode links = json.createObjectNode();
         String self = path().path("/{id}").buildAndExpand(requestId).toUriString();
         link(links, "self", self, "GET");
         link(links, "update", self, "PATCH");
+        if ("REJECTED".equals(status))
+            link(links, "review", contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "submissions",
+                    requestId.toString(), "review").toUriString(), "GET");
         link(links, "assignments", path().toUriString(), "GET");
         return links;
     }
@@ -87,7 +92,7 @@ public class AssignedNewVillageHypermediaAssembler
     /** Returns the common base path for new-village assignment links. */
     private static UriComponentsBuilder path()
     {
-        return contextPath().pathSegment("api", "v1", "editor", "new-village-assignments");
+        return contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "new-village-assignments");
     }
 
     /** Builds a page link while retaining the village filter. */

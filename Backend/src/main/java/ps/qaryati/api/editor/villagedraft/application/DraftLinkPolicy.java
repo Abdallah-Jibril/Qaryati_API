@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class DraftLinkPolicy
 {
+    private static final String DRAFT = "DRAFT";
     private final DraftLinkAvailabilityRepository repository;
 
     /**
@@ -25,7 +26,7 @@ public class DraftLinkPolicy
      * @param deletable the deletable supplied to this operation
      * @param submittable whether the draft has changes with citations and no applied changes
      */
-    public record Access(UUID villageId, long version, boolean published, Set<UUID> appliedChanges,
+    public record Access(UUID villageId, long version, String status, boolean published, Set<UUID> appliedChanges,
                          boolean deletable, boolean submittable)
     {
         /**
@@ -48,7 +49,8 @@ public class DraftLinkPolicy
          */
         public boolean editable(UUID village, long returnedVersion)
         {
-            return published && villageId.equals(village) && version == returnedVersion;
+            return (DRAFT.equals(status) || "REJECTED".equals(status))
+                    && published && villageId.equals(village) && version == returnedVersion;
         }
 
         /**
@@ -83,7 +85,8 @@ public class DraftLinkPolicy
          */
         public boolean submittable(UUID village, long returnedVersion)
         {
-            return editable(village, returnedVersion) && submittable && appliedChanges.isEmpty();
+            return DRAFT.equals(status) && editable(village, returnedVersion)
+                    && submittable && appliedChanges.isEmpty();
         }
     }
 
@@ -105,6 +108,7 @@ public class DraftLinkPolicy
             var applied = rows.stream().map(DraftLinkAvailabilityRepository.Availability::getAppliedChangeId)
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             result.put(id, new Access(root.getVillageId(), root.getVersion(),
+                    Objects.requireNonNullElse(root.getRequestStatus(), DRAFT),
                     "PUBLISHED".equals(root.getVillageStatus()), applied,
                     Boolean.TRUE.equals(root.getDeletable()), Boolean.TRUE.equals(root.getSubmittable())));
         });

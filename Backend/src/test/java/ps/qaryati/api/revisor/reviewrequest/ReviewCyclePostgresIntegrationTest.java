@@ -65,6 +65,8 @@ class ReviewCyclePostgresIntegrationTest extends PostgresIntegrationTest
 
     @BeforeEach void seed()
     {
+        // The shared disposable container retains immutable history from other integration tests.
+        jdbc.execute("truncate table review_cycle_citation_assessments");
         jdbc.update("delete from review_cycles");
         jdbc.update("delete from village_content_requests");
         reviewer = staff("REVISOR");

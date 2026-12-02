@@ -34,6 +34,7 @@ class VillageDraftServiceTest
     private final AuditLogWriter audit = mock(AuditLogWriter.class);
     private final StaffUserRepository staffUsers = mock(StaffUserRepository.class);
     private final AssignedNewVillageRepository assignedNewVillages = mock(AssignedNewVillageRepository.class);
+    private final CitationAssessmentHistoryRepository assessmentHistory = mock(CitationAssessmentHistoryRepository.class);
     private final VillageContentRequest root = new VillageContentRequest(village, owner);
     private final List<ContentChange> rows = new ArrayList<>();
     private VillageDraftService service;
@@ -44,7 +45,7 @@ class VillageDraftServiceTest
         var validator = new ContentChangeValidator();
         service = new VillageDraftService(requests, changes, citations, sources, targets, validator,
                 Validation.buildDefaultValidatorFactory().getValidator(), new VillageDraftMapper(json), json, audit,
-                staffUsers, assignedNewVillages);
+                staffUsers, assignedNewVillages, assessmentHistory);
         when(staffUsers.findLockedById(owner)).thenReturn(Optional.of(
                 new StaffUser(owner, "Test Editor", "editor@example.test", "unused-hash", StaffRole.EDITOR)));
         when(requests.findByIdAndAssignedEditorId(request, owner)).thenReturn(Optional.of(root));

@@ -134,14 +134,39 @@ public interface VillageContentRequestRepository extends Repository<VillageConte
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update VillageContentRequest r
+            set r.version = r.version + 1, r.updatedAt = CURRENT_TIMESTAMP
+            where r.id = :id and r.assignedEditorId = :owner
+              and r.status = 'REJECTED' and r.type = 'UPDATE_VILLAGE' and r.version = :version
+            """)
+    int claimRejectedVersion(@Param("id") UUID id, @Param("owner") UUID owner, @Param("version") long version);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update VillageContentRequest r
             set r.status = 'PENDING_REVIEW', r.submittedAt = :submittedAt,
                 r.currentReviewCycle = r.currentReviewCycle + 1,
                 r.version = r.version + 1, r.updatedAt = CURRENT_TIMESTAMP
             where r.id = :id and r.assignedEditorId = :owner
               and r.status = 'DRAFT' and r.type = :type and r.version = :version
-              and r.currentReviewCycle = 0
+              and (r.currentReviewCycle = 0 or exists (
+                  select 1 from ReviewCycle c where c.requestId = r.id
+                    and c.cycleNumber = r.currentReviewCycle and c.status = 'WITHDRAWN'))
             """)
     int submit(@Param("id") UUID id, @Param("owner") UUID owner,
                @Param("version") long version, @Param("submittedAt") Instant submittedAt,
                @Param("type") String type);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update VillageContentRequest r
+            set r.status = 'PENDING_REVIEW', r.submittedAt = :submittedAt,
+                r.currentReviewCycle = r.currentReviewCycle + 1,
+                r.version = r.version + 1, r.updatedAt = CURRENT_TIMESTAMP
+            where r.id = :id and r.assignedEditorId = :owner
+              and r.status = 'REJECTED' and r.version = :version
+              and exists (select 1 from ReviewCycle c where c.requestId = r.id
+                  and c.cycleNumber = r.currentReviewCycle and c.status = 'REJECTED')
+            """)
+    int resubmit(@Param("id") UUID id, @Param("owner") UUID owner,
+                 @Param("version") long version, @Param("submittedAt") Instant submittedAt);
 }

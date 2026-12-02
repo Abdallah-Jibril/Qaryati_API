@@ -58,7 +58,9 @@ public class AssignedNewVillageQueryService
     {
         VillageContentRequest root = requests.findByIdAndAssignedEditorId(requestId, editor)
                 .orElseThrow(DraftException::notFound);
-        VillageDraftService.requireAssignedNewVillage(root);
+        if (!"NEW_VILLAGE".equals(root.getType())
+                || !("DRAFT".equals(root.getStatus()) || "REJECTED".equals(root.getStatus())))
+            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
         targets.requireAssignedDraftVillageForRead(root.getVillageId());
         return root;
     }
