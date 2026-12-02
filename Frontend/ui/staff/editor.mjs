@@ -8,6 +8,7 @@ import {villageFields} from "../visitor/contributions.mjs";
 const EDITOR = "/api/v1/editor";
 const DRAFTS = EDITOR + "/drafts";
 const ASSIGNMENTS = EDITOR + "/new-village-assignments";
+const SUBMISSIONS = EDITOR + "/submissions";
 const SOURCES = "/api/v1/reference/sources";
 const numericFields = new Set(["elevationMeters", "landAreaDunams", "latitude", "longitude"]);
 
@@ -20,8 +21,8 @@ export async function editorOverview(container) {
         container.innerHTML = `<div class="stat-grid">
             ${stat("file", t("مسوداتي", "My drafts"), summary.drafts, "drafts")}
             ${stat("map", t("قرى جديدة معيّنة", "New village assignments"), summary.newVillageAssignments, "assignments")}
-            ${stat("clock", t("طلبات قيد المراجعة", "Submissions in review"), summary.pendingSubmissions)}
-            ${stat("check", t("طلبات معتمدة", "Approved submissions"), summary.approvedSubmissions)}
+            ${stat("clock", t("طلبات قيد المراجعة", "Submissions in review"), summary.pendingSubmissions, "submissions")}
+            ${stat("check", t("طلبات معتمدة", "Approved submissions"), summary.approvedSubmissions, "submissions")}
         </div><div class="workspace-links">
             ${shortcut("file", t("كمّل مسوداتك", "Continue drafts"), t("افتح مسودة تعديل وكمّل المعلومات.", "Open an amendment draft and continue editing."), "drafts")}
             ${shortcut("map", t("القرى المعيّنة إليّ", "Assigned villages"), t("تابع القرى الجديدة اللي بتوثّقها.", "Track the new villages you are documenting."), "assignments")}
@@ -45,6 +46,62 @@ export function editorDrafts(container, assigned = false) {
     });
     const create = table.toolbar.querySelector("[data-new]");
     if (create) create.onclick = () => pickVillage(table.refresh);
+}
+
+/** Lists reviewable submissions and restores access to pending or withdrawn work after a reload. */
+export function editorSubmissions(container) {
+    tableView(container, {
+        path: SUBMISSIONS,
+        headings: [t("الطلب", "Submission"), t("الحالة", "Status"), t("آخر تحديث", "Last updated")],
+        cells: item => [e(item.title), badge(item.status), timeCell(item.updatedAt)],
+        open: (item, refresh) => openReview(apiPath(item._links?.review, submissionPath(item.submissionId) + "/review"), refresh),
+    });
+}
+
+function submissionPath(id) {
+    return SUBMISSIONS + "/" + encodeURIComponent(id);
+}
+
+/** Displays preserved review cycles and enables actions supported by the current submission state. */
+async function openReview(path, refresh) {
+    const view = dialogView(t("ملاحظات المراجعة", "Review feedback"), loading(), true);
+    try {
+        const review = await request(path);
+        if (!view.active()) return;
+        const draft = review._links?.correct ?? review._links?.draft;
+        view.body.innerHTML = `${badge(review.status)}
+            <div class="change-list">${review.reviewCycles.map(cycle => `
+                <article class="panel">
+                    <div class="panel-title"><h3>${t("دورة المراجعة", "Review cycle")} ${number(cycle.revision)}</h3>${badge(cycle.status)}</div>
+                    <p class="muted">${e(cycle.reviewer?.fullName ?? "")} · ${timeCell(cycle.submittedAt)}</p>
+                    ${cycle.reviewComment ? `<p dir="auto">${e(cycle.reviewComment)}</p>` : ""}
+                    ${cycle.citationAssessments.length ? `<ul class="clean-list">${cycle.citationAssessments.map(assessment => `
+                        <li>${badge(assessment.evidenceStatus)} <strong dir="auto">${e(assessment.sourceSnapshot?.title ?? assessment.sourceId)}</strong>
+                            ${assessment.assessmentNote ? `<p dir="auto">${e(assessment.assessmentNote)}</p>` : ""}</li>`).join("")}</ul>` : ""}
+                    ${cycle.assessmentHistoryComplete ? "" : `<p class="muted">${t("قد يكون سجل تقييمات هذه الدورة القديمة غير مكتمل.", "This older cycle may have incomplete assessment history.")}</p>`}
+                </article>`).join("")}</div>
+            <div class="action-row">
+                ${draft ? `<button class="btn secondary" type="button" data-review-draft>${t("افتح المسودة", "Open draft")}</button>` : ""}
+                ${review._links?.withdraw ? `<button class="btn danger-outline" type="button" data-withdraw>${t("اسحب الطلب", "Withdraw submission")}</button>` : ""}
+            </div>`;
+        const open = view.body.querySelector("[data-review-draft]");
+        if (open) open.onclick = () => {
+            const draftPath = apiPath(draft, DRAFTS + "/" + encodeURIComponent(review.submissionId));
+            openDraft(draftPath, draftPath.startsWith(ASSIGNMENTS + "/"), refresh);
+        };
+        const withdraw = view.body.querySelector("[data-withdraw]");
+        if (withdraw) withdraw.onclick = () => actionDialog({
+            title: t("اسحب الطلب من المراجعة", "Withdraw from review"), danger: true,
+            fieldsHtml: textarea(t("سبب السحب", "Reason for withdrawal"), "reason", 'required maxlength="2000" rows="3"'),
+            submit: t("أكد السحب", "Confirm withdrawal"),
+            perform: values => request(apiPath(review._links.withdraw, submissionPath(review.submissionId) + "/withdraw"), {
+                method: "POST", body: {reason: values.reason, expectedVersion: review.version},
+            }),
+            refresh: () => { refresh(); openReview(path, refresh); },
+        });
+    } catch (error) {
+        if (view.active()) view.body.innerHTML = failure(error);
+    }
 }
 
 function pickVillage(refresh) {
@@ -89,18 +146,24 @@ async function openDraft(path, assigned, refresh) {
         const reload = () => openDraft(path, assigned, refresh);
         const editable = Boolean(draft._links?.update);
         const canSubmit = Boolean(draft._links?.submit);
+        const canResubmit = editable && draft.status === "REJECTED";
+        const reviewPath = apiPath(draft._links?.review, submissionPath(draft.requestId) + "/review");
         view.body.innerHTML = `${badge(draft.status)}
             ${facts([[t("معرّف القرية", "Village ID"), draft.villageId], [t("الإصدار", "Version"), number(draft.version)]])}
             ${showChanges(draft.changes, !assigned)}
             <div class="action-row">
                 ${editable ? `<button type="button" class="btn primary" data-add>${icon("plus", 17)}${t("أضف تعديلًا", "Add a change")}</button>` : ""}
-                ${canSubmit ? `<button type="button" class="btn secondary" data-submit>${t("أرسل للمراجعة", "Submit for review")}</button>` : ""}
+                ${canSubmit || canResubmit ? `<button type="button" class="btn secondary" data-submit>${canResubmit
+                    ? t("أعد الإرسال", "Resubmit for review") : t("أرسل للمراجعة", "Submit for review")}</button>` : ""}
+                ${draft._links?.review ? `<button type="button" class="btn secondary" data-feedback>${t("ملاحظات المراجعة", "Review feedback")}</button>` : ""}
                 ${draft._links?.delete ? `<button type="button" class="btn danger-outline" data-delete>${t("احذف المسودة", "Delete draft")}</button>` : ""}
             </div>`;
         const add = view.body.querySelector("[data-add]");
         if (add) add.onclick = () => editDraft(draft, assigned, refresh);
         const submit = view.body.querySelector("[data-submit]");
-        if (submit) submit.onclick = () => submitDraft(draft, path, refresh);
+        if (submit) submit.onclick = () => submitDraft(draft, path, reviewPath, refresh);
+        const feedback = view.body.querySelector("[data-feedback]");
+        if (feedback) feedback.onclick = () => openReview(reviewPath, refresh);
         const remove = view.body.querySelector("[data-delete]");
         if (remove) remove.onclick = () => actionDialog({
             title: t("احذف المسودة", "Delete draft"), fieldsHtml: "", danger: true,
@@ -179,8 +242,10 @@ async function editDraft(draft, assigned, refresh) {
 }
 
 /** Loads eligible revisors and submits the draft version to the selected reviewer. */
-async function submitDraft(draft, path, refresh) {
-    const submit = dialogView(t("أرسل المسودة للمراجعة", "Submit draft for review"), loading());
+async function submitDraft(draft, path, reviewPath, refresh) {
+    const resubmitting = draft.status === "REJECTED";
+    const title = resubmitting ? t("أعد إرسال المسودة", "Resubmit the draft") : t("أرسل المسودة للمراجعة", "Submit draft for review");
+    const submit = dialogView(title, loading());
     try {
         const result = await request(apiPath(draft._links?.revisors, EDITOR + "/revisors"));
         if (!submit.active()) return;
@@ -192,12 +257,13 @@ async function submitDraft(draft, path, refresh) {
         submit.body.innerHTML = operationForm(select(t("المراجع", "Reviewer"), "revisorId",
             revisors.map(item => [item.id, item.fullName]), "", true), t("أكد الإرسال", "Confirm submission"));
         formAction(submit.body.querySelector("form"), async form => {
-            await request(apiPath(draft._links?.submit, path + "/submit"), {
+            const target = resubmitting ? submissionPath(draft.requestId) + "/resubmit" : apiPath(draft._links?.submit, path + "/submit");
+            await request(target, {
                 method: "POST", body: {expectedVersion: draft.version, revisorId: fields(form).revisorId},
             });
-            if (submit.active()) closeDialog();
             notify(t("تم إرسال المسودة للمراجعة.", "Draft submitted for review."));
             refresh();
+            if (submit.active()) openReview(reviewPath, refresh);
         });
     } catch (error) {
         if (submit.active()) submit.body.innerHTML = failure(error);

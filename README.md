@@ -13,6 +13,7 @@ Qaryati combines a public village atlas with an editorial workspace. The website
 | **University** | [An-Najah National University](https://www.najah.edu/en/) |
 | **Course** | [Advanced Software Engineering (10636512)](https://www.najah.edu/en/academic/undergraduate-programs/program/computer-engineering/study-plan/) |
 | **Semester** | Fall 2026–2027 |
+| **Supervisor** | Dr. Amjad AbuHassan |
 
 ### Project team
 
@@ -41,7 +42,7 @@ The website supports right-to-left Arabic, left-to-right English, and light and 
 | --- | --- |
 | **Visitor** | Browse published villages, filter by area, view profiles and timelines, search nearby, and submit a village suggestion or correction without a staff account. |
 | **Administrator** | Manage staff accounts, roles, account status, and unlocks. Review new-village proposals, assign accepted proposals to editors, manage alerts, and archive or restore villages. |
-| **Editor** | Work on assigned villages or draft amendments for published villages, add proposed changes and evidence, and submit drafts for review. |
+| **Editor** | Document assigned villages and draft amendments, cite sources, and send work to a reviewer. The submissions workspace shows review feedback and citation assessments, allows correction and resubmission after rejection, and allows withdrawal of an open review. |
 | **Reviewer** (`REVISOR`) | Inspect assigned review requests, assess citations, review visitor corrections, and record approval or rejection decisions. |
 
 A new-village suggestion starts with a visitor. An administrator can reject it with a reason or assign it to an active editor. Assignment creates a draft. The editor documents the village and submits the draft for review. The public catalog reads published records, so pending drafts and archived villages stay out of visitor search results.
@@ -112,6 +113,8 @@ With a packaged JAR, run `java -Dqaryati.frontend.open-browser=true -jar <jar-fi
 
 Connect this repository in Render and create a Blueprint from the branch containing [render.yaml](render.yaml). Set the PostgreSQL connection credentials and password setup key in the service environment. The public HTTPS URL is available after the catalog health check passes.
 
+The team deployment is available at [qaryatipalestine.com](https://qaryatipalestine.com/). Cloudflare manages the public domain. Render runs the Spring Boot service from the repository's [Dockerfile](Dockerfile), which packages the web frontend and REST API together. Neon hosts the database.
+
 The public web service tracks `develop` and Render builds and deploys each pushed commit or merged pull request on that branch. Keep the same web service to retain its public URL and database connection if the team later switches deploys to `main`.
 
 Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to use Neon with a dedicated application role. Set `SPRING_FLYWAY_ENABLED=false` for a runtime that connects to an already migrated database using a role without schema ownership. Published catalog changes are visible to visitors once they are committed to the shared database.
@@ -130,6 +133,10 @@ Instances sharing the password setup queue use the same `PASSWORD_SETUP_ENCRYPTI
 | `POST /api/v1/contribution/visitor-suggestions/new-village` | Send a village proposal for review. |
 | `POST /api/v1/contribution/visitor-suggestions/correction` | Suggest a correction to an existing record. |
 | `POST /api/v1/auth/login` | Sign in as a staff member and obtain an access token. |
+| `GET /api/v1/editor/submissions` | Page through the active editor's own submitted requests. |
+| `GET /api/v1/editor/submissions/{submissionId}/review` | Read the current disposition and preserved review feedback. |
+| `POST /api/v1/editor/submissions/{submissionId}/resubmit` | Send a corrected rejected submission back for review using its current version. |
+| `POST /api/v1/editor/submissions/{submissionId}/withdraw` | Withdraw a still-open review with a reason and current version. |
 | `GET /api/v1/audit-logs` | List audit events visible to the signed-in employee. |
 | `GET /api/v1/audit-logs/export` | Download those filtered events as an Excel workbook. |
 
@@ -144,6 +151,8 @@ On the website, open **Nearby**, choose a published village or enter latitude an
 
 Staff requests use a Bearer token from login, and the server checks the account's role. Responses include HATEOAS links where applicable, including navigation from a village to its timeline and nearby search.
 
+In the **Qaryati API** Apidog project, use the local base URL for disposable development data or the public domain for published read checks. The [editor API verification notes](Backend/docs/editor/EDT07_EDT08_EDT09_APIDOG_VERIFICATION.md) describe the review, resubmit, and withdraw requests. A passing mock checks the documented responses. The HTTP integration tests exercise the application, permissions, and database.
+
 ## Project structure
 
 | Path | Contents |
@@ -154,7 +163,9 @@ Staff requests use a Bearer token from login, and the server checks the account'
 | [Frontend](Frontend) | Browser entry point, shared UI, visitor atlas, staff workspaces, styles, and static assets. |
 | [GitHub Actions workflow](.github/workflows/ci.yml) | Backend build, tests, and SonarQube Cloud analysis for changes to `develop`. |
 
-Spring MVC handles requests and Spring Security enforces staff access. Spring Data JPA reads and writes PostgreSQL. Selected public catalog reads use Caffeine, with revisions of visible data in their cache keys. Apache POI produces Excel audit exports.
+The backend is a modular monolith. Each feature groups its API, application logic, domain, and persistence code. Spring MVC handles versioned JSON requests and validation. Spring Security checks JWTs, staff roles, and account status. Spring Data JPA persists domain records, and targeted SQL supports search, nearby calculations, and snapshot reads. Selected public catalog reads use Caffeine, with revisions of visible data in their cache keys. Apache POI produces Excel audit exports.
+
+The PostgreSQL review workflow stores a versioned snapshot when a draft is submitted. Review decisions and citation assessments remain associated with their original review cycle. The audit log provides a separate view of who performed supported actions and when.
 
 ## Verify a change
 

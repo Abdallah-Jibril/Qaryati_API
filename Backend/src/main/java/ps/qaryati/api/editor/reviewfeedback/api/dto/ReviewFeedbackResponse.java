@@ -12,6 +12,13 @@ import tools.jackson.databind.JsonNode;
 public record ReviewFeedbackResponse(UUID submissionId, String status, long version, int currentReviewCycle,
                                      List<Cycle> reviewCycles, Map<String, ApiLink> _links)
 {
+    /** One page of an editor's own submissions with links to their review histories. */
+    public record SubmissionPage(List<Submission> content, int page, int size, long totalElements, int totalPages) {}
+
+    /** An owned submission and its current review state. */
+    public record Submission(UUID submissionId, String title, String status, int currentReviewCycle,
+                             Instant updatedAt, Map<String, ApiLink> _links) {}
+
     public record Cycle(UUID reviewCycleId, int revision, String status, String decision,
                         String reviewComment, Instant submittedAt, Instant reviewedAt,
                         Instant withdrawnAt, Reviewer reviewer, boolean assessmentHistoryComplete,

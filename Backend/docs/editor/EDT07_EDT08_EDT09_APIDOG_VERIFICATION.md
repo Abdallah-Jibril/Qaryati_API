@@ -1,5 +1,14 @@
 # EDT-07/08/09 Apidog verification
 
+The Editor workspace reads the authenticated editor's submitted requests through
+`GET /api/v1/editor/submissions?page=0&size=20`. In Apidog, use **List My Submissions**
+(endpoint `47973109`) with the Editor token populated by Staff Login.
+Follow the returned `_links.review` to read the selected review. For local integration
+testing, submit an owned draft, open its current review, and use the returned version
+when withdrawing or when re-submitting a corrected rejected draft. The application
+returns `403` for non-editor staff and excludes submissions owned by other editors
+from the list.
+
 Verified 2026-12-02 against Apidog project **Qaryati API** (`1400042`), main branch, using Apidog CLI 2.2.12.
 
 | Use case | Method and path | Endpoint ID | Responses documented | Mock expectations |

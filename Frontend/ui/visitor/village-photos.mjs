@@ -57,9 +57,17 @@ for (const [id, english, arabic, photo] of [...localPhotographs, ...archivePhoto
     creditBySeedName.set(seedName(english, arabic), photo);
 }
 creditBySeedName.set(seedName("Kafr Rumman", "كفر رمان"), {
-    src: "/ui/assets/media/kafr-rumman.255baefcaa51.webp",
-    thumbnail: "/ui/assets/media/kafr-rumman-thumb.e06e06246888.webp",
-    author: "Qassam Bdeir",
+    src: "/ui/assets/media/kafr-rumman.2ec9b2d8ea5f.webp",
+    thumbnail: "/ui/assets/media/kafr-rumman-thumb.103a4e7e217f.webp",
+    author: "مهند قدارة",
+});
+creditBySeedName.set(seedName("Al-Shaykh Muwannis", "الشيخ مونس"), {
+    src: "https://commons.wikimedia.org/wiki/Special:FilePath/PikiWiki_Israel_6867_the_green_house.jpg?width=900",
+    source: "https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_6867_the_green_house.jpg",
+    author: "Dr. Avishai Teicher",
+    license: "https://creativecommons.org/licenses/by/2.5/",
+    licenseName: "CC BY 2.5",
+    caption: ["البيت الأخضر، أحد المباني الباقية من القرية", "The Green House, a surviving village building"],
 });
 
 /** Matches a photo by village ID, with a bilingual match for independently seeded development databases. */
