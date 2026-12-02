@@ -39,7 +39,7 @@ class CitationAssessmentCommandServiceTest
     {
         service = new CitationAssessmentCommandService(citations, queries, mapper, audit,
                 requests, cycles, history);
-        when(history.record(any(), any(), any(), any())).thenReturn(1);
+        when(history.recordAssessment(any(), any(), any(), any())).thenReturn(1);
     }
 
     @Test void editorSelectedRevisorForActiveCycleCanAssess()
@@ -102,9 +102,9 @@ class CitationAssessmentCommandServiceTest
         when(cycles.findLockedByRequestIdAndCycleNumber(context.requestId(), 1))
                 .thenReturn(Optional.of(closed));
 
+        AssessCitationRequest assessment = new AssessCitationRequest(EvidenceStatus.ACCEPTED, null);
         assertEquals("QRY-REF-006", assertThrows(CitationAssessmentStateException.class,
-                () -> service.assess(revisor, citationId,
-                        new AssessCitationRequest(EvidenceStatus.ACCEPTED, null), "trace")).getCode());
+                () -> service.assess(revisor, citationId, assessment, "trace")).getCode());
         verify(citations, never()).saveAndFlush(any());
     }
 
@@ -118,20 +118,20 @@ class CitationAssessmentCommandServiceTest
         when(cycles.findLockedByRequestIdAndCycleNumber(context.requestId(), 1))
                 .thenReturn(Optional.of(reassigned));
 
+        AssessCitationRequest assessment = new AssessCitationRequest(EvidenceStatus.ACCEPTED, null);
         assertThrows(CitationAssessmentAuthorizationException.class,
-                () -> service.assess(revisor, citationId,
-                        new AssessCitationRequest(EvidenceStatus.ACCEPTED, null), "trace"));
+                () -> service.assess(revisor, citationId, assessment, "trace"));
         verify(citations, never()).saveAndFlush(any());
     }
 
     @Test void rejectsWhenTheFrozenCitationCannotBeRecorded()
     {
         prepare(citation(), context(revisor, "PENDING_REVIEW"));
-        when(history.record(any(), any(), any(), any())).thenReturn(0);
+        when(history.recordAssessment(any(), any(), any(), any())).thenReturn(0);
 
+        AssessCitationRequest assessment = new AssessCitationRequest(EvidenceStatus.ACCEPTED, null);
         assertEquals("QRY-REF-006", assertThrows(CitationAssessmentStateException.class,
-                () -> service.assess(revisor, citationId,
-                        new AssessCitationRequest(EvidenceStatus.ACCEPTED, null), "trace")).getCode());
+                () -> service.assess(revisor, citationId, assessment, "trace")).getCode());
         verify(citations).saveAndFlush(any());
         verifyNoInteractions(audit);
     }

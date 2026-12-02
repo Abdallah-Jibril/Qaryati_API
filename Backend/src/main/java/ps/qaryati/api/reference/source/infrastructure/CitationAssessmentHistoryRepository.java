@@ -46,7 +46,7 @@ public class CitationAssessmentHistoryRepository
                 """, requestId);
     }
 
-    public int record(UUID reviewCycleId, SourceCitation citation, UUID assessorId, Instant assessedAt)
+    public int recordAssessment(UUID reviewCycleId, SourceCitation citation, UUID assessorId, Instant assessedAt)
     {
         return jdbc.update("""
                 INSERT INTO review_cycle_citation_assessments

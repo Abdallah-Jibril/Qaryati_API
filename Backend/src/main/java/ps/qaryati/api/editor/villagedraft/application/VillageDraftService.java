@@ -36,6 +36,9 @@ public class VillageDraftService
     private static final String DRAFT_UPDATED = "DRAFT_UPDATED";
     private static final String STALE_VERSION = "QRY-EDT-STALE-VERSION";
     private static final String NEW_VALUE_PATH = ".newValue";
+    private static final String DRAFT = "DRAFT";
+    private static final String REJECTED = "REJECTED";
+    private static final String NOT_DRAFT = "QRY-EDT-NOT-DRAFT";
 
     private final VillageContentRequestRepository requests;
     private final ContentChangeRepository changes;
@@ -106,17 +109,7 @@ public class VillageDraftService
         VillageContentRequest root;
         VillageDraftSummaryResponse previous = null;
         if (created)
-        {
-            // Use the same account lock as role changes before assigning new work.
-            staffUsers.findLockedById(owner)
-                    .filter(StaffUser::isActive)
-                    .filter(user -> user.getRole() == StaffRole.EDITOR)
-                    .orElseThrow(() -> new AccessDeniedException("An active editor is required."));
-            targets.requireEditableVillage(villageId);
-            if (requests.existsByAssignedEditorIdAndVillageIdAndStatus(owner, villageId, "DRAFT"))
-                throw DraftException.conflict("QRY-EDT-DRAFT-EXISTS");
-            root = requests.saveAndFlush(new VillageContentRequest(villageId, owner));
-        }
+            root = createDraft(owner, villageId);
         else
         {
             root = owned(owner, input.requestId());
@@ -124,7 +117,7 @@ public class VillageDraftService
             requireEditableProposal(root, "UPDATE_VILLAGE");
             targets.requireEditableVillage(villageId);
             previous = responses.summary(root);
-            if ("REJECTED".equals(root.getStatus())) claimRejected(owner, root.getId(), input.expectedVersion());
+            if (REJECTED.equals(root.getStatus())) claimRejected(owner, root.getId(), input.expectedVersion());
             else claim(owner, root.getId(), input.expectedVersion());
             root = owned(owner, root.getId());
         }
@@ -143,6 +136,19 @@ public class VillageDraftService
         return new SaveResult(created, responses.draft(root, current, refs));
     }
 
+    private VillageContentRequest createDraft(UUID owner, UUID villageId)
+    {
+        // Use the same account lock as role changes before assigning new work.
+        staffUsers.findLockedById(owner)
+                .filter(StaffUser::isActive)
+                .filter(user -> user.getRole() == StaffRole.EDITOR)
+                .orElseThrow(() -> new AccessDeniedException("An active editor is required."));
+        targets.requireEditableVillage(villageId);
+        if (requests.existsByAssignedEditorIdAndVillageIdAndStatus(owner, villageId, DRAFT))
+            throw DraftException.conflict("QRY-EDT-DRAFT-EXISTS");
+        return requests.saveAndFlush(new VillageContentRequest(villageId, owner));
+    }
+
     /** Completes an Admin-created assignment as a proposal; the village stays unpublished. */
     public VillageDraftResponse saveAssignedNewVillage(UUID owner, UUID requestId,
                                                         SaveVillageDraftRequest input, String correlation)
@@ -155,7 +161,7 @@ public class VillageDraftService
         requireEditableProposal(root, "NEW_VILLAGE");
         targets.requireAssignedDraftVillage(root.getVillageId());
         var previous = responses.summary(root);
-        if (("REJECTED".equals(root.getStatus())
+        if ((REJECTED.equals(root.getStatus())
                 ? assignedNewVillages.claimRejectedVersion(requestId, owner, input.expectedVersion())
                 : assignedNewVillages.claimVersion(requestId, owner, input.expectedVersion())) != 1)
             throw DraftException.conflict(STALE_VERSION);
@@ -177,15 +183,15 @@ public class VillageDraftService
 
     static void requireAssignedNewVillage(VillageContentRequest request)
     {
-        if (!"NEW_VILLAGE".equals(request.getType()) || !"DRAFT".equals(request.getStatus()))
-            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
+        if (!"NEW_VILLAGE".equals(request.getType()) || !DRAFT.equals(request.getStatus()))
+            throw DraftException.conflict(NOT_DRAFT);
     }
 
     private static void requireEditableProposal(VillageContentRequest request, String type)
     {
         if (!type.equals(request.getType())
-                || !("DRAFT".equals(request.getStatus()) || "REJECTED".equals(request.getStatus())))
-            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
+                || !(DRAFT.equals(request.getStatus()) || REJECTED.equals(request.getStatus())))
+            throw DraftException.conflict(NOT_DRAFT);
     }
 
     private void claimRejected(UUID owner, UUID id, long version)
@@ -196,7 +202,7 @@ public class VillageDraftService
 
     private void requireAssessmentHistoryPreserved(VillageContentRequest root, List<SourceCitation> refs)
     {
-        if ("REJECTED".equals(root.getStatus())
+        if (REJECTED.equals(root.getStatus())
                 && refs.stream().anyMatch(c -> c.getEvidenceStatus() != EvidenceStatus.PENDING)
                 && !assessmentHistory.canReplaceCurrentAssessments(root.getId(), root.getCurrentReviewCycle()))
             throw DraftException.conflict("QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION");
@@ -255,7 +261,7 @@ public class VillageDraftService
                     "QRY-EDT-FORBIDDEN", "Editor does not own this draft.");
         VillageDraftQueryService.requireDraft(root);
         if (!owner.equals(root.getCreatedByStaffId()))
-            throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
+            throw DraftException.conflict(NOT_DRAFT);
         if (root.getCurrentReviewCycle() != 0 || requests.hasReviewHistory(requestId))
             throw DraftException.conflict("QRY-EDT-REVIEW-HISTORY");
         var previous = responses.summary(root);

@@ -34,17 +34,17 @@ The shared V13 migration is present exactly once. Review cycles and per-cycle ci
 
 | JaCoCo metric | Covered | Missed | Coverage |
 | --- | ---: | ---: | ---: |
-| Instructions | 26788 | 334 | 98.77% |
+| Instructions | 26804 | 334 | 98.77% |
 | Branches | 1695 | 147 | 92.02% |
-| Lines | 4546 | 69 | 98.50% |
-| Methods | 1043 | 6 | 99.43% |
+| Lines | 4551 | 69 | 98.51% |
+| Methods | 1046 | 6 | 99.43% |
 | Classes | 354 | 0 | 100% |
 
 The real HTTP tests start Spring on a random port with signed staff JWTs and disposable PostgreSQL. They verify feedback and withdrawal, plus EDT-08 Revisor assessment and rejection, Editor correction and resubmission, a second cycle, preserved first-cycle citation assessment and snapshot, reset current citation state, unchanged published content, owner masking (404), role denial (403), stale/repeated requests (409), audit counts, and conditional links. Initial draft creation and submission use application services to isolate the subsequent HTTP workflow. EDT-10 suggestion evidence regression tests passed as part of the full suite.
 
 ## Code Quality
 
-`git diff --check` passed. Local review covered ownership, lock order, optimistic versions, transaction boundaries, audit rollback, SQL migration constraints, conditional HATEOAS links, and EDT-10 overlap. No remote SonarCloud analysis or Quality Gate result was available; those remain remote checks.
+`git diff --check` passed. Local review covered ownership, lock order, optimistic versions, transaction boundaries, audit rollback, SQL migration constraints, conditional HATEOAS links, and EDT-10 overlap. SonarCloud's PR #61 analysis at commit `110b652` reported a passing Quality Gate with 25 new issues, 0 accepted issues, 0 security hotspots, 97.3% new-code coverage, and 0.0% new-code duplication. All 25 issue locations were retrieved through the authenticated API and addressed locally: S1192 (7), S3776 (2), S6213 (1), S5961 (1), S5778 (12), and S7467 (2). The fixes preserve the API and state transitions. Remote reanalysis against these edits remains pending because they have not been committed or pushed.
 
 ## Checklist
 

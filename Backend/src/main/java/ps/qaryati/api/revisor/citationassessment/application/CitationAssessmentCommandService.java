@@ -68,7 +68,7 @@ public class CitationAssessmentCommandService
         Instant assessedAt = Instant.now();
         citation.assess(request.evidenceStatus(), revisorId, request.assessmentNote(), assessedAt);
         citations.saveAndFlush(citation);
-        if (history.record(cycle.getId(), citation, revisorId, assessedAt) != 1)
+        if (history.recordAssessment(cycle.getId(), citation, revisorId, assessedAt) != 1)
             throw CitationAssessmentStateException.requestNotPendingReview();
         audit.write(new AuditContext(revisorId, "REVISOR", context.villageId(), context.requestId(), correlationId),
                 new AuditEvent("CONTENT_REQUEST_UPDATED", "SOURCE_CITATION", citationId, "CITATION_ASSESSED"),

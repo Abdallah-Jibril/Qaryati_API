@@ -171,6 +171,12 @@ class EditorWorkflowHttpTest
         assertEquals(correctedVersion + 1, submitted.path("version").asLong());
         assertTrue(submitted.path("_links").has("review"));
         assertEquals(409, call("POST", path + "/resubmit", editorToken, resubmit).statusCode());
+        assertResubmissionHistory(path, editorToken, requestId, firstCycle, citationId, originalSnapshot, village);
+    }
+
+    private void assertResubmissionHistory(String path, String editorToken, UUID requestId, UUID firstCycle,
+                                           UUID citationId, String originalSnapshot, UUID village) throws Exception
+    {
         var feedback = json.readTree(call("GET", path + "/review", editorToken, null).body());
         assertEquals(2, feedback.path("reviewCycles").size());
         assertEquals("IN_REVIEW", feedback.path("reviewCycles").get(0).path("status").asText());

@@ -176,8 +176,9 @@ class ResubmissionPostgresIntegrationTest
                 String.class, village));
         assertEquals(2L, jdbc.queryForObject("select count(*) from audit_logs where request_id=? "
                 + "and action='CONTENT_REQUEST_SUBMITTED'", Long.class, id));
+        long submittedVersion = result.version();
         assertEquals(409, assertThrows(DraftException.class,
-                () -> submissions.resubmit(editor, id, result.version(), revisor, "edt08-test"))
+                () -> submissions.resubmit(editor, id, submittedVersion, revisor, "edt08-test"))
                 .getStatus().value());
     }
 
@@ -192,8 +193,9 @@ class ResubmissionPostgresIntegrationTest
         assertEquals(409, assertThrows(DraftException.class,
                 () -> submissions.resubmit(editor, id, current, revisor, "edt08-test"))
                 .getStatus().value());
+        long correctedVersion = version(id);
         assertEquals(404, assertThrows(DraftException.class,
-                () -> submissions.resubmit(other, id, version(id), revisor, "edt08-test"))
+                () -> submissions.resubmit(other, id, correctedVersion, revisor, "edt08-test"))
                 .getStatus().value());
         assertEquals(1L, jdbc.queryForObject("select count(*) from review_cycles where request_id=?", Long.class, id));
         assertEquals("REJECTED", jdbc.queryForObject("select status from village_content_requests where id=?",
@@ -245,8 +247,9 @@ class ResubmissionPostgresIntegrationTest
                 "edt08-history").draft();
         jdbc.update("delete from review_cycles where request_id=?", id);
 
+        long correctedVersion = corrected.version();
         DraftException failure = assertThrows(DraftException.class,
-                () -> submissions.resubmit(editor, id, corrected.version(), revisor, "edt08-history"));
+                () -> submissions.resubmit(editor, id, correctedVersion, revisor, "edt08-history"));
         assertEquals(409, failure.getStatus().value());
         assertEquals(0L, jdbc.queryForObject("select count(*) from review_cycles where request_id=?",
                 Long.class, id));
@@ -264,8 +267,9 @@ class ResubmissionPostgresIntegrationTest
                 + "assessment_note='Original source is unreliable', assessed_at=now() where id=?",
                 revisor, citation);
         long current = version(id);
+        SaveVillageDraftRequest correction = saveBody(id, current, "Corrected Proposal");
         DraftException correctionError = assertThrows(DraftException.class,
-                () -> drafts.save(editor, village, saveBody(id, current, "Corrected Proposal"), "edt08-test"));
+                () -> drafts.save(editor, village, correction, "edt08-test"));
         assertEquals(409, correctionError.getStatus().value());
         assertEquals("QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION", correctionError.getCode());
         DraftException resubmitError = assertThrows(DraftException.class,

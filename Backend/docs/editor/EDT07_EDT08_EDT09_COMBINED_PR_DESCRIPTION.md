@@ -35,17 +35,17 @@ Integrates EDT-07 review feedback, EDT-08 rejected-change correction and resubmi
 
 | JaCoCo | Covered | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| Instructions | 26788 | 27122 | 98.77% |
+| Instructions | 26804 | 27138 | 98.77% |
 | Branches | 1695 | 1842 | 92.02% |
-| Lines | 4546 | 4615 | 98.50% |
-| Methods | 1043 | 1049 | 99.43% |
+| Lines | 4551 | 4620 | 98.51% |
+| Methods | 1046 | 1052 | 99.43% |
 | Classes | 354 | 354 | 100% |
 
 Real HTTP tests use a random local server port, signed staff JWTs, and disposable PostgreSQL. The EDT-08 path verifies assessment, rejection, correction, resubmission, a second review cycle, historical assessment and snapshot preservation, 403/404/409 outcomes, audit rows, and links. The EDT-07/09 path verifies feedback, withdrawal, audit, and authorization. EDT-10 suggestion evidence regression tests passed in the full suite. Apidog's published endpoints and current local mocks returned HTTP 200 for all three routes.
 
 # Code Quality
 
-Local review covered transaction boundaries, ownership, concurrency, version checks, SQL constraints, null handling, and conditional links. `git diff --check` passes. Remote SonarCloud analysis and Quality Gate remain to be run; no remote result is claimed.
+Local review covered transaction boundaries, ownership, concurrency, version checks, SQL constraints, null handling, and conditional links. `git diff --check` passes. SonarCloud PR #61's previous analysis at `110b652` passed its Quality Gate but reported 25 new issues. All 25 were retrieved and addressed locally: S1192 (7), S3776 (2), S6213 (1), S5961 (1), S5778 (12), and S7467 (2). Remote reanalysis of these unpushed fixes remains pending; zero new issues is not yet claimed.
 
 # Checklist
 
@@ -56,7 +56,7 @@ Local review covered transaction boundaries, ownership, concurrency, version che
 - [x] API-owner confirmation of the rejected-request lifecycle and two-field resubmit contract
 - [x] Abdullah's conditional V13 approval recorded
 - [ ] Abdullah's final compatibility and database-safety checks, backup, and approved V13 deployment
-- [ ] Remote SonarCloud Quality Gate
+- [ ] Commit and push the local Sonar fixes after approval, then confirm the PR #61 SonarCloud Quality Gate and issue counts for that exact commit
 - [x] Integration branch committed and pushed for review
 - [ ] Pull request creation and merge
 

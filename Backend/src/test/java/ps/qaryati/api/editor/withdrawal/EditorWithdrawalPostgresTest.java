@@ -92,20 +92,25 @@ class EditorWithdrawalPostgresTest
         assertEquals(1L, jdbc.queryForObject("select count(*) from audit_logs where request_id=? and action='CONTENT_REQUEST_WITHDRAWN'",
                 Long.class, seed.request()));
         assertEquals("PUBLISHED", jdbc.queryForObject("select status from villages where id=?", String.class, seed.village()));
+        UUID editorId = seed.editor();
+        UUID requestId = seed.request();
+        UUID anotherEditorId = UUID.randomUUID();
         assertEquals(409, assertThrows(DraftException.class, () -> withdrawals.withdraw(
-                seed.editor(), seed.request(), "Again", 1, "edt09-test")).getStatus().value());
+                editorId, requestId, "Again", 1, "edt09-test")).getStatus().value());
         assertEquals(404, assertThrows(DraftException.class, () -> withdrawals.withdraw(
-                UUID.randomUUID(), seed.request(), "Other editor", 1, "edt09-test")).getStatus().value());
+                anotherEditorId, requestId, "Other editor", 1, "edt09-test")).getStatus().value());
     }
 
     @Test void auditFailureRollsBackBothTransitions()
     {
         var seed = seed();
         doThrow(new IllegalStateException("audit failed")).when(audit).insert(any());
+        UUID editorId = seed.editor();
+        UUID requestId = seed.request();
         try
         {
             assertThrows(RuntimeException.class, () -> withdrawals.withdraw(
-                    seed.editor(), seed.request(), "Wrong source", 0, "edt09-test"));
+                    editorId, requestId, "Wrong source", 0, "edt09-test"));
             assertEquals("PENDING_REVIEW", jdbc.queryForObject("select status from village_content_requests where id=?",
                     String.class, seed.request()));
             assertEquals("IN_REVIEW", jdbc.queryForObject("select status from review_cycles where id=?",
@@ -153,8 +158,10 @@ class EditorWithdrawalPostgresTest
                   current_review_cycle,title) values (?,?,?,?,'UPDATE_VILLAGE','DRAFT',0,'Second draft')
                 """, second, seed.village(), seed.editor(), seed.editor());
 
+        UUID editorId = seed.editor();
+        UUID requestId = seed.request();
         var failure = assertThrows(DraftException.class, () -> withdrawals.withdraw(
-                seed.editor(), seed.request(), "Wrong source", 0, "edt09-test"));
+                editorId, requestId, "Wrong source", 0, "edt09-test"));
         assertEquals(409, failure.getStatus().value());
         assertEquals("QRY-EDT-DRAFT-ALREADY-EXISTS", failure.getCode());
         assertEquals("PENDING_REVIEW", jdbc.queryForObject("select status from village_content_requests where id=?",
@@ -258,8 +265,10 @@ class EditorWithdrawalPostgresTest
                   decided_at=now() where id=?
                 """, seed.cycle());
         assertNotNull(withdrawalRows.lockCycle(seed.request(), 1).orElseThrow().decidedAt());
+        UUID editorId = seed.editor();
+        UUID requestId = seed.request();
         assertEquals("QRY-EDT-CANNOT-WITHDRAW", assertThrows(DraftException.class, () ->
-                withdrawals.withdraw(seed.editor(), seed.request(), "No", 0, "edt09-test")).getCode());
+                withdrawals.withdraw(editorId, requestId, "No", 0, "edt09-test")).getCode());
     }
 
     @Test void concurrentCitationAssessmentAndWithdrawalLeaveNoLateAssessment() throws Exception
@@ -291,7 +300,7 @@ class EditorWithdrawalPostgresTest
                     return true;
                 }
                 catch (CitationAssessmentAuthorizationException | CitationAssessmentNotFoundException
-                       | CitationAssessmentStateException unavailable)
+                       | CitationAssessmentStateException _)
                 { return false; }
             });
             var withdrawal = workers.submit(() -> {
@@ -355,7 +364,7 @@ class EditorWithdrawalPostgresTest
                             """, second, seed.village(), seed.editor(), seed.editor());
                     return "CREATED";
                 }
-                catch (DataIntegrityViolationException conflict) { return "CONFLICT"; }
+                catch (DataIntegrityViolationException _) { return "CONFLICT"; }
             });
             start.countDown();
             String withdrawalOutcome = withdrawal.get(15, TimeUnit.SECONDS);

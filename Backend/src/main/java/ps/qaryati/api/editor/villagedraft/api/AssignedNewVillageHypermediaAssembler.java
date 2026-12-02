@@ -19,6 +19,7 @@ import java.util.UUID;
 public class AssignedNewVillageHypermediaAssembler
 {
     private static final String LINKS = "_links";
+    private static final String EDITOR_SEGMENT = "editor";
     private final ObjectMapper json;
 
     public ObjectNode draft(VillageDraftResponse draft)
@@ -30,7 +31,7 @@ public class AssignedNewVillageHypermediaAssembler
         {
             link(links, "submit", path().path("/{id}/submit")
                     .buildAndExpand(draft.requestId()).toUriString(), "POST");
-            link(links, "revisors", contextPath().pathSegment("api", "v1", "editor", "revisors")
+            link(links, "revisors", contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "revisors")
                     .toUriString(), "GET");
         }
         result.set(LINKS, links);
@@ -67,7 +68,7 @@ public class AssignedNewVillageHypermediaAssembler
         link(links, "self", self, "GET");
         link(links, "update", self, "PATCH");
         if ("REJECTED".equals(status))
-            link(links, "review", contextPath().pathSegment("api", "v1", "editor", "submissions",
+            link(links, "review", contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "submissions",
                     requestId.toString(), "review").toUriString(), "GET");
         link(links, "assignments", path().toUriString(), "GET");
         return links;
@@ -84,7 +85,7 @@ public class AssignedNewVillageHypermediaAssembler
 
     private static UriComponentsBuilder path()
     {
-        return contextPath().pathSegment("api", "v1", "editor", "new-village-assignments");
+        return contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "new-village-assignments");
     }
 
     private static String pageUrl(int page, int size, VillageDraftSearchRequest search)

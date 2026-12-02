@@ -27,6 +27,8 @@ import java.util.*;
 public class VillageSubmissionService
 {
     private static final String NEW_VILLAGE = "NEW_VILLAGE";
+    private static final String REJECTED = "REJECTED";
+    private static final String NOT_REJECTED = "QRY-EDT-NOT-REJECTED";
     private final VillageContentRequestRepository requests;
     private final ContentChangeRepository changes;
     private final SourceCitationRepository citations;
@@ -60,12 +62,12 @@ public class VillageSubmissionService
         VillageContentRequest request = requests.findLockedById(requestId)
                 .orElseThrow(DraftException::notFound);
         if (!editor.equals(request.getAssignedEditorId())) throw DraftException.notFound();
-        if (!"REJECTED".equals(request.getStatus()))
-            throw DraftException.conflict("QRY-EDT-NOT-REJECTED");
+        if (!REJECTED.equals(request.getStatus()))
+            throw DraftException.conflict(NOT_REJECTED);
         ReviewCycle previous = reviewCycles.findLockedByRequestIdAndCycleNumber(
                 requestId, request.getCurrentReviewCycle())
-                .filter(cycle -> "REJECTED".equals(cycle.getStatus()))
-                .orElseThrow(() -> DraftException.conflict("QRY-EDT-NOT-REJECTED"));
+                .filter(cycle -> REJECTED.equals(cycle.getStatus()))
+                .orElseThrow(() -> DraftException.conflict(NOT_REJECTED));
         if (!assessmentHistory.canReplaceCurrentAssessments(requestId, previous.getCycleNumber()))
             throw DraftException.conflict("QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION");
         assessmentHistory.resetCurrentAssessments(requestId);
@@ -82,15 +84,10 @@ public class VillageSubmissionService
                 .orElseThrow(DraftException::notFound);
         if ("PENDING_REVIEW".equals(draft.getStatus()))
             throw DraftException.conflict("QRY-EDT-ALREADY-SUBMITTED");
-        if (!resubmission)
-        {
-            if (NEW_VILLAGE.equals(type)) VillageDraftService.requireAssignedNewVillage(draft);
-            else VillageDraftQueryService.requireDraft(draft);
-        }
+        requireDraftType(draft, type, resubmission);
         if (draft.getVersion() != expectedVersion)
             throw DraftException.conflict("QRY-EDT-STALE-VERSION");
-        if (NEW_VILLAGE.equals(type)) targets.requireAssignedDraftVillage(draft.getVillageId());
-        else targets.requireEditableVillage(draft.getVillageId());
+        requireTargetStatus(draft, type);
         List<ContentChange> proposal = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(draftId);
         List<SourceCitation> references = proposal.isEmpty() ? List.of() :
                 citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(proposal.stream().map(ContentChange::getId).toList());
@@ -106,8 +103,8 @@ public class VillageSubmissionService
         if (resubmission)
         {
             ReviewCycle previous = reviewCycles.findByRequestIdAndCycleNumber(draftId, draft.getCurrentReviewCycle())
-                    .filter(cycle -> "REJECTED".equals(cycle.getStatus()))
-                    .orElseThrow(() -> DraftException.conflict("QRY-EDT-NOT-REJECTED"));
+                    .filter(cycle -> REJECTED.equals(cycle.getStatus()))
+                    .orElseThrow(() -> DraftException.conflict(NOT_REJECTED));
             if (frozen.snapshotHash().equals(previous.getSnapshotHash()))
                 throw DraftException.invalid("changes", "A correction is required before resubmission.");
         }
@@ -127,5 +124,20 @@ public class VillageSubmissionService
                 new AuditEvent("CONTENT_REQUEST_SUBMITTED", "VILLAGE_CONTENT_REQUEST", draftId, "SUBMITTED"),
                 before, mapper.draft(submitted, proposal, references));
         return response;
+    }
+
+    private void requireDraftType(VillageContentRequest draft, String type, boolean resubmission)
+    {
+        if (!resubmission)
+        {
+            if (NEW_VILLAGE.equals(type)) VillageDraftService.requireAssignedNewVillage(draft);
+            else VillageDraftQueryService.requireDraft(draft);
+        }
+    }
+
+    private void requireTargetStatus(VillageContentRequest draft, String type)
+    {
+        if (NEW_VILLAGE.equals(type)) targets.requireAssignedDraftVillage(draft.getVillageId());
+        else targets.requireEditableVillage(draft.getVillageId());
     }
 }
