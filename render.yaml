@@ -38,7 +38,7 @@ services:
       - key: JAVA_TOOL_OPTIONS
         value: "-Xmx256m -XX:ActiveProcessorCount=2"
       - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
-        value: "0"
+        value: "1"
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
         value: "4"
 
