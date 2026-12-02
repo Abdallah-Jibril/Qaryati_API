@@ -56,6 +56,11 @@ for (const [id, english, arabic, photo] of [...localPhotographs, ...archivePhoto
     if (id) creditById.set(id, photo);
     creditBySeedName.set(seedName(english, arabic), photo);
 }
+creditBySeedName.set(seedName("Kafr Rumman", "كفر رمان"), {
+    src: "/ui/assets/media/kafr-rumman.255baefcaa51.webp",
+    thumbnail: "/ui/assets/media/kafr-rumman-thumb.e06e06246888.webp",
+    author: "Qassam Bdeir",
+});
 
 /** Matches a photo by village ID, with a bilingual match for independently seeded development databases. */
 export function villagePhotograph(village) {

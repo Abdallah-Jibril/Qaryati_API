@@ -391,8 +391,10 @@ function renderDetails(container, village, governorate, findNearby) {
     if (image) {
         const showImageUnavailable = () => {
             image.hidden = true;
-            image.closest("figure").querySelector("figcaption strong").textContent =
-                t("اعرضها من المصدر", "View at the source");
+            const frame = image.closest("figure");
+            frame.querySelector("figcaption strong").textContent = frame.querySelector("figcaption a")
+                ? t("اعرضها من المصدر", "View at the source")
+                : t("الصورة غير متاحة حاليًا", "Photograph currently unavailable");
         };
         image.addEventListener("error", showImageUnavailable, {once: true});
         if (image.complete && !image.naturalWidth) showImageUnavailable();
@@ -412,7 +414,9 @@ function villageImage(village) {
     return `<figure class="village-photo${photograph.beforeNakba ? " village-archive" : ""}">
         <img src="${e(photograph.src)}" alt="${e(localizedName(village) + " · " + caption)}" decoding="async" referrerpolicy="no-referrer">
         <figcaption><strong>${caption}</strong><span>
-            <a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>
+            ${photograph.source
+                ? `<a href="${e(photograph.source)}" target="_blank" rel="noopener noreferrer">${e(photograph.author)}</a>`
+                : e(photograph.author)}
             ${photograph.license ? ` · <a href="${e(photograph.license)}" target="_blank" rel="noopener noreferrer">${e(photograph.licenseName)}</a>` : ""}
             ${photograph.thumbnail ? " · " + t("مضغوطة للعرض", "Resized for display") : ""}
         </span></figcaption>

@@ -70,6 +70,8 @@ class AdminDashboardPostgresTest extends PostgresIntegrationTest
         long open = before.required(OPEN_ALERTS).asLong() + 1;
         assertEquals(pending, dashboard.required(PENDING_SUGGESTIONS).asLong());
         assertEquals(open, dashboard.required(OPEN_ALERTS).asLong());
+        assertEquals(before.required("publishedVillages").asLong(), dashboard.required("publishedVillages").asLong());
+        assertEquals(before.required("activeStaff").asLong() + 1, dashboard.required("activeStaff").asLong());
 
         JsonNode links = dashboard.required("_links");
         JsonNode self = links.required("self");

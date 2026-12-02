@@ -55,7 +55,8 @@ public class AdminDashboardController
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new AdminDashboardResponse(
-                        summary.pendingNewVillageSuggestions(), summary.openSystemAlerts(), LINKS
+                        summary.pendingNewVillageSuggestions(), summary.openSystemAlerts(),
+                        summary.publishedVillages(), summary.activeStaff(), LINKS
                 ));
     }
 

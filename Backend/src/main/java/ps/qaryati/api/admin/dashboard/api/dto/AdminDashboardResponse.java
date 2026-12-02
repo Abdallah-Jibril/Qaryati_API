@@ -10,11 +10,15 @@ import java.util.Map;
  *
  * @param pendingNewVillageSuggestions the pending new village suggestions supplied to this operation
  * @param openSystemAlerts the open system alerts supplied to this operation
+ * @param publishedVillages the number of published villages
+ * @param activeStaff the number of staff accounts with active status
  * @param links the links supplied to this operation
  */
 public record AdminDashboardResponse(
         long pendingNewVillageSuggestions,
         long openSystemAlerts,
+        long publishedVillages,
+        long activeStaff,
         @JsonProperty("_links") Map<String, ApiLink> links
 )
 {

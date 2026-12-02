@@ -29,18 +29,19 @@ export async function adminOverview(container) {
     });
     recentActivity(container.querySelector("[data-activity]"));
 
-    const [summary, villages, staff] = await Promise.allSettled([
-        request("/api/v1/admin/dashboard"),
-        request(VILLAGES, {query: {size: 1}}),
-        request(USERS, {query: {status: "ACTIVE", size: 1}}),
-    ]);
-    if (!container.isConnected) return;
-    container.querySelector("[data-metrics]").innerHTML = [
-        stat("pin", t("اقتراحات تنتظر المراجعة", "Pending village suggestions"), summary.value?.pendingNewVillageSuggestions, "suggestions"),
-        stat("bell", t("تنبيهات مفتوحة", "Open alerts"), summary.value?.openSystemAlerts, "alerts"),
-        stat("map", t("قرى منشورة", "Published villages"), villages.value?.totalElements, "villages"),
-        stat("people", t("موظفون نشطون", "Active staff"), staff.value?.totalElements, "users"),
-    ].join("");
+    const metrics = container.querySelector("[data-metrics]");
+    try {
+        const summary = await request("/api/v1/admin/dashboard");
+        if (!metrics.isConnected) return;
+        metrics.innerHTML = [
+            stat("pin", t("اقتراحات تنتظر المراجعة", "Pending village suggestions"), summary.pendingNewVillageSuggestions, "suggestions"),
+            stat("bell", t("تنبيهات مفتوحة", "Open alerts"), summary.openSystemAlerts, "alerts"),
+            stat("map", t("قرى منشورة", "Published villages"), summary.publishedVillages, "villages"),
+            stat("people", t("موظفون نشطون", "Active staff"), summary.activeStaff, "users"),
+        ].join("");
+    } catch (error) {
+        if (metrics.isConnected) metrics.innerHTML = failure(error);
+    }
 }
 
 /** Lists new-village proposals and opens the administrative review actions. */
