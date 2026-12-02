@@ -6,6 +6,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 import ps.qaryati.api.editor.villagedraft.api.dto.*;
 import ps.qaryati.api.editor.villagedraft.application.AssignedNewVillageQueryService.AssignedDraft;
+import ps.qaryati.api.editor.villagedraft.application.ResubmissionLinkPolicy;
 import ps.qaryati.api.shared.web.ApiLink;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -21,12 +22,13 @@ public class AssignedNewVillageHypermediaAssembler
     private static final String LINKS = "_links";
     private static final String EDITOR_SEGMENT = "editor";
     private final ObjectMapper json;
+    private final ResubmissionLinkPolicy resubmission;
 
     /** Adds assignment links and exposes submission when the proposed changes have citations. */
-    public ObjectNode draft(VillageDraftResponse draft)
+    public ObjectNode draft(UUID owner, VillageDraftResponse draft)
     {
         ObjectNode result = json.valueToTree(draft);
-        ObjectNode links = resourceLinks(draft.requestId(), draft.status());
+        ObjectNode links = resourceLinks(owner, draft.requestId(), draft.status(), draft.version(), true);
         if ("DRAFT".equals(draft.status()) && !draft.changes().isEmpty()
                 && draft.changes().stream().allMatch(change -> !change.citations().isEmpty()))
         {
@@ -40,13 +42,14 @@ public class AssignedNewVillageHypermediaAssembler
     }
 
     /** Adds resource links to the assignments and pagination links to the collection. */
-    public ObjectNode page(VillageDraftPageResponse page, VillageDraftSearchRequest search)
+    public ObjectNode page(UUID owner, VillageDraftPageResponse page, VillageDraftSearchRequest search)
     {
         ObjectNode result = json.valueToTree(page);
         var content = result.withArray("content");
         for (int i = 0; i < page.content().size(); i++)
             ((ObjectNode) content.get(i)).set(LINKS,
-                    resourceLinks(page.content().get(i).requestId(), page.content().get(i).status()));
+                    resourceLinks(owner, page.content().get(i).requestId(), page.content().get(i).status(),
+                            page.content().get(i).version(), false));
         ObjectNode links = json.createObjectNode();
         link(links, "self", pageUrl(page.page(), page.size(), search), "GET");
         if (page.page() > 0) link(links, "prev", pageUrl(page.page() - 1, page.size(), search), "GET");
@@ -57,23 +60,32 @@ public class AssignedNewVillageHypermediaAssembler
     }
 
     /** Adds the original village suggestion evidence when it is available for the assignment. */
-    public ObjectNode draft(AssignedDraft assignment)
+    public ObjectNode draft(UUID owner, AssignedDraft assignment)
     {
-        ObjectNode result = draft(assignment.draft());
+        ObjectNode result = draft(owner, assignment.draft());
         assignment.evidence().ifPresent(value -> result.set("suggestionEvidence", json.valueToTree(value)));
         return result;
     }
 
-    /** Builds the links for reading and editing an individual assignment. */
-    private ObjectNode resourceLinks(UUID requestId, String status)
+    /** Builds status-aware links for reading and editing an individual assignment. */
+    private ObjectNode resourceLinks(UUID owner, UUID requestId, String status, long version, boolean detail)
     {
         ObjectNode links = json.createObjectNode();
         String self = path().path("/{id}").buildAndExpand(requestId).toUriString();
         link(links, "self", self, "GET");
         link(links, "update", self, "PATCH");
         if ("REJECTED".equals(status))
+        {
             link(links, "review", contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "submissions",
                     requestId.toString(), "review").toUriString(), "GET");
+            if (detail && resubmission.eligible(owner, requestId, version))
+            {
+                link(links, "resubmit", contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "submissions",
+                        requestId.toString(), "resubmit").toUriString(), "POST");
+                link(links, "revisors", contextPath().pathSegment("api", "v1", EDITOR_SEGMENT, "revisors")
+                        .toUriString(), "GET");
+            }
+        }
         link(links, "assignments", path().toUriString(), "GET");
         return links;
     }

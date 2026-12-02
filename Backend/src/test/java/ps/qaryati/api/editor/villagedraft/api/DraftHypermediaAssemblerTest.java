@@ -8,6 +8,7 @@ import org.springframework.web.context.request.*;
 import ps.qaryati.api.editor.villagedraft.api.dto.*;
 import ps.qaryati.api.editor.villagedraft.domain.*;
 import ps.qaryati.api.editor.villagedraft.application.DraftLinkPolicy;
+import ps.qaryati.api.editor.villagedraft.application.ResubmissionLinkPolicy;
 import ps.qaryati.api.editor.villagedraft.infrastructure.DraftLinkAvailabilityRepository;
 import ps.qaryati.api.shared.web.ApiLink;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,7 +23,8 @@ class DraftHypermediaAssemblerTest
     private final UUID first = UUID.randomUUID(), second = UUID.randomUUID();
     private final JsonMapper json = JsonMapper.builder().build();
     private final DraftLinkAvailabilityRepository repository = mock(DraftLinkAvailabilityRepository.class);
-    private final DraftHypermediaAssembler assembler = new DraftHypermediaAssembler(json, new DraftLinkPolicy(repository));
+    private final ResubmissionLinkPolicy resubmission = mock(ResubmissionLinkPolicy.class);
+    private final DraftHypermediaAssembler assembler = new DraftHypermediaAssembler(json, new DraftLinkPolicy(repository), resubmission);
 
     @BeforeEach void setup()
     {
@@ -72,6 +74,24 @@ class DraftHypermediaAssemblerTest
         when(stale.getSubmittable()).thenReturn(true);
         available(stale);
         assertFalse(assembler.draft(owner, draft()).path("_links").has("submit"));
+    }
+    @Test void rejectedUpdateAdvertisesResubmitOnlyWhenPolicyAllowsIt()
+    {
+        var rejected = row("PUBLISHED", 7, null);
+        when(rejected.getRequestStatus()).thenReturn("REJECTED");
+        available(rejected);
+        var response = new VillageDraftResponse(request, village, "REJECTED", 7,
+                draft().changes(), Instant.now(), Instant.now());
+        when(resubmission.eligible(owner, request, 7)).thenReturn(true);
+        var links = assembler.draft(owner, response).path("_links");
+        assertEquals("/qaryati/api/v1/editor/submissions/" + request + "/resubmit",
+                links.path("resubmit").path("href").asText());
+        assertEquals("POST", links.path("resubmit").path("method").asText());
+        assertTrue(links.has("review"));
+        assertTrue(links.has("update"));
+        assertTrue(links.has("revisors"));
+        when(resubmission.eligible(owner, request, 7)).thenReturn(false);
+        assertFalse(assembler.draft(owner, response).path("_links").has("resubmit"));
     }
     private VillageDraftResponse draft()
     {
