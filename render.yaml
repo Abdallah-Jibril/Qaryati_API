@@ -24,18 +24,16 @@ services:
         fromDatabase:
           name: qaryati-atlas-demo
           property: database
+      - key: DB_URL
+        sync: false
       - key: DB_USERNAME
-        fromDatabase:
-          name: qaryati-atlas-demo
-          property: user
+        sync: false
       - key: DB_PASSWORD
-        fromDatabase:
-          name: qaryati-atlas-demo
-          property: password
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: PASSWORD_SETUP_ENCRYPTION_KEY
-        generateValue: true
+        sync: false
       - key: JAVA_TOOL_OPTIONS
         value: "-Xmx256m -XX:ActiveProcessorCount=2"
       - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE

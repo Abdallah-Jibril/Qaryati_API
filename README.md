@@ -110,11 +110,13 @@ With a packaged JAR, run `java -Dqaryati.frontend.open-browser=true -jar <jar-fi
 
 ## Deploy the public demo
 
-Connect this repository in Render and create a Blueprint from the branch containing [render.yaml](render.yaml). The Blueprint provisions the Docker web service and a separate, private PostgreSQL instance. It generates the application secrets on Render. The public HTTPS URL appears on the web service once the catalog health check passes.
+Connect this repository in Render and create a Blueprint from the branch containing [render.yaml](render.yaml). Set the PostgreSQL connection credentials and password setup key in the service environment. The public HTTPS URL is available after the catalog health check passes.
 
 Render redeploys after a push or merge to the linked branch. The team integrates features on `develop`. Once the release PR merges `develop` into `main`, set the existing web service's Blueprint `branch` to `main` and sync the Blueprint before removing the demo branch. Keep the same service to retain its public URL and database connection.
 
-The demo database starts with the repository's seed catalog. Free Render PostgreSQL expires after 30 days, and the free web service sleeps after inactivity. For a longer-running deployment, build the same [Dockerfile](Dockerfile) with a dedicated Neon database using `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. Configure staff email separately before demonstrating password recovery.
+Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to use Neon with a dedicated application role. Set `SPRING_FLYWAY_ENABLED=false` for a runtime that connects to an already migrated database using a role without schema ownership. Published catalog changes are visible to visitors once they are committed to the shared database.
+
+Instances sharing the password setup queue use the same `PASSWORD_SETUP_ENCRYPTION_KEY`. Set `QARYATI_PASSWORD_EMAIL_WORKER_ENABLED=false` on the free Render service and run the worker on an instance with SMTP access to deliver setup and reset emails.
 
 ## API at a glance
 
