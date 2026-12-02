@@ -33,7 +33,7 @@ public class AssignedNewVillageController
                                                           @Valid @ModelAttribute VillageDraftSearchRequest search)
     {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(hypermedia.page(queries.list(editor(jwt), search), search));
+                .body(hypermedia.page(editor(jwt), queries.list(editor(jwt), search), search));
     }
 
     /** Returns the specified assignment and its draft changes for the assigned editor. */
@@ -41,7 +41,7 @@ public class AssignedNewVillageController
     public ResponseEntity<ObjectNode> get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId)
     {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(hypermedia.draft(queries.getWithEvidence(editor(jwt), requestId)));
+                .body(hypermedia.draft(editor(jwt), queries.getWithEvidence(editor(jwt), requestId)));
     }
 
     /** Saves changes and citations on the assigned new-village draft. */
@@ -49,7 +49,7 @@ public class AssignedNewVillageController
     public ResponseEntity<ObjectNode> save(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId,
             @Valid @RequestBody SaveVillageDraftRequest body, HttpServletRequest request)
     {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(hypermedia.draft(
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(hypermedia.draft(editor(jwt),
                 commands.saveAssignedNewVillage(editor(jwt), requestId, body,
                         CorrelationIdFilter.getCorrelationId(request))));
     }

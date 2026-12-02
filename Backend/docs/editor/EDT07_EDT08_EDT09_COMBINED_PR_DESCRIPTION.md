@@ -1,67 +1,58 @@
 # Overview
 
-Integrates EDT-07 review feedback, EDT-08 rejected-change correction and resubmission, and EDT-09 pending-submission withdrawal on the current develop baseline, while preserving EDT-10 suggestion evidence.
+Follow-up to merged PR #61 and PR #62. Adds conditional resubmission navigation to rejected Editor draft details on the latest `develop` baseline. The EDT-07/08/09 workflow and EDT-10 suggestion evidence are already present in `develop`.
 
 # Implemented Features
 
-- Owner-scoped current and historical review feedback, including immutable per-cycle citation assessments and a legacy completeness marker.
-- Correction of rejected UPDATE_VILLAGE and assigned NEW_VILLAGE requests; resubmission retains the request ID and creates a new review cycle.
-- Withdrawal of an undecided pending submission, including after partial citation assessment, back to an editable draft with an audit reason.
-- Conditional Editor HATEOAS links for the permitted state transitions.
+- Adds `resubmit` (`POST /api/v1/editor/submissions/{submissionId}/resubmit`) and `revisors` links to eligible corrected `UPDATE_VILLAGE` and `NEW_VILLAGE` detail responses.
+- Preserves existing `review`, `update`, `submit`, `self`, collection, and `suggestionEvidence` behavior. List responses link to details without running per-item resubmission checks.
+- Updates Editor APIDOG descriptions, schemas, examples, and mock scenarios for rejected requests and nullable citation fields.
 
 # API Contract
 
-| Method | Path | Success | Errors |
-| --- | --- | ---: | --- |
-| GET | `/api/v1/editor/submissions/{submissionId}/review` | 200 | 400, 401, 403, 404 |
-| POST | `/api/v1/editor/submissions/{submissionId}/resubmit` | 200 | 400, 401, 403, 404, 409 |
-| POST | `/api/v1/editor/submissions/{submissionId}/withdraw` | 200 | 400, 401, 403, 404, 409 |
+| Response | Conditional relation | Method and target |
+| --- | --- | --- |
+| EDT-04 corrected rejected draft detail/PATCH | `resubmit` | POST `/api/v1/editor/submissions/{submissionId}/resubmit` |
+| EDT-10 corrected rejected assignment detail/PATCH | `resubmit` | POST `/api/v1/editor/submissions/{submissionId}/resubmit` |
+| Both eligible details | `revisors` | GET `/api/v1/editor/revisors` |
+
+No request body or status code changed. Resubmission still accepts only `expectedVersion` and `revisorId`; `editorNote` remains unsupported.
 
 # Business Rules & Data Integrity
 
-- V13 is the only new migration. It adds immutable review-cycle citation assessment history; pre-V13 cycles are marked as potentially incomplete. V1–V12 are unchanged.
-- Review decisions, snapshots, assessor identities, notes, and timestamps survive correction, resubmission, and withdrawal. Legacy assessed citations lacking durable history are blocked from destructive reset.
-- Owner and role checks, optimistic versions, lock order, and transactions protect state changes and audit consistency. Published village content is unchanged until Revisor approval.
-- Abdullah has conditionally approved V13. Deployment remains gated on his final compatibility and database-safety checks, backup, and approved migration schedule. During application rollback, older versions must pause citation assessment and resubmission writes because they do not populate history.
-- Confirmed contract: both `UPDATE_VILLAGE` and `NEW_VILLAGE` remain `REJECTED` after Revisor rejection; the Editor views feedback, corrects the same request, and resubmits its original ID into a new cycle. Resubmit accepts only `expectedVersion` and `revisorId`; `editorNote` is not part of the API.
+- The link requires ownership, current version, `REJECTED` request and current review cycle, editable target, complete changes and citations, preserved assessment history, changed snapshot, and at least one eligible Revisor.
+- The POST operation rechecks its rules transactionally. The link is absent before correction, for legacy assessments without durable history, and in other states.
+- No schema or migration change is part of this follow-up. V13 already belongs to the merged EDT-07/08/09 baseline; any Neon deployment remains Abdullah's responsibility.
 
 # Testing & Verification
 
 | Check | Tests | Failures | Errors | Skipped | Result |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Integration `mvnw.cmd clean verify` | 952 | 0 | 0 | 0 | BUILD SUCCESS |
-| Real HTTP workflow tests, included above | 2 | 0 | 0 | 0 | Passed on disposable PostgreSQL |
-| V13 upgrade/immutability test, included above | 1 | 0 | 0 | 0 | Passed on disposable PostgreSQL |
+| Backend `mvnw.cmd clean verify` on disposable PostgreSQL | 960 | 0 | 0 | 0 | BUILD SUCCESS |
 
-| JaCoCo | Covered | Total | Coverage |
+| Local JaCoCo | Covered | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| Instructions | 26804 | 27138 | 98.77% |
-| Branches | 1695 | 1842 | 92.02% |
-| Lines | 4551 | 4620 | 98.51% |
-| Methods | 1046 | 1052 | 99.43% |
-| Classes | 354 | 354 | 100% |
+| Instructions | 27,330 | 27,668 | 98.78% |
+| Branches | 1,726 | 1,878 | 91.91% |
+| Lines | 4,611 | 4,681 | 98.50% |
+| Methods | 1,059 | 1,065 | 99.44% |
+| Classes | 359 | 359 | 100.00% |
 
-Real HTTP tests use a random local server port, signed staff JWTs, and disposable PostgreSQL. The EDT-08 path verifies assessment, rejection, correction, resubmission, a second review cycle, historical assessment and snapshot preservation, 403/404/409 outcomes, audit rows, and links. The EDT-07/09 path verifies feedback, withdrawal, audit, and authorization. EDT-10 suggestion evidence regression tests passed in the full suite. Apidog's published endpoints and current local mocks returned HTTP 200 for all three routes.
+Earlier manual integration verified conditional `UPDATE_VILLAGE` resubmission before PR #61 merged. `NEW_VILLAGE` link conditions were covered by automated tests; no new manual testing was run for this follow-up.
 
 # Code Quality
 
-Local review covered transaction boundaries, ownership, concurrency, version checks, SQL constraints, null handling, and conditional links. `git diff --check` passes. SonarCloud PR #61's previous analysis at `110b652` passed its Quality Gate but reported 25 new issues. All 25 were retrieved and addressed locally: S1192 (7), S3776 (2), S6213 (1), S5961 (1), S5778 (12), and S7467 (2). Remote reanalysis of these unpushed fixes remains pending; zero new issues is not yet claimed.
+The staged diff and whitespace checks passed. Local JaCoCo measures overall coverage; SonarCloud's new-code coverage applies to the remote follow-up PR only after a push and analysis. No new remote result is claimed here.
 
 # Checklist
 
-- [x] Integrated EDT-07, EDT-08, EDT-09 and retained EDT-10 behavior
-- [x] Full Maven verification with zero failures, errors, or skips
-- [x] Disposable PostgreSQL migration and real HTTP workflow tests
-- [x] Published Apidog contracts and current local mock verification
-- [x] API-owner confirmation of the rejected-request lifecycle and two-field resubmit contract
-- [x] Abdullah's conditional V13 approval recorded
-- [ ] Abdullah's final compatibility and database-safety checks, backup, and approved V13 deployment
-- [ ] Commit and push the local Sonar fixes after approval, then confirm the PR #61 SonarCloud Quality Gate and issue counts for that exact commit
-- [x] Integration branch committed and pushed for review
-- [ ] Pull request creation and merge
+- [x] Base branch includes merged PR #61 and PR #62
+- [x] Preserve EDT-10 `suggestionEvidence` and existing navigation
+- [x] Editor APIDOG documentation and mock scenarios reviewed
+- [x] Final local Maven verification and staged diff review
+- [ ] Commit and push after approval
+- [ ] Create a new follow-up PR, obtain review and remote CI/SonarCloud analysis
 
 # Notes
 
-The API owner confirmed that both request types remain `REJECTED`, use the same request ID for correction and resubmission, and preserve earlier decisions and citation assessments. The resubmit request has exactly `expectedVersion` and `revisorId`; unknown fields return 400. Earlier preliminary `DRAFT` and `editorNote` wording is superseded by these decisions.
-
-The integration branch is committed and pushed for team review. No pull request or merge has been created, and no shared Neon migration has been executed.
+Revisor-owned `SourceCitationSnapshot` documentation still uses `pageFrom`, `pageTo`, and `sectionLabel` where Java exposes `pageNumber` and `sectionName`; this follow-up does not edit Revisor resources. No shared database was accessed.

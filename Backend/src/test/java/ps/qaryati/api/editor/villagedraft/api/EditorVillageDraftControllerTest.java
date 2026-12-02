@@ -52,6 +52,7 @@ class EditorVillageDraftControllerTest
         @Bean VillageDraftService commands() { return mock(VillageDraftService.class); }
         @Bean VillageDraftQueryService queries() { return mock(VillageDraftQueryService.class); }
         @Bean DraftLinkAvailabilityRepository links() { return mock(DraftLinkAvailabilityRepository.class); }
+        @Bean ResubmissionLinkPolicy resubmissionLinks() { return mock(ResubmissionLinkPolicy.class); }
         @Bean VillageSubmissionService submissions() { return mock(VillageSubmissionService.class); }
         @Bean StaffUserRepository staffUsers() { return mock(StaffUserRepository.class); }
     }

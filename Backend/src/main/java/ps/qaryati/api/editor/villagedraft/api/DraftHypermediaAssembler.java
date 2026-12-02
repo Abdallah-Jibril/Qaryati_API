@@ -7,6 +7,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import ps.qaryati.api.editor.villagedraft.api.dto.*;
 import ps.qaryati.api.editor.villagedraft.application.DraftLinkPolicy;
 import ps.qaryati.api.editor.villagedraft.application.DraftLinkPolicy.Access;
+import ps.qaryati.api.editor.villagedraft.application.ResubmissionLinkPolicy;
 import ps.qaryati.api.shared.web.ApiLink;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -23,6 +24,7 @@ public class DraftHypermediaAssembler
     private static final String LINKS = "_links";
     private final ObjectMapper json;
     private final DraftLinkPolicy policy;
+    private final ResubmissionLinkPolicy resubmission;
 
     /**
      * Adds action links permitted by the current draft version and ownership to the detail response.
@@ -35,7 +37,7 @@ public class DraftHypermediaAssembler
     {
         ObjectNode result = json.valueToTree(draft);
         var access = policy.load(owner, List.of(draft.requestId())).get(draft.requestId());
-        result.set(LINKS, links(draft.requestId(), draft.villageId(), draft.version(), access));
+        result.set(LINKS, links(owner, draft.requestId(), draft.villageId(), draft.version(), access, true));
         boolean editable = access != null && access.editable(draft.villageId(), draft.version());
         var changes = result.withArray("changes");
         for (int i = 0; i < draft.changes().size(); i++)
@@ -68,8 +70,8 @@ public class DraftHypermediaAssembler
         for (int i = 0; i < page.content().size(); i++)
         {
             var draft = page.content().get(i);
-            ((ObjectNode) content.get(i)).set(LINKS, links(draft.requestId(), draft.villageId(),
-                    draft.version(), availability.get(draft.requestId())));
+            ((ObjectNode) content.get(i)).set(LINKS, links(owner, draft.requestId(), draft.villageId(),
+                    draft.version(), availability.get(draft.requestId()), false));
         }
         ObjectNode navigation = json.createObjectNode();
         link(navigation, "self", pageUrl(page.page(), page.size(), search), "GET");
@@ -101,15 +103,23 @@ public class DraftHypermediaAssembler
      * @param access the access supplied to this operation
      * @return the resulting object node
      */
-    private ObjectNode links(UUID requestId, UUID villageId, long version, Access access)
+    private ObjectNode links(UUID owner, UUID requestId, UUID villageId, long version, Access access, boolean detail)
     {
         ObjectNode links = json.createObjectNode();
         if (access == null) return links;
         link(links, "self", path(DRAFTS + "/{id}").buildAndExpand(requestId).toUriString(), "GET");
         link(links, "drafts", path(DRAFTS).toUriString(), "GET");
         if (access.version() == version && "REJECTED".equals(access.status()))
+        {
             link(links, "review", path("/api/v1/editor/submissions/{id}/review")
                     .buildAndExpand(requestId).toUriString(), "GET");
+            if (detail && resubmission.eligible(owner, requestId, version))
+            {
+                link(links, "resubmit", path("/api/v1/editor/submissions/{id}/resubmit")
+                        .buildAndExpand(requestId).toUriString(), "POST");
+                link(links, "revisors", path("/api/v1/editor/revisors").toUriString(), "GET");
+            }
+        }
         if (access.published() && villageId.equals(access.villageId()))
             link(links, "village", path("/api/v1/geography/villages/{id}")
                     .buildAndExpand(villageId).toUriString(), "GET");

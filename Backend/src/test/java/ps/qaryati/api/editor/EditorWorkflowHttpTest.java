@@ -168,6 +168,11 @@ class EditorWorkflowHttpTest
         assertEquals(200, corrected.statusCode(), corrected.body());
         long correctedVersion = version(requestId);
         assertEquals(rejectedVersion + 1, correctedVersion);
+        var correctedLinks = json.readTree(corrected.body()).path("_links");
+        assertEquals(path + "/resubmit", correctedLinks.path("resubmit").path("href").asText());
+        assertEquals("POST", correctedLinks.path("resubmit").path("method").asText());
+        assertTrue(correctedLinks.has("review"));
+        assertTrue(correctedLinks.has("revisors"));
         String resubmit = "{\"expectedVersion\":" + correctedVersion + ",\"revisorId\":\"" + revisor + "\"}";
         assertEquals(404, call("POST", path + "/resubmit", token(otherEditor), resubmit).statusCode());
         assertEquals(403, call("POST", path + "/resubmit", revisorToken, resubmit).statusCode());
