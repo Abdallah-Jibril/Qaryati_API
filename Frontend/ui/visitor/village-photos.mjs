@@ -62,12 +62,19 @@ creditBySeedName.set(seedName("Kafr Rumman", "كفر رمان"), {
     author: "مهند قدارة",
 });
 creditBySeedName.set(seedName("Al-Shaykh Muwannis", "الشيخ مونس"), {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/PikiWiki_Israel_6867_the_green_house.jpg?width=900",
-    source: "https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_6867_the_green_house.jpg",
-    author: "Dr. Avishai Teicher",
-    license: "https://creativecommons.org/licenses/by/2.5/",
-    licenseName: "CC BY 2.5",
-    caption: ["البيت الأخضر، أحد المباني الباقية من القرية", "The Green House, a surviving village building"],
+    src: "https://www.palqura.com/images/article/300/131652263305_4.jpg",
+    source: "https://www.palqura.com/ar/article/300#village-images-slider",
+    archive: ["موسوعة القرى الفلسطينية", "Palestinian Villages Encyclopedia"],
+    beforeNakba: true,
+    caption: ["منظر عام لقرية الشيخ مونس قبل النكبة", "Al-Shaykh Muwannis village before the Nakba"],
+    landmark: {
+        src: "/ui/assets/media/shaykh-muwannis-green-house.b64287c674bd.webp",
+        source: "https://commons.wikimedia.org/wiki/File:Casa_verde_157.jpg",
+        author: "Ori~",
+        license: "https://commons.wikimedia.org/wiki/Template:Attribution",
+        licenseName: "Attribution",
+        caption: ["البيت الأخضر في موقع الشيخ مونس، 2009", "The Green House at the village site, 2009"],
+    },
 });
 
 /** Matches a photo by village ID, with a bilingual match for independently seeded development databases. */
