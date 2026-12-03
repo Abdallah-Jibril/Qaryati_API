@@ -54,21 +54,35 @@ public class VillageDraftMapper
     public VillageDraftResponse draft(VillageContentRequest request, List<ContentChange> changes,
                                       List<SourceCitation> citations)
     {
+        return draft(request, changes, citations, null);
+    }
+
+    /** Assembles a draft read with the village information and ordered changes. */
+    public VillageDraftResponse draft(VillageContentRequest request, List<ContentChange> changes,
+                                      List<SourceCitation> citations, VillageDraftContext village)
+    {
         return new VillageDraftResponse(request.getId(), request.getVillageId(), request.getStatus(),
                 request.getVersion(), changes.stream().map(c -> change(c, citations.stream()
                         .filter(s -> s.getContentChangeId().equals(c.getId())).toList())).toList(),
-                request.getCreatedAt(), request.getUpdatedAt());
+                request.getCreatedAt(), request.getUpdatedAt(), village);
+    }
+
+    /** Builds the compact draft response used while saving and applying changes. */
+    public VillageDraftSummaryResponse summary(VillageContentRequest request)
+    {
+        return summary(request, null);
     }
 
     /**
      * Builds the compact draft representation used in the editor’s list.
      *
      * @param request the request values validated before applying the operation
+     * @param village the village information for the authorized request
      * @return the resulting village draft summary response
      */
-    public VillageDraftSummaryResponse summary(VillageContentRequest request)
+    public VillageDraftSummaryResponse summary(VillageContentRequest request, VillageDraftContext village)
     {
         return new VillageDraftSummaryResponse(request.getId(), request.getVillageId(), request.getStatus(),
-                request.getVersion(), request.getCreatedAt(), request.getUpdatedAt());
+                request.getVersion(), request.getCreatedAt(), request.getUpdatedAt(), village);
     }
 }

@@ -43,7 +43,8 @@ export function editorDrafts(container, assigned = false) {
         path: base,
         actions: assigned ? "" : `<button type="button" class="btn primary" data-new>${icon("plus", 17)}${t("مسودة تعديل", "New amendment draft")}</button>`,
         headings: [t("القرية", "Village"), t("الحالة", "Status"), t("آخر تحديث", "Last updated")],
-        cells: item => [`<code>${e(item.villageId)}</code>`, badge(item.status), timeCell(item.updatedAt)],
+        cells: item => [localizedName(item.village) ? `<strong dir="auto">${e(localizedName(item.village))}</strong>`
+            : `<code>${e(item.villageId)}</code>`, badge(item.status), timeCell(item.updatedAt)],
         open: (item, refresh) => openDraft(apiPath(item._links?.self, base + "/" + encodeURIComponent(item.requestId)), assigned, refresh),
     });
     const create = table.toolbar.querySelector("[data-new]");
@@ -75,7 +76,11 @@ async function openReview(path, refresh) {
             <div class="change-list">${review.reviewCycles.map(cycle => `
                 <article class="panel">
                     <div class="panel-title"><h3>${t("دورة المراجعة", "Review cycle")} ${number(cycle.revision)}</h3>${badge(cycle.status)}</div>
-                    <p class="muted">${e(cycle.reviewer?.fullName ?? "")} · ${timeCell(cycle.submittedAt)}</p>
+                    <div class="review-cycle-meta muted">
+                        ${cycle.reviewer?.fullName ? `<bdi>${e(cycle.reviewer.fullName)}</bdi>` : ""}
+                        ${cycle.submittedAt ? `<span>${t("أُرسل", "Submitted")} <bdi>${timeCell(cycle.submittedAt)}</bdi></span>` : ""}
+                        ${cycle.withdrawnAt ? `<span>${t("سُحب", "Withdrawn")} <bdi>${timeCell(cycle.withdrawnAt)}</bdi></span>` : ""}
+                    </div>
                     ${cycle.reviewComment ? `<p dir="auto">${e(cycle.reviewComment)}</p>` : ""}
                     ${cycle.citationAssessments.length ? `<ul class="clean-list">${cycle.citationAssessments.map(assessment => `
                         <li>${badge(assessment.evidenceStatus)} <strong dir="auto">${e(assessment.sourceSnapshot?.title ?? assessment.sourceId)}</strong>
@@ -144,15 +149,33 @@ async function openDraft(path, assigned, refresh) {
     const view = dialogView(t("تفاصيل المسودة", "Draft details"), loading(), true);
     try {
         const draft = await request(path);
+        const village = draft.village ?? draft.suggestionEvidence;
+        const [regions, sources] = await Promise.all([
+            village?.governorateId ? request("/api/v1/geography/governorates").catch(() => []) : [],
+            draft.changes.some(change => change.citations?.length) ? request(SOURCES).catch(() => []) : [],
+        ]);
         if (!view.active()) return;
         const reload = () => openDraft(path, assigned, refresh);
         const editable = Boolean(draft._links?.update);
         const canSubmit = Boolean(draft._links?.submit);
         const canResubmit = Boolean(draft._links?.resubmit);
         const reviewPath = apiPath(draft._links?.review, submissionPath(draft.requestId) + "/review");
-        view.body.innerHTML = `${badge(draft.status)}
-            ${facts([[t("معرّف القرية", "Village ID"), draft.villageId], [t("الإصدار", "Version"), number(draft.version)]])}
-            ${showChanges(draft.changes, !assigned)}
+        const name = localizedName(village);
+        const governorate = localizedName(regions.find(region => region.id === village?.governorateId));
+        const sourceTitles = new Map(sources.map(source => [source.id, source.title]));
+        view.body.innerHTML = `<section class="panel draft-village">
+            <div class="panel-title"><h3 dir="auto">${e(name || t("القرية", "Village"))}</h3>${badge(draft.status)}</div>
+            ${facts([[t("الاسم بالعربية", "Arabic name"), village?.arabicName],
+                [t("الاسم بالإنجليزية", "English name"), village?.englishName],
+                [t("المحافظة", "Governorate"), governorate],
+                [t("الإصدار", "Version"), number(draft.version)],
+                [t("معرّف القرية", "Village ID"), name ? null : draft.villageId],
+                [t("الإحداثيات", "Coordinates"), village?.latitude == null || village?.longitude == null
+                    ? null : `${number(village.latitude, 6)}, ${number(village.longitude, 6)}`],
+                [t("الموقع", "Location"), village?.locationDescription]])}
+            </section>
+            ${visitorProposal(draft.suggestionEvidence, village?.locationDescription)}
+            ${showChanges(draft.changes, !assigned, sourceTitles)}
             <div class="action-row">
                 ${editable ? `<button type="button" class="btn primary" data-add>${icon("plus", 17)}${t("أضف تعديلًا", "Add a change")}</button>` : ""}
                 ${canSubmit || canResubmit ? `<button type="button" class="btn secondary" data-submit>${canResubmit
@@ -188,8 +211,27 @@ async function openDraft(path, assigned, refresh) {
     }
 }
 
+/** Displays the visitor's supporting information separately from the draft changes. */
+function visitorProposal(proposal, location) {
+    if (!proposal) return "";
+    const details = proposal.visitorDetails;
+    return `<section class="detail-section draft-proposal">
+        <h3>${icon("file", 19)}${t("اقتراح الزائر الأصلي", "Original visitor proposal")}</h3>
+        ${facts([[t("المصدر", "Source"), proposal.sourceTitle || label(proposal.sourceType)],
+            [t("مرجع المصدر", "Source reference"), proposal.sourceValue],
+            [t("الموقع المقترح", "Suggested location"), proposal.locationDescription === location ? null : proposal.locationDescription],
+            [t("أصل التسمية", "Name origin"), details?.nameOrigin],
+            [t("الارتفاع بالمتر", "Elevation (m)"), details?.elevationMeters],
+            [t("المساحة بالدونم", "Land area (dunams)"), details?.landAreaDunams],
+            [t("الهيئة المحلية", "Local authority"), details?.localAuthorityName],
+            [t("عدد السكان", "Population"), details?.population ? `${number(details.population.value)} (${details.population.referenceYear})` : null]])}
+        ${details?.historicalOverview ? `<p dir="auto">${e(details.historicalOverview)}</p>` : ""}
+        ${proposal.explanation ? `<p class="muted" dir="auto">${e(proposal.explanation)}</p>` : ""}
+    </section>`;
+}
+
 /** Renders proposed changes with their citations and optional remove controls. */
-export function showChanges(changes, allowRemove = false) {
+export function showChanges(changes, allowRemove = false, sourceTitles = new Map()) {
     if (!changes?.length) return empty(t("ما في تعديلات مسجّلة.", "No changes have been recorded."));
     const labels = new Map(villageFields());
     return `<div class="change-list">${changes.map((change, index) => `
@@ -200,7 +242,7 @@ export function showChanges(changes, allowRemove = false) {
             ${change.changeReason ? `<p class="muted" dir="auto">${e(change.changeReason)}</p>` : ""}
             ${change.citations?.length ? `<h4>${t("المراجع", "Citations")}</h4>
                 <ul class="clean-list">${change.citations.map(source => `<li>
-                    <code dir="ltr">${e(source.sourceId)}</code>
+                    <strong dir="auto">${e(sourceTitles.get(source.sourceId) || source.title || source.sourceId)}</strong>
                     ${source.referenceNote ? `<p dir="auto">${e(source.referenceNote)}</p>` : ""}
                 </li>`).join("")}</ul>` : ""}
             ${allowRemove && change._links?.removeChange ? `<button type="button" class="btn danger-outline small" data-remove-change="${index}">${t("احذف التعديل", "Remove change")}</button>` : ""}

@@ -50,6 +50,7 @@ const labels = {
     SUBMITTED: ["بانتظار المراجعة", "Submitted"], ACCEPTED: ["مقبول", "Accepted"],
     REJECTED: ["مرفوض", "Rejected"], PENDING: ["معلّق", "Pending"],
     DRAFT: ["مسودة", "Draft"], IN_REVIEW: ["قيد المراجعة", "In review"],
+    WITHDRAWN: ["مسحوب", "Withdrawn"], UPDATE_VILLAGE: ["تعديل قرية", "Village amendment"],
     PENDING_REVIEW: ["قيد المراجعة", "In review"],
     APPROVED: ["معتمد", "Approved"], PUBLISHED: ["منشورة", "Published"],
     ARCHIVED: ["مؤرشفة", "Archived"], ACTIVE: ["نشط", "Active"],

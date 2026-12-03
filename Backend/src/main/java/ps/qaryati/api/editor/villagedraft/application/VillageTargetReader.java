@@ -3,13 +3,18 @@ package ps.qaryati.api.editor.villagedraft.application;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import ps.qaryati.api.editor.villagedraft.domain.TargetType;
+import ps.qaryati.api.editor.villagedraft.api.dto.VillageDraftContext;
+import ps.qaryati.api.editor.villagedraft.domain.VillageContentRequest;
 import ps.qaryati.api.visitor.geography.village.domain.Village;
 import ps.qaryati.api.visitor.geography.village.infrastructure.*;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Reads published baseline values used to validate draft edits. */
 @Component
@@ -58,11 +63,27 @@ public class VillageTargetReader
     }
 
     /** Requires a draft-status village when reading an assigned new-village request. */
-    public void requireAssignedDraftVillageForRead(UUID id)
+    public Village requireAssignedDraftVillageForRead(UUID id)
     {
         Village village = villages.findById(id).orElseThrow(DraftException::notFound);
         if (!"DRAFT".equals(village.getStatus()))
             throw DraftException.conflict(VILLAGE_NOT_EDITABLE);
+        return village;
+    }
+
+    /** Reads basic context for a previously authorized draft. */
+    public VillageDraftContext draftVillageContext(UUID id)
+    {
+        return villages.findById(id).map(VillageDraftContext::from).orElse(null);
+    }
+
+    /** Reads the villages for one authorized draft page in a single query. */
+    public Map<UUID, VillageDraftContext> draftVillageContexts(List<VillageContentRequest> requests)
+    {
+        if (requests.isEmpty()) return Map.of();
+        List<UUID> ids = requests.stream().map(VillageContentRequest::getVillageId).distinct().toList();
+        return villages.findAllByIdIn(ids).stream()
+                .collect(Collectors.toMap(Village::getId, VillageDraftContext::from));
     }
 
     /**

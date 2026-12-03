@@ -70,8 +70,8 @@ class AssignedNewVillagePostgresIntegrationTest
         jdbc.update("insert into governorates(id,arabic_name,english_name,code) values (?,?,?,?)",
                 governorate, "Governorate " + code, "Governorate " + code, code);
         UUID village = UUID.randomUUID(), request = UUID.randomUUID(), source = UUID.randomUUID();
-        jdbc.update("insert into villages(id,governorate_id,arabic_name,english_name,status) "
-                        + "values (?,?,? ,?,'DRAFT')", village, governorate, "Draft Arabic", "Draft English");
+        jdbc.update("insert into villages(id,governorate_id,arabic_name,english_name,status,location_description) "
+                        + "values (?,?,?,?,'DRAFT',?)", village, governorate, "Draft Arabic", "Draft English", "West of Nablus");
         UUID suggestion = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO visitor_suggestions(id, governorate_id, type, status, source_type, source_value,
@@ -118,6 +118,9 @@ class AssignedNewVillagePostgresIntegrationTest
         String path = "/api/v1/editor/new-village-assignments/" + request;
         mvc.perform(get(path).with(editor)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.village.englishName").value("Draft English"))
+                .andExpect(jsonPath("$.village.governorateId").value(governorate.toString()))
+                .andExpect(jsonPath("$.village.locationDescription").value("West of Nablus"))
                 .andExpect(jsonPath("$.suggestionEvidence.suggestionId").value(suggestion.toString()))
                 .andExpect(jsonPath("$.suggestionEvidence.sourceValue").value("Original source"))
                 .andExpect(jsonPath("$.suggestionEvidence.visitorDetails.historicalOverview").value("Visitor history"))
@@ -149,6 +152,7 @@ class AssignedNewVillagePostgresIntegrationTest
                 .andExpect(jsonPath("$.suggestionEvidence").doesNotExist());
         mvc.perform(get("/api/v1/editor/new-village-assignments").with(editor))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].requestId").value(request.toString()))
+                .andExpect(jsonPath("$.content[0].village.englishName").value("Draft English"))
                 .andExpect(jsonPath("$.content[0].suggestionEvidence").doesNotExist());
         mvc.perform(patch(path).with(editor).contentType("application/json")
                         .content("{\"expectedVersion\":1,\"changes\":[]}"))
