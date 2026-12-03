@@ -101,8 +101,7 @@ class RevisorDashboardControllerTest
                         .value("/api/v1/revisor/source-citations?status=PENDING"))
                 .andExpect(jsonPath("$._links.pendingVisitorCorrections.href")
                         .value("/api/v1/revisor/visitor-correction-suggestions?status=SUBMITTED"))
-                .andExpect(jsonPath("$._links.auditLogSavedViews.href")
-                        .value("/api/v1/revisor/audit-log-saved-views"));
+                .andExpect(jsonPath("$._links.auditLogSavedViews").doesNotExist());
         verify(service).summary(revisorId);
     }
 

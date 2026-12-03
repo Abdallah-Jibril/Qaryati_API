@@ -45,11 +45,12 @@ const archivePhotographs = [
 
 /** Locally identified Gaza village photographs served by the Palestinian Villages Encyclopedia. */
 const gazaPhotographs = [
-    ["Khuza'a", "خزاعة", 1165, "161705378478_1", ["منظر لخزاعة قبل الحرب", "Khuza’a before the war"]],
-    ["Abasan al Jadida", "عبسان الجديدة", 1187, "131705831172", ["منظر عام لعبسان الجديدة", "View of Abasan al Jadida"]],
-    ["Al Musaddar", "المصدر", 1174, "151686672493", ["النخيل في قرية المصدر", "Date palms in Al Musaddar"]],
-    ["Juhor ad Dik", "جحر الديك", 1170, "141705981128", ["منظر عام لجحر الديك", "View of Juhor ad Dik"]],
-    ["Umm an Naser", "أم النصر", 1296, "141699923701_2", ["منظر لقرية أم النصر", "View of Umm an Naser"]],
+    ["Khuza'a", "خزاعة", 1165, "161705378478_1.jpg", ["منظر لخزاعة قبل الحرب", "Khuza’a before the war"]],
+    ["Abasan al Jadida", "عبسان الجديدة", 1187, "131705831172.jpg", ["منظر عام لعبسان الجديدة", "View of Abasan al Jadida"]],
+    ["Al Musaddar", "المصدر", 1174, "151686672494_3.jpg", ["إطلالة على بيوت المصدر وأراضيها", "Homes and fields in Al Musaddar"]],
+    ["Juhor ad Dik", "جحر الديك", 1170, "141705981128.jpg", ["منظر عام لجحر الديك", "View of Juhor ad Dik"]],
+    ["Umm an Naser", "أم النصر", 1296, "9dfc7518-779b-424a-bc9b-2242fb05ac43 (1).jfif",
+        ["إطلالة على أم النصر عند الغروب، 2021", "Umm an Naser at sunset, 2021"]],
 ];
 
 const creditById = new Map();
@@ -68,7 +69,7 @@ for (const [id, english, arabic, photo] of [...localPhotographs, ...archivePhoto
 for (const [english, arabic, article, filename, caption] of gazaPhotographs) {
     const encyclopedia = "https://www.palqura.com";
     creditBySeedName.set(seedName(english, arabic), {
-        src: `${encyclopedia}/images/article/${article}/${filename}.jpg`,
+        src: `${encyclopedia}/images/article/${article}/${encodeURIComponent(filename)}`,
         source: `${encyclopedia}/ar/article/${article}#village-images-slider`,
         archive: ["موسوعة القرى الفلسطينية", "Palestinian Villages Encyclopedia"],
         caption,
