@@ -39,6 +39,7 @@ final class AuditLogWorkbook
 
     /**
      * Writes the styled audit workbook and returns its Excel bytes.
+     * The bounded export streams rows through plain temporary XML before writing the compressed XLSX.
      *
      * @param entries the entries included in this operation
      * @return the resulting byte[]
@@ -48,7 +49,6 @@ final class AuditLogWorkbook
     {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(100))
         {
-            workbook.setCompressTempFiles(true);
             Sheet sheet = workbook.createSheet("Audit Logs");
             sheet.setDisplayGridlines(false);
             sheet.setDefaultRowHeightInPoints(20);

@@ -248,6 +248,8 @@ The full suite includes PostgreSQL integration tests that use Testcontainers and
 
 For a browser smoke check, open a published village, switch between Arabic and English, try both nearby search inputs, and verify the workspace with a staff account from the appropriate role.
 
+The [k6 performance report](Performance/README.md) records catalog reads, authenticated draft writes, and the measured improvement to Excel audit exports. It also includes the steps and fixtures for reproducing the measurements against disposable PostgreSQL.
+
 ## Data and image credits
 
 - The atlas uses [Leaflet](https://leafletjs.com/), label-free [EOxCloudless imagery](https://maps.eox.at/), and [Natural Earth map-unit boundaries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-details/) for the West Bank and Gaza Strip.
