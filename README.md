@@ -22,6 +22,16 @@ Qaryati combines a public village atlas with an editorial workspace. The website
 - [Asma Nairat](https://github.com/Asma-Nairat25)
 - [Sadeel Abu Helweh](https://github.com/sadeelabuhelweh-eng)
 
+## Course submission
+
+- [Website and public atlas](https://qaryatipalestine.com/)
+- [Final project documentation (PDF)](https://github.com/Abdallah-Jibril/Qaryati_API/releases/download/v1.0.0/Qaryati-Project-Documentation.pdf) and [editable Word version](https://github.com/Abdallah-Jibril/Qaryati_API/releases/download/v1.0.0/Qaryati-Project-Documentation.docx)
+- [Database diagrams, including the editable ERD](https://github.com/Abdallah-Jibril/Qaryati_API/releases/download/v1.0.0/Qaryati-Database-Diagrams.zip)
+- [Generated Java reference](https://github.com/Abdallah-Jibril/Qaryati_API/releases/download/v1.0.0/Qaryati-Javadoc.zip). Extract the archive and open `index.html`.
+- [k6 results and reproduction instructions](Performance/README.md)
+
+The report explains the system design, backend and security decisions, external API limits, frontend workflow, deployment, and verification. Apidog endpoint documentation and requests are available through project membership.
+
 ## What makes Qaryati distinct
 
 | Feature | What you can do |
@@ -218,6 +228,12 @@ Staff requests use a Bearer token from login, and the server checks the account'
 
 In the **Qaryati API** Apidog project, use the local base URL for disposable development data or the public domain for published read checks. The [editor API verification notes](Backend/docs/editor/EDT07_EDT08_EDT09_APIDOG_VERIFICATION.md) describe the review, resubmit, and withdraw requests. A passing mock checks the documented responses. The HTTP integration tests exercise the application, permissions, and database.
 
+### REST conventions and error model
+
+Controllers validate feature-specific request DTOs. Services enforce business rules and ownership, and mappers expose API response DTOs. List endpoints use bounded pagination and documented filters and ordering. Public catalog reads use `GET` and new contributions use `POST`. Responses link to available follow-up actions through `_links` where supported.
+
+The shared [error representation](Backend/src/main/java/ps/qaryati/api/shared/error/QaryatiProblem.java) provides the HTTP status, an application error code, detail, and a correlation ID. Validation can include field errors. The API returns `401` for missing or invalid staff credentials, `403` for insufficient permission, and `409` for incompatible resource state or stale versions.
+
 ## Project structure
 
 | Path | Contents |
@@ -228,9 +244,29 @@ In the **Qaryati API** Apidog project, use the local base URL for disposable dev
 | [Frontend](Frontend) | Browser entry point, shared UI, visitor atlas, staff workspaces, styles, and static assets. |
 | [GitHub Actions workflow](.github/workflows/ci.yml) | Backend build, tests, and SonarQube Cloud analysis for changes to `develop`. |
 
-The backend is a modular monolith. Each feature groups its API, application logic, domain, and persistence code. Spring MVC handles versioned JSON requests and validation. Spring Security checks JWTs, staff roles, and account status. Spring Data JPA persists domain records, and targeted SQL supports search, nearby calculations, and snapshot reads. Selected public catalog reads use Caffeine, with revisions of visible data in their cache keys. Apache POI produces Excel audit exports.
+The backend is a modular monolith. Each feature groups its API, application logic, domain, and persistence code. Spring MVC handles versioned JSON requests and validation. Spring Security checks JWTs, staff roles, and account status. Spring Data JPA persists domain records, and targeted native SQL supports review-cycle checks and draft action availability. The village query service ranks name matches and computes nearby distances. Selected public catalog reads use Caffeine, with revisions of visible data in their cache keys. Apache POI produces Excel audit exports.
 
 The PostgreSQL review workflow stores a versioned snapshot when a draft is submitted. Review decisions and citation assessments remain associated with their original review cycle. The audit log provides a separate view of who performed supported actions and when.
+
+### Architecture decisions
+
+| Decision | Reason and trade-off |
+| --- | --- |
+| **ADR 1. Modular monolith with Package by Feature** | One Spring Boot runtime gives the team a simple deployment and local transactions. Feature controllers, services, domain types, and adapters stay cohesive. Features share a deployment and scale together. |
+| **ADR 2. Relational data and versioned evidence** | PostgreSQL keeps village records and staff references queryable. Review snapshots preserve the submitted changes and citations that staff evaluated. Keeping snapshots adds storage and requires explicit lifecycle rules. |
+| **ADR 3. Revision-keyed public caching** | Caffeine reuses frequently read public catalog data. Keys reflect visible database state so committed updates take effect on subsequent reads. Revision checks still read PostgreSQL, and staff data stays outside these caches. |
+
+Java 25 and Spring Boot provide typed boundaries, integrated request validation and security, and a shared Maven build for local work and CI. Stateless requests support multiple application instances against the shared PostgreSQL database. Publish approval verifies and locks its records, checks pending changes against the submitted snapshot, and applies approved changes and their audit entry in one transaction. The [Flyway schema](Backend/src/main/resources/db/migration) includes indexes for public catalog filters, population history, and audit queries.
+
+### Staff security and audit
+
+Staff sign in to obtain an eight-hour bearer JWT. The API verifies token signature, issuer, expiry, and the account’s stored token version. Changes to staff roles, account status, or passwords revoke previous tokens through that version. Route policy and feature services enforce role and ownership. The web client uses same-origin requests and holds the token in tab memory. Deployment secrets are supplied at runtime.
+
+The correlation ID is returned in the response header and shared with API errors and recorded audit events. Staff audit access is role-scoped and the Excel export uses the same selection.
+
+### External API
+
+The [village evidence provider interface](Backend/src/main/java/ps/qaryati/api/visitor/contribution/application/VillageEvidenceProvider.java) isolates Wikidata from the suggestion workflow. An optional Wikidata identifier triggers bounded, sequential reads. The adapter uses response size and time limits, one active lookup per instance, and a one-hour cache for validated responses. A failed or throttled lookup leaves a valid suggestion eligible for submission without enrichment. The final report describes coverage gaps, per-instance rate control, and current limitations related to `Retry-After`. The [Wikidata documentation](https://www.wikidata.org/wiki/Wikidata:Data_access) describes the provider interface.
 
 ## Verify a change
 
@@ -244,7 +280,7 @@ From `Backend`, run the same Maven verification goal used by GitHub Actions.
 ./mvnw --batch-mode --no-transfer-progress clean verify
 ```
 
-The full suite includes PostgreSQL integration tests that use Testcontainers and need a supported container runtime. It generates JaCoCo coverage under `Backend/target/site/jacoco`. The CI workflow provisions PostgreSQL and runs SonarQube Cloud after the build and tests pass.
+Unit tests isolate domain and controller behavior. PostgreSQL integration tests use a real database to check migrations, constraints, and workflows, with Testcontainers available for local execution. Local HTTP stubs exercise Wikidata failures without calling the external service. It generates JaCoCo coverage under `Backend/target/site/jacoco`. The CI workflow provisions PostgreSQL and runs SonarQube Cloud after the build and tests pass.
 
 For a browser smoke check, open a published village, switch between Arabic and English, try both nearby search inputs, and verify the workspace with a staff account from the appropriate role.
 
