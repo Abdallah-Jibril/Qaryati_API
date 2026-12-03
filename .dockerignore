@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!Backend/
+!Backend/pom.xml
+!Backend/mvnw
+!Backend/.mvn/
+!Backend/.mvn/**
+!Backend/src/
+!Backend/src/main/
+!Backend/src/main/**
+!Frontend/
+!Frontend/index.html
+!Frontend/ui/
+!Frontend/ui/**

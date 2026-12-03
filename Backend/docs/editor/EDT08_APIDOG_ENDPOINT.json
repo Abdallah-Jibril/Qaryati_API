@@ -1,0 +1,481 @@
+{
+  "name": "Resubmit Corrected Rejected Changes",
+  "method": "post",
+  "path": "/api/v1/editor/submissions/{submissionId}/resubmit",
+  "description": "EDITOR bearer authentication. Both UPDATE_VILLAGE and NEW_VILLAGE remain REJECTED after Revisor rejection. Read feedback and correct the same request through EDT-04 or EDT-10 before this call. Resubmission retains submissionId, requires current expectedVersion and an eligible revisorId, creates a new immutable review cycle, and resets current citation assessment state only after durable history is preserved. The confirmed request body requires expectedVersion and revisorId only; editorNote is not part of the contract and returns 400 as an unknown field. Only the owner may act; another Editor receives 404. Invalid fields or uncorrected content receive 400. Stale version, duplicate submission, or ineligible lifecycle receive 409. No published village content changes. Previous review cycles and assessment records remain available through EDT-07. An assessed legacy citation with no durable history row is blocked with 409 to avoid historical loss. The response uses relative conditional _links.",
+  "status": "testing",
+  "tags": [
+    "Editor"
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": {
+      "token": "{{editorAccessToken}}"
+    }
+  },
+  "parameters": {
+    "path": [
+      {
+        "name": "submissionId",
+        "type": "string",
+        "required": true,
+        "enable": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "11111111-1111-4111-8111-111111111111",
+        "id": "submissionId#0",
+        "description": "UUID of the original content request, owned by the authenticated Editor."
+      }
+    ],
+    "header": [
+      {
+        "id": "X-Correlation-ID#0",
+        "name": "X-Correlation-ID",
+        "type": "string",
+        "required": false,
+        "description": "Optional request trace identifier; never a credential.",
+        "example": "editor-manual-example"
+      }
+    ]
+  },
+  "responses": [
+    {
+      "name": "Resubmitted",
+      "code": "200",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "submissionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_REVIEW"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "_links": {
+            "type": "object",
+            "properties": {
+              "review": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PATCH"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              },
+              "withdraw": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PATCH"
+                    ]
+                  }
+                },
+                "required": [
+                  "href",
+                  "method"
+                ]
+              }
+            },
+            "required": [
+              "review",
+              "withdraw"
+            ]
+          }
+        },
+        "required": [
+          "submissionId",
+          "status",
+          "revision",
+          "version",
+          "submittedAt",
+          "_links"
+        ]
+      },
+      "id": "edt08-200"
+    },
+    {
+      "name": "Invalid or uncorrected",
+      "code": "400",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt08-400"
+    },
+    {
+      "name": "Unauthenticated",
+      "code": "401",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt08-401",
+      "headers": [
+        {
+          "id": "WWW-Authenticate#0",
+          "name": "WWW-Authenticate",
+          "type": "string",
+          "required": true,
+          "example": "Bearer"
+        }
+      ]
+    },
+    {
+      "name": "Wrong role",
+      "code": "403",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt08-403"
+    },
+    {
+      "name": "Missing or unowned",
+      "code": "404",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt08-404"
+    },
+    {
+      "name": "Lifecycle conflict",
+      "code": "409",
+      "contentType": "json",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "id": "edt08-409"
+    }
+  ],
+  "requestBody": {
+    "type": "application/json",
+    "required": true,
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Request version returned by the last read; stale values produce 409."
+        },
+        "revisorId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID of an active, unlocked, eligible Revisor."
+        }
+      },
+      "required": [
+        "expectedVersion",
+        "revisorId"
+      ]
+    },
+    "data": "{\"expectedVersion\": 3, \"revisorId\": \"33333333-3333-4333-8333-333333333333\"}",
+    "description": "Send application/json. Unknown fields, including editorNote, are rejected."
+  },
+  "mockScript": {
+    "enable": true,
+    "value": "if ($$.mockResponse.code < 400) { const id = $$.mockRequest.getParam('submissionId'); const v = Number($$.mockRequest.getParam('expectedVersion')); const base = '/api/v1/editor/submissions/' + id; $$.mockResponse.setBody({submissionId:id,status:'PENDING_REVIEW',revision:2,version:Number.isSafeInteger(v)&&v>=0?v+1:4,submittedAt:'2026-12-02T10:00:00Z',_links:{review:{href:base+'/review',method:'GET'},withdraw:{href:base+'/withdraw',method:'POST'}}}); }"
+  },
+  "responseExamples": [
+    {
+      "name": "200 Resubmitted",
+      "responseId": "edt08-200",
+      "data": "{\"submissionId\": \"11111111-1111-4111-8111-111111111111\", \"status\": \"PENDING_REVIEW\", \"revision\": 2, \"version\": 4, \"submittedAt\": \"2026-12-02T10:00:00Z\", \"_links\": {\"review\": {\"href\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/review\", \"method\": \"GET\"}, \"withdraw\": {\"href\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/withdraw\", \"method\": \"POST\"}}}"
+    },
+    {
+      "name": "400 Bad Request",
+      "responseId": "edt08-400",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/validation-error\", \"title\": \"Bad Request\", \"status\": 400, \"detail\": \"Request validation failed.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-VAL-001\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\", \"fieldErrors\": [{\"field\": \"expectedVersion\", \"message\": \"must not be null\", \"code\": \"NotNull\"}]}"
+    },
+    {
+      "name": "401 Unauthorized",
+      "responseId": "edt08-401",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/authentication-required\", \"title\": \"Unauthorized\", \"status\": 401, \"detail\": \"A valid Bearer access token is required.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-AUTH-004\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\"}"
+    },
+    {
+      "name": "403 Forbidden",
+      "responseId": "edt08-403",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/admin-access-required\", \"title\": \"Forbidden\", \"status\": 403, \"detail\": \"You do not have permission to access this resource.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-AUTH-005\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\"}"
+    },
+    {
+      "name": "404 Not Found",
+      "responseId": "edt08-404",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/editor-draft\", \"title\": \"Not Found\", \"status\": 404, \"detail\": \"The requested resource was not found.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-EDT-404\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\"}"
+    },
+    {
+      "name": "409 Stale version",
+      "responseId": "edt08-409",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/editor-draft\", \"title\": \"Conflict\", \"status\": 409, \"detail\": \"The draft cannot be modified with this state or version.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-EDT-STALE-VERSION\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\"}"
+    },
+    {
+      "name": "409 Ineligible lifecycle",
+      "responseId": "edt08-409",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/editor-draft\", \"title\": \"Conflict\", \"status\": 409, \"detail\": \"The draft cannot be modified with this state or version.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-EDT-NOT-REJECTED\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\"}"
+    },
+    {
+      "name": "409 Duplicate submission",
+      "responseId": "edt08-409",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/editor-draft\", \"title\": \"Conflict\", \"status\": 409, \"detail\": \"The draft cannot be modified with this state or version.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-EDT-ALREADY-SUBMITTED\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\"}"
+    },
+    {
+      "name": "409 Missing legacy history",
+      "responseId": "edt08-409",
+      "data": "{\"type\": \"https://api.qaryati.ps/problems/editor-draft\", \"title\": \"Conflict\", \"status\": 409, \"detail\": \"The draft cannot be modified with this state or version.\", \"instance\": \"/api/v1/editor/submissions/11111111-1111-4111-8111-111111111111/resubmit\", \"errorCode\": \"QRY-EDT-ASSESSMENT-HISTORY-REQUIRES-PRESERVATION\", \"timestamp\": \"2026-12-02T10:00:00Z\", \"correlationId\": \"editor-manual-example\"}"
+    }
+  ]
+}

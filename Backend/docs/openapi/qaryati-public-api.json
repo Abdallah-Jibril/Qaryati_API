@@ -1,0 +1,2179 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qaryati Public Geography and Visitor Suggestions API",
+    "version": "1.0.0",
+    "description": "Source-derived contract for five public operations. Set the deployment base URL in the client after import. Use application/json for request bodies and Accept: application/json. Example UUIDs and payloads are illustrative. See API_REVIEW.md for wire behavior requiring runtime verification."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Geography",
+      "description": "Public village and governorate reads."
+    },
+    {
+      "name": "Visitor suggestions",
+      "description": "Anonymous submissions of new villages and proposed corrections."
+    }
+  ],
+  "paths": {
+    "/api/v1/geography/villages": {
+      "get": {
+        "tags": [
+          "Geography"
+        ],
+        "operationId": "listPublishedVillages",
+        "summary": "List published villages",
+        "description": "Browse published villages by English name then UUID, or search by relevance across Arabic, English, alternative and historical names. The governorate filter combines with search. An unmatched filter or out-of-range page returns empty content. Pagination links preserve the supplied filters and page size.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Case-insensitive search across Arabic, English, alternative and historical names. Ranking prefers exact, prefix and substring matches, then a single edit for queries of at least four characters. Search normalizes common Arabic variants and diacritics. Punctuation separates words. A blank or omitted value browses by English name.",
+            "example": "Beit"
+          },
+          {
+            "name": "governorateId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Limit results to this governorate UUID.",
+            "example": "10000000-0000-4000-8000-000000000001"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "Zero-based page index.",
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            },
+            "description": "Number of items requested per page.",
+            "example": 10
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of matching villages.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillagePage"
+                },
+                "examples": {
+                  "results": {
+                    "value": {
+                      "content": [
+                        {
+                          "id": "20000000-0000-4000-8000-000000000001",
+                          "arabicName": "بيت ليد",
+                          "englishName": "Beit Lid",
+                          "governorateId": "10000000-0000-4000-8000-000000000001",
+                          "_links": {
+                            "self": {
+                              "href": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                              "method": "GET"
+                            }
+                          }
+                        }
+                      ],
+                      "pageable": {
+                        "pageNumber": 0,
+                        "pageSize": 10,
+                        "sort": {
+                          "sorted": true,
+                          "unsorted": false,
+                          "empty": false
+                        },
+                        "offset": 0,
+                        "paged": true,
+                        "unpaged": false
+                      },
+                      "totalElements": 1,
+                      "totalPages": 1,
+                      "last": true,
+                      "size": 10,
+                      "number": 0,
+                      "sort": {
+                        "sorted": true,
+                        "unsorted": false,
+                        "empty": false
+                      },
+                      "numberOfElements": 1,
+                      "first": true,
+                      "empty": false,
+                      "_links": {
+                        "self": {
+                          "href": "/api/v1/geography/villages?page=0&size=10",
+                          "method": "GET"
+                        }
+                      }
+                    }
+                  },
+                  "empty": {
+                    "value": {
+                      "content": [],
+                      "pageable": {
+                        "pageNumber": 0,
+                        "pageSize": 10,
+                        "sort": {
+                          "sorted": true,
+                          "unsorted": false,
+                          "empty": false
+                        },
+                        "offset": 0,
+                        "paged": true,
+                        "unpaged": false
+                      },
+                      "totalElements": 0,
+                      "totalPages": 0,
+                      "last": true,
+                      "size": 10,
+                      "number": 0,
+                      "sort": {
+                        "sorted": true,
+                        "unsorted": false,
+                        "empty": false
+                      },
+                      "numberOfElements": 0,
+                      "first": true,
+                      "empty": true,
+                      "_links": {
+                        "self": {
+                          "href": "/api/v1/geography/villages?page=0&size=10",
+                          "method": "GET"
+                        }
+                      }
+                    }
+                  },
+                  "filteredMiddlePage": {
+                    "value": {
+                      "content": [
+                        {
+                          "id": "20000000-0000-4000-8000-000000000001",
+                          "arabicName": "بيت ليد",
+                          "englishName": "Beit Lid",
+                          "governorateId": "10000000-0000-4000-8000-000000000001",
+                          "_links": {
+                            "self": {
+                              "href": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                              "method": "GET"
+                            }
+                          }
+                        }
+                      ],
+                      "pageable": {
+                        "pageNumber": 1,
+                        "pageSize": 1,
+                        "sort": {
+                          "sorted": false,
+                          "unsorted": true,
+                          "empty": true
+                        },
+                        "offset": 1,
+                        "paged": true,
+                        "unpaged": false
+                      },
+                      "totalElements": 3,
+                      "totalPages": 3,
+                      "last": false,
+                      "size": 1,
+                      "number": 1,
+                      "sort": {
+                        "sorted": false,
+                        "unsorted": true,
+                        "empty": true
+                      },
+                      "numberOfElements": 1,
+                      "first": false,
+                      "empty": false,
+                      "_links": {
+                        "self": {
+                          "href": "/api/v1/geography/villages?governorateId=10000000-0000-4000-8000-000000000001&page=1&size=1&name=Beit",
+                          "method": "GET"
+                        },
+                        "prev": {
+                          "href": "/api/v1/geography/villages?governorateId=10000000-0000-4000-8000-000000000001&page=0&size=1&name=Beit",
+                          "method": "GET"
+                        },
+                        "next": {
+                          "href": "/api/v1/geography/villages?governorateId=10000000-0000-4000-8000-000000000001&page=2&size=1&name=Beit",
+                          "method": "GET"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or integer conversion, or page/size constraint violation. Constraint error property paths may include the Java method name.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "invalidParameter": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The provided parameter has an invalid value.",
+                      "instance": "/api/v1/geography/villages",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  },
+                  "invalidPagination": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/geography/villages",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "listPublishedVillages.page",
+                          "message": "must be greater than or equal to 0",
+                          "code": "Min"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The resource-server filter rejected a supplied Bearer token. Anonymous requests are permitted.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/authentication-required",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "A valid Bearer access token is required.",
+                      "instance": "/api/v1/geography/villages",
+                      "errorCode": "QRY-AUTH-004",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected exception reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/internal-server-error",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred while processing the request.",
+                      "instance": "/api/v1/geography/villages",
+                      "errorCode": "QRY-SYS-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A data access resource failure or inability to create a transaction reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/service-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The requested service is temporarily unavailable.",
+                      "instance": "/api/v1/geography/villages",
+                      "errorCode": "QRY-SVC-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geography/villages/{id}": {
+      "get": {
+        "tags": [
+          "Geography"
+        ],
+        "operationId": "getPublishedVillageById",
+        "summary": "Get a published village",
+        "description": "Returns details for a published village. Descriptive, geographic and local-authority values can be null.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Village UUID.",
+            "example": "20000000-0000-4000-8000-000000000001"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published village details.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageDetailsResponse"
+                },
+                "examples": {
+                  "village": {
+                    "value": {
+                      "id": "20000000-0000-4000-8000-000000000001",
+                      "arabicName": "بيت ليد",
+                      "englishName": "Beit Lid",
+                      "governorateId": "10000000-0000-4000-8000-000000000001",
+                      "latitude": 32.255,
+                      "longitude": 35.131,
+                      "nameOrigin": null,
+                      "locationDescription": null,
+                      "elevationMeters": 400,
+                      "landAreaDunams": null,
+                      "historicalOverview": null,
+                      "localAuthorityName": null,
+                      "localAuthorityType": null,
+                      "_links": {
+                        "self": {
+                          "href": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                          "method": "GET"
+                        },
+                        "timeline": {
+                          "href": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001/timeline",
+                          "method": "GET"
+                        },
+                        "nearby": {
+                          "href": "/api/v1/geography/villages/nearby?villageId=20000000-0000-4000-8000-000000000001&radiusKm=10&page=0&size=10",
+                          "method": "GET"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The village ID could not be converted to a UUID.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "invalidVillageId": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The provided parameter has an invalid value.",
+                      "instance": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The resource-server filter rejected a supplied Bearer token. Anonymous requests are permitted.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/authentication-required",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "A valid Bearer access token is required.",
+                      "instance": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                      "errorCode": "QRY-AUTH-004",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The UUID does not identify a published village.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/not-found",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "The requested resource was not found.",
+                      "instance": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                      "errorCode": "QRY-RES-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected exception reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/internal-server-error",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred while processing the request.",
+                      "instance": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                      "errorCode": "QRY-SYS-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A data access resource failure or inability to create a transaction reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/service-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The requested service is temporarily unavailable.",
+                      "instance": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                      "errorCode": "QRY-SVC-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geography/governorates": {
+      "get": {
+        "tags": [
+          "Geography"
+        ],
+        "operationId": "listGovernorates",
+        "summary": "List Palestinian governorates",
+        "description": "Returns an unpaginated array ordered by English name ascending.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Governorate array, possibly empty.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GovernorateSummaryResponse"
+                  }
+                },
+                "examples": {
+                  "governorates": {
+                    "value": [
+                      {
+                        "id": "10000000-0000-4000-8000-000000000001",
+                        "code": "TKM",
+                        "arabicName": "طولكرم",
+                        "englishName": "Tulkarm",
+                        "_links": {
+                          "villages": {
+                            "href": "/api/v1/geography/villages?governorateId=10000000-0000-4000-8000-000000000001",
+                            "method": "GET"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "empty": {
+                    "value": []
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The resource-server filter rejected a supplied Bearer token. Anonymous requests are permitted.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/authentication-required",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "A valid Bearer access token is required.",
+                      "instance": "/api/v1/geography/governorates",
+                      "errorCode": "QRY-AUTH-004",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected exception reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/internal-server-error",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred while processing the request.",
+                      "instance": "/api/v1/geography/governorates",
+                      "errorCode": "QRY-SYS-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A data access resource failure or inability to create a transaction reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/service-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The requested service is temporarily unavailable.",
+                      "instance": "/api/v1/geography/governorates",
+                      "errorCode": "QRY-SVC-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contribution/visitor-suggestions/new-village": {
+      "post": {
+        "tags": [
+          "Visitor suggestions"
+        ],
+        "operationId": "submitNewVillage",
+        "summary": "Submit a new-village suggestion",
+        "description": "Records a visitor suggestion for an existing governorate and writes a submission audit entry in the same transaction.\n\nOptional details are stored as visitor-authored data. Supplying wikidataId requests a bounded Wikidata lookup. A verified match can provide coordinates, elevation, land area or dated population with the item identifiers and retrieval timestamp stored separately. Provider errors, an ambiguous or unmatched item, or a busy provider limit do not prevent the 201 submission. Visitor values are preserved. Evidence is CC0 Wikidata structured data and remains unpublished; it is not returned in the 201 body. No facility data is collected.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVillageSuggestionRequest"
+              },
+              "examples": {
+                "withCoordinates": {
+                  "value": {
+                    "governorateId": "10000000-0000-4000-8000-000000000001",
+                    "suggestedArabicName": "بيت المثال",
+                    "suggestedEnglishName": "Bayt Al Mithal",
+                    "sourceType": "BOOK",
+                    "sourceValue": "Village survey, p. 12",
+                    "sourceTitle": "Village survey",
+                    "latitude": 32.123456,
+                    "longitude": 35.123456
+                  }
+                },
+                "minimal": {
+                  "value": {
+                    "governorateId": "10000000-0000-4000-8000-000000000001",
+                    "suggestedArabicName": "بيت المثال",
+                    "suggestedEnglishName": "Bayt Al Mithal",
+                    "sourceType": "BOOK",
+                    "sourceValue": "Village survey, p. 12"
+                  }
+                },
+                "extended": {
+                  "summary": "Illustrative extended request",
+                  "value": {
+                    "governorateId": "10000000-0000-4000-8000-000000000001",
+                    "suggestedArabicName": "بيت المثال",
+                    "suggestedEnglishName": "Bayt Al Mithal",
+                    "sourceType": "BOOK",
+                    "sourceValue": "Village survey, p. 12",
+                    "details": {
+                      "nameOrigin": "Illustrative name origin",
+                      "elevationMeters": 710,
+                      "landAreaDunams": 7000,
+                      "historicalOverview": "Illustrative history supplied by the visitor",
+                      "localAuthorityName": "Example village council",
+                      "localAuthorityType": "VILLAGE_COUNCIL",
+                      "population": {
+                        "value": 2400,
+                        "referenceYear": 2017
+                      }
+                    }
+                  }
+                },
+                "requestEnrichment": {
+                  "summary": "Battir Wikidata request with an illustrative governorate UUID",
+                  "value": {
+                    "governorateId": "10000000-0000-4000-8000-000000000001",
+                    "suggestedArabicName": "بتير",
+                    "suggestedEnglishName": "Battir",
+                    "sourceType": "BOOK",
+                    "sourceValue": "Village survey, p. 12",
+                    "wikidataId": "Q2915285"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The suggestion was saved and the submission audit was recorded.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewVillageSuggestionSubmittedResponse"
+                },
+                "examples": {
+                  "submitted": {
+                    "value": {
+                      "id": "30000000-0000-4000-8000-000000000001",
+                      "status": "SUBMITTED",
+                      "_links": {
+                        "villages": {
+                          "href": "/api/v1/geography/villages",
+                          "method": "GET"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unreadable JSON request. Bean Validation failures include fieldErrors. Missing bodies, malformed JSON, and invalid UUID and enum tokens return QRY-VAL-001.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "requiredField": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "suggestedEnglishName",
+                          "message": "must not be blank",
+                          "code": "NotBlank"
+                        }
+                      ]
+                    }
+                  },
+                  "unpairedCoordinates": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "coordinatesValid",
+                          "message": "Latitude and longitude must be provided together",
+                          "code": "AssertTrue"
+                        }
+                      ]
+                    }
+                  },
+                  "precision": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "latitude",
+                          "message": "numeric value out of bounds (<3 digits>.<6 digits> expected)",
+                          "code": "Digits"
+                        }
+                      ]
+                    }
+                  },
+                  "unreadable": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request body or required parameters are invalid.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The resource-server filter rejected a supplied Bearer token. Anonymous requests are permitted.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/authentication-required",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "A valid Bearer access token is required.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-AUTH-004",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The governorate UUID does not identify an existing governorate.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/not-found",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "The requested resource was not found.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-RES-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request Content-Type.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "unsupported": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request Content-Type is not supported by this endpoint.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected failure reached the global handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/internal-server-error",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred while processing the request.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-SYS-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A data access resource failure or inability to create a transaction reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/service-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The requested service is temporarily unavailable.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/new-village",
+                      "errorCode": "QRY-SVC-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contribution/visitor-suggestions/correction": {
+      "post": {
+        "tags": [
+          "Visitor suggestions"
+        ],
+        "operationId": "submitCorrection",
+        "summary": "Submit a published-village correction",
+        "description": "Records a proposed change and a submission audit entry in the same transaction. The correction is stored for review separately from the published village.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VillageCorrectionSuggestionRequest"
+              },
+              "examples": {
+                "numeric": {
+                  "value": {
+                    "villageId": "20000000-0000-4000-8000-000000000001",
+                    "fieldName": "elevationMeters",
+                    "proposedValue": "-12.50",
+                    "sourceType": "DOCUMENT",
+                    "sourceValue": "Survey record 42",
+                    "explanation": "Updated survey measurement."
+                  }
+                },
+                "text": {
+                  "value": {
+                    "villageId": "20000000-0000-4000-8000-000000000001",
+                    "fieldName": "englishName",
+                    "proposedValue": "Beit Lid",
+                    "sourceType": "DOCUMENT",
+                    "sourceValue": "Survey record 42",
+                    "explanation": "Updated survey measurement."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The suggestion was saved and the submission audit was recorded.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageCorrectionSuggestionSubmittedResponse"
+                },
+                "examples": {
+                  "submitted": {
+                    "value": {
+                      "id": "30000000-0000-4000-8000-000000000001",
+                      "status": "SUBMITTED",
+                      "_links": {
+                        "village": {
+                          "href": "/api/v1/geography/villages/20000000-0000-4000-8000-000000000001",
+                          "method": "GET"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unreadable JSON request. Bean Validation failures include fieldErrors. Missing bodies, malformed JSON, and invalid UUID and enum tokens return QRY-VAL-001.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "unsupportedField": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "fieldName",
+                          "message": "Unsupported correction field",
+                          "code": "Pattern"
+                        }
+                      ]
+                    }
+                  },
+                  "invalidValue": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "proposedValueValid",
+                          "message": "Invalid correction value",
+                          "code": "AssertTrue"
+                        }
+                      ]
+                    }
+                  },
+                  "blankValue": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "proposedValue",
+                          "message": "must not be blank",
+                          "code": "NotBlank"
+                        }
+                      ]
+                    }
+                  },
+                  "unreadable": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request body or required parameters are invalid.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  },
+                  "oversizedName": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Request validation failed.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01",
+                      "fieldErrors": [
+                        {
+                          "field": "proposedValueValid",
+                          "message": "Invalid correction value",
+                          "code": "AssertTrue"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The resource-server filter rejected a supplied Bearer token. Anonymous requests are permitted.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "Bearer"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/authentication-required",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "A valid Bearer access token is required.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-AUTH-004",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The village UUID does not identify a published village.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/not-found",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "The requested resource was not found.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-RES-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request Content-Type.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "unsupported": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/validation-error",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request Content-Type is not supported by this endpoint.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-VAL-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected failure reached the global handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/internal-server-error",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred while processing the request.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-SYS-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A data access resource failure or inability to create a transaction reached the global exception handler.",
+            "headers": {
+              "X-Correlation-ID": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaryatiProblem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "type": "https://api.qaryati.ps/problems/service-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The requested service is temporarily unavailable.",
+                      "instance": "/api/v1/contribution/visitor-suggestions/correction",
+                      "errorCode": "QRY-SVC-001",
+                      "timestamp": "2026-01-15T10:30:00Z",
+                      "correlationId": "qaryati-example-01"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "VillageSummaryResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "arabicName",
+          "englishName",
+          "governorateId",
+          "_links"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "arabicName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string"
+          },
+          "governorateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "_links": {
+            "type": "object",
+            "required": [
+              "self"
+            ],
+            "properties": {
+              "self": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              }
+            }
+          }
+        }
+      },
+      "VillageDetailsResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "arabicName",
+          "englishName",
+          "governorateId",
+          "_links"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "arabicName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string"
+          },
+          "governorateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "nameOrigin": {
+            "type": "string",
+            "nullable": true
+          },
+          "locationDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "elevationMeters": {
+            "type": "number",
+            "nullable": true
+          },
+          "landAreaDunams": {
+            "type": "number",
+            "nullable": true
+          },
+          "historicalOverview": {
+            "type": "string",
+            "nullable": true
+          },
+          "localAuthorityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "localAuthorityType": {
+            "type": "string",
+            "nullable": true
+          },
+          "_links": {
+            "type": "object",
+            "required": [
+              "self",
+              "timeline"
+            ],
+            "properties": {
+              "self": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              },
+              "timeline": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              },
+              "nearby": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              }
+            }
+          }
+        }
+      },
+      "GovernorateSummaryResponse": {
+        "properties": {
+          "_links": {
+            "type": "object",
+            "required": [
+              "villages"
+            ],
+            "properties": {
+              "villages": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              }
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "arabicName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_links",
+          "id",
+          "code",
+          "arabicName",
+          "englishName"
+        ],
+        "type": "object"
+      },
+      "VillagePage": {
+        "type": "object",
+        "required": [
+          "content",
+          "totalElements",
+          "totalPages",
+          "size",
+          "number",
+          "numberOfElements",
+          "first",
+          "last",
+          "empty",
+          "_links"
+        ],
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VillageSummaryResponse"
+            }
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableMetadata"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortMetadata"
+          },
+          "numberOfElements": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "_links": {
+            "type": "object",
+            "required": [
+              "self"
+            ],
+            "properties": {
+              "self": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              },
+              "prev": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              },
+              "next": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              }
+            }
+          }
+        },
+        "description": "Published village page with navigation links."
+      },
+      "PageableMetadata": {
+        "type": "object",
+        "required": [
+          "pageNumber",
+          "pageSize",
+          "sort",
+          "offset",
+          "paged",
+          "unpaged"
+        ],
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortMetadata"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "paged": {
+            "type": "boolean"
+          },
+          "unpaged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SortMetadata": {
+        "type": "object",
+        "required": [
+          "sorted",
+          "unsorted",
+          "empty"
+        ],
+        "properties": {
+          "sorted": {
+            "type": "boolean"
+          },
+          "unsorted": {
+            "type": "boolean"
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SuggestionSourceType": {
+        "type": "string",
+        "enum": [
+          "URL",
+          "BOOK",
+          "DOCUMENT",
+          "OTHER"
+        ]
+      },
+      "NewVillageSuggestionRequest": {
+        "type": "object",
+        "required": [
+          "governorateId",
+          "suggestedArabicName",
+          "suggestedEnglishName",
+          "sourceType",
+          "sourceValue"
+        ],
+        "properties": {
+          "governorateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "suggestedArabicName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Must contain a non-whitespace character.",
+            "maxLength": 100
+          },
+          "suggestedEnglishName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Must contain a non-whitespace character.",
+            "maxLength": 100
+          },
+          "sourceType": {
+            "$ref": "#/components/schemas/SuggestionSourceType"
+          },
+          "sourceValue": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Nonblank source reference. No source-type-specific URL or format constraint is declared."
+          },
+          "sourceTitle": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "explanation": {
+            "type": "string",
+            "nullable": true
+          },
+          "locationDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "multipleOf": 0.000001,
+            "description": "At most three integer digits and six fractional digits under Bean Validation @Digits. The backend checks BigDecimal scale, so extra trailing fractional zeros may fail despite satisfying multipleOf. Supply both coordinates as numbers, or leave both null or omitted.",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "multipleOf": 0.000001,
+            "description": "At most three integer digits and six fractional digits under Bean Validation @Digits. The backend checks BigDecimal scale, so extra trailing fractional zeros may fail despite satisfying multipleOf. Supply both coordinates as numbers, or leave both null or omitted.",
+            "nullable": true
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "description": "Optional visitor-authored data retained with the suggestion for staff review. Values are never automatically published.",
+            "properties": {
+              "nameOrigin": {
+                "type": "string",
+                "maxLength": 1000,
+                "nullable": true
+              },
+              "elevationMeters": {
+                "type": "number",
+                "nullable": true,
+                "minimum": -500,
+                "maximum": 10000,
+                "multipleOf": 0.01
+              },
+              "landAreaDunams": {
+                "type": "number",
+                "nullable": true,
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 999999999999.99,
+                "multipleOf": 0.01
+              },
+              "historicalOverview": {
+                "type": "string",
+                "maxLength": 4000,
+                "nullable": true
+              },
+              "localAuthorityName": {
+                "type": "string",
+                "maxLength": 50,
+                "nullable": true
+              },
+              "localAuthorityType": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "VILLAGE_COUNCIL",
+                  "MUNICIPALITY",
+                  "JOINT_COUNCIL",
+                  "OTHER",
+                  null
+                ]
+              },
+              "population": {
+                "type": "object",
+                "nullable": true,
+                "required": [
+                  "value",
+                  "referenceYear"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "referenceYear": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 2200
+                  }
+                }
+              }
+            }
+          },
+          "wikidataId": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^Q[1-9][0-9]{0,11}$",
+            "description": "Optional Wikidata item ID. The backend verifies both submitted names or exact normalized aliases, the governorate, and Earth coordinates. Supplied coordinates must agree with the candidate within 0.025 degrees on each axis."
+          }
+        },
+        "description": "Coordinates must both be non-null or both have no value. Omission is equivalent to null for this rule.",
+        "oneOf": [
+          {
+            "required": [
+              "latitude",
+              "longitude"
+            ],
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            }
+          },
+          {
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              },
+              "longitude": {
+                "type": "number",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "VillageCorrectionSuggestionRequest": {
+        "type": "object",
+        "required": [
+          "villageId",
+          "fieldName",
+          "proposedValue",
+          "sourceType",
+          "sourceValue"
+        ],
+        "properties": {
+          "villageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fieldName": {
+            "type": "string",
+            "enum": [
+              "arabicName",
+              "englishName",
+              "nameOrigin",
+              "locationDescription",
+              "elevationMeters",
+              "landAreaDunams",
+              "latitude",
+              "longitude"
+            ],
+            "maxLength": 60,
+            "description": "Case-sensitive field name. Whitespace around a valid field name fails request validation."
+          },
+          "proposedValue": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Send as a JSON string. The backend trims the value and validates numeric fields as BigDecimal after removing trailing zeros. latitude [-90, 90] and longitude [-180, 180] allow up to six fractional digits. elevationMeters [-999999.99, 999999.99] and landAreaDunams (0, 999999999999.99] allow up to two. arabicName and englishName allow up to 100 Java string units after trim (validated before submission). Text values for nameOrigin and locationDescription have no declared maximum."
+          },
+          "sourceType": {
+            "$ref": "#/components/schemas/SuggestionSourceType"
+          },
+          "sourceValue": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Nonblank source reference. No source-type-specific URL or format constraint is declared."
+          },
+          "sourceTitle": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "explanation": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "FieldViolation": {
+        "type": "object",
+        "required": [
+          "field",
+          "message",
+          "code"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "QaryatiProblem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errorCode",
+          "timestamp",
+          "correlationId"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "description": "Request URI path without the query string.",
+            "example": "/api/v1/geography/villages"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldViolation"
+            },
+            "minItems": 1,
+            "description": "Present when the handler collects field violations. Empty lists are omitted. Ordering and default validation messages may vary."
+          }
+        }
+      },
+      "ApiGetLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "href",
+          "method"
+        ],
+        "properties": {
+          "href": {
+            "type": "string",
+            "description": "Origin-relative route."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET"
+            ]
+          }
+        }
+      },
+      "NewVillageSuggestionSubmittedResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "_links"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID of the visitor suggestion."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED"
+            ],
+            "description": "Both endpoints always return SUBMITTED on creation. The domain enum also contains ACCEPTED and REJECTED."
+          },
+          "_links": {
+            "type": "object",
+            "required": [
+              "villages"
+            ],
+            "properties": {
+              "villages": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              }
+            }
+          }
+        }
+      },
+      "VillageCorrectionSuggestionSubmittedResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "_links"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID of the visitor suggestion."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED"
+            ],
+            "description": "Both endpoints always return SUBMITTED on creation. The domain enum also contains ACCEPTED and REJECTED."
+          },
+          "_links": {
+            "type": "object",
+            "required": [
+              "village"
+            ],
+            "properties": {
+              "village": {
+                "$ref": "#/components/schemas/ApiGetLink"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "CorrelationId": {
+        "name": "X-Correlation-ID",
+        "in": "header",
+        "required": false,
+        "description": "A supplied ID matching [A-Za-z0-9._-]{1,100} is echoed. Missing or invalid values are replaced with a generated UUID.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "qaryati-example-01"
+      }
+    },
+    "headers": {
+      "CorrelationId": {
+        "description": "Effective request correlation ID. Matches correlationId in problem responses.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,100}$"
+        },
+        "example": "qaryati-example-01"
+      }
+    }
+  }
+}
