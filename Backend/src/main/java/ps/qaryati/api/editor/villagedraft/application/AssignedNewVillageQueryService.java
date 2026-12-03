@@ -35,7 +35,9 @@ public class AssignedNewVillageQueryService
     {
         var page = assignments.findOpen(editor, search.villageId(), PageRequest.of(search.page(), search.size(),
                 Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.asc("id"))));
-        return new VillageDraftPageResponse(page.getContent().stream().map(mapper::summary).toList(),
+        var villages = targets.draftVillageContexts(page.getContent());
+        return new VillageDraftPageResponse(page.getContent().stream()
+                .map(request -> mapper.summary(request, villages.get(request.getVillageId()))).toList(),
                 page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
@@ -61,15 +63,15 @@ public class AssignedNewVillageQueryService
         if (!"NEW_VILLAGE".equals(root.getType())
                 || !("DRAFT".equals(root.getStatus()) || "REJECTED".equals(root.getStatus())))
             throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
-        targets.requireAssignedDraftVillageForRead(root.getVillageId());
         return root;
     }
 
     private VillageDraftResponse toDraft(VillageContentRequest root)
     {
+        var village = VillageDraftContext.from(targets.requireAssignedDraftVillageForRead(root.getVillageId()));
         var proposal = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(root.getId());
         return mapper.draft(root, proposal, proposal.isEmpty() ? List.of() :
                 citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(
-                        proposal.stream().map(BaseEntity::getId).toList()));
+                        proposal.stream().map(BaseEntity::getId).toList()), village);
     }
 }

@@ -20,6 +20,7 @@ public class VillageDraftQueryService
     private final ContentChangeRepository changes;
     private final SourceCitationRepository citations;
     private final VillageDraftMapper mapper;
+    private final VillageTargetReader targets;
 
     /**
      * Reads the selected village draft record.
@@ -37,7 +38,8 @@ public class VillageDraftQueryService
             throw DraftException.conflict("QRY-EDT-NOT-DRAFT");
         var rows = changes.findAllByRequestIdOrderByCreatedAtAscIdAsc(requestId);
         return mapper.draft(request, rows, rows.isEmpty() ? List.of() :
-                citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(rows.stream().map(ContentChange::getId).toList()));
+                citations.findAllByContentChangeIdInOrderByCreatedAtAscIdAsc(rows.stream().map(ContentChange::getId).toList()),
+                targets.draftVillageContext(request.getVillageId()));
     }
 
     /**
@@ -51,7 +53,9 @@ public class VillageDraftQueryService
     {
         Page<VillageContentRequest> page = requests.findDrafts(owner, search.villageId(),
                 PageRequest.of(search.page(), search.size(), Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.asc("id"))));
-        return new VillageDraftPageResponse(page.getContent().stream().map(mapper::summary).toList(),
+        var villages = targets.draftVillageContexts(page.getContent());
+        return new VillageDraftPageResponse(page.getContent().stream()
+                .map(request -> mapper.summary(request, villages.get(request.getVillageId()))).toList(),
                 page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
