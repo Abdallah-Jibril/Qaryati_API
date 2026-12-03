@@ -121,6 +121,71 @@ Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to use Neon with a dedicated appl
 
 Instances sharing the password setup queue use the same `PASSWORD_SETUP_ENCRYPTION_KEY`. Set `QARYATI_PASSWORD_EMAIL_WORKER_ENABLED=false` on the free Render service and run the worker on an instance with SMTP access to deliver setup and reset emails.
 
+## Run on local Kubernetes
+
+Enable **Kubernetes** in Docker Desktop and create a **Kubeadm** cluster. The [manifest](Kubernetes/qaryati.yaml) runs the locally built image as one Deployment replica and exposes its frontend and API through a ClusterIP Service. It connects to the same already migrated Neon database as the public deployment. Flyway and the password email worker are disabled in this local Deployment.
+
+Run the following in PowerShell from the repository root.
+
+```powershell
+kubectl --context docker-desktop get nodes
+docker build -t qaryati:k8s-local .
+kubectl --context docker-desktop create namespace qaryati-local --dry-run=client -o yaml |
+    kubectl --context docker-desktop apply -f -
+```
+
+Provide the project's TLS-enabled Neon JDBC URL and authorized database credentials when prompted. Use a JDBC URL with `sslmode=require` or stricter verification and enter the credentials separately. Run the credential setup once per namespace. The database password is entered without echo. The generated application keys are suitable for a local demo. Use the team's existing `PASSWORD_SETUP_ENCRYPTION_KEY` in place of the generated setup key when exercising features that queue password setup or reset emails in the shared database.
+
+```powershell
+$credential = Get-Credential -Message 'Enter your authorized Qaryati Neon database credentials'
+$jdbcUrl = Read-Host 'Neon JDBC URL'
+
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$key = New-Object byte[] 32
+$rng.GetBytes($key)
+$jwtKey = [Convert]::ToBase64String($key)
+$rng.GetBytes($key)
+$setupKey = [Convert]::ToBase64String($key)
+$rng.Dispose()
+
+function New-QaryatiSecret($Name, $Values) {
+    $encoded = @{}
+    foreach ($entry in $Values.GetEnumerator()) {
+        $encoded[$entry.Key] = [Convert]::ToBase64String(
+            [Text.Encoding]::UTF8.GetBytes($entry.Value))
+    }
+    @{
+        apiVersion = 'v1'
+        kind = 'Secret'
+        metadata = @{ name = $Name }
+        type = 'Opaque'
+        data = $encoded
+    } | ConvertTo-Json -Depth 5 -Compress |
+        kubectl --context docker-desktop -n qaryati-local create -f -
+}
+
+New-QaryatiSecret 'qaryati-neon-db' @{
+    DB_URL = $jdbcUrl
+    DB_USERNAME = $credential.UserName
+    DB_PASSWORD = $credential.GetNetworkCredential().Password
+}
+New-QaryatiSecret 'qaryati-app-config' @{
+    JWT_SECRET = $jwtKey
+    PASSWORD_SETUP_ENCRYPTION_KEY = $setupKey
+}
+Remove-Variable credential, jdbcUrl, jwtKey, setupKey, key
+```
+
+Apply the manifest, wait for the governorates endpoint to pass its readiness probe, and keep the port-forward running.
+
+```powershell
+kubectl --context docker-desktop -n qaryati-local apply -f Kubernetes/qaryati.yaml
+kubectl --context docker-desktop -n qaryati-local rollout status deployment/qaryati-app --timeout=180s
+kubectl --context docker-desktop -n qaryati-local port-forward service/qaryati-web 8083:8081
+```
+
+Open [the local site](http://localhost:8083) or [the villages API](http://localhost:8083/api/v1/geography/villages). Data changes made with authorized accounts use the shared Neon database. After rebuilding the image with the same tag, run `kubectl --context docker-desktop -n qaryati-local rollout restart deployment/qaryati-app` and reopen the port-forward when the new Pod is ready.
+
 ## API at a glance
 
 | Request | Purpose |
