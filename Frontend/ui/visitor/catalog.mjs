@@ -3,6 +3,7 @@ import {label, localizedName, number, t, year} from "../core/i18n.mjs";
 import {closeDialog, dialogView, e, empty, failure, fields, icon, loading, options, rows} from "../core/ui.mjs";
 import {suggestCorrection, suggestVillage} from "./contributions.mjs";
 import {createMap, hasCoordinates} from "./map.mjs";
+import {profileTranslations} from "./profile-translations.mjs";
 import {villagePhotograph} from "./village-photos.mjs";
 
 /** Base catalog path used by directory and village navigation. */
@@ -370,15 +371,14 @@ function renderDetails(container, village, governorate, findNearby) {
         [t("المنطقة", "Area"), localizedName(governorate)],
         [t("الارتفاع", "Elevation"), village.elevationMeters == null ? null : `${number(village.elevationMeters, 2)} ${t("متر", "m")}`],
         [t("المساحة", "Land area"), village.landAreaDunams == null ? null : `${number(village.landAreaDunams, 2)} ${t("دونم", "dunams")}`],
-        [t("الهيئة المحلية", "Local authority"), village.localAuthorityName],
+        [t("الهيئة المحلية", "Local authority"), profileText(village.localAuthorityName)],
     ].filter(([, value]) => value);
-    const paragraphs = [[t("الموقع", "Location"), village.locationDescription],
-        [t("أصل التسمية", "Name origin"), village.nameOrigin],
-        [t("لمحة تاريخية", "Historical overview"), village.historicalOverview]].filter(([, value]) => value);
+    const paragraphs = [[t("الموقع", "Location"), profileText(village.locationDescription)],
+        [t("أصل التسمية", "Name origin"), profileText(village.nameOrigin)],
+        [t("لمحة تاريخية", "Historical overview"), profileText(village.historicalOverview)]].filter(([, value]) => value);
     const photograph = villagePhotograph(village);
     container.innerHTML = `
         ${villageImage(village, photograph)}
-        <p class="village-other-name" dir="auto">${e(t(village.englishName, village.arabicName))}</p>
         <dl class="facts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd dir="auto">${e(value)}</dd></div>`).join("")}</dl>
         ${paragraphs.map(([name, value]) => `<section class="detail-section"><h3>${name}</h3><p dir="auto">${e(value)}</p></section>`).join("")}
         ${renderPopulation(village.highlights?.populationHistory)}
@@ -403,6 +403,15 @@ function renderDetails(container, village, governorate, findNearby) {
     const nearby = container.querySelector("[data-nearby]");
     if (nearby) nearby.onclick = findNearby;
     container.querySelector("[data-correction]").onclick = () => suggestCorrection(village);
+}
+
+/** Selects a reviewed translation when the published text is in the other language. */
+function profileText(value, untranslated = t("الترجمة العربية غير متاحة بعد.", "English translation is not available yet.")) {
+    const text = value?.trim();
+    if (!text) return "";
+    const hasArabic = /\p{Script=Arabic}/u.test(text);
+    const needsTranslation = t(!hasArabic && /\p{Script=Latin}/u.test(text), hasArabic);
+    return needsTranslation ? (profileTranslations.get(text) ?? untranslated) : text;
 }
 
 /** Renders the village photograph with a link to its source and available license. */
@@ -436,9 +445,9 @@ function renderHighlights(highlights) {
         <section class="detail-section">
             <h3>${icon(symbol, 19)}${heading}</h3>
             <ul class="profile-items">${items.map(item => `<li>
-                <strong dir="auto">${e(localizedName(item))}</strong>
+                <strong dir="auto">${e(profileText(localizedName(item), label(item.type)))}</strong>
                 <span class="profile-item-type">${e(label(item.type))}</span>
-                ${item.description ? `<p dir="auto">${e(item.description)}</p>` : ""}
+                ${item.description ? `<p dir="auto">${e(profileText(item.description))}</p>` : ""}
             </li>`).join("")}</ul>
         </section>`).join("");
 }
@@ -459,5 +468,5 @@ function renderPopulation(records) {
 function renderTimeline(events) {
     if (!events?.length) return empty(t("ما في أحداث منشورة لهالقرية.", "No historical events have been published for this village."));
     return `<ol class="timeline">${events.map(event => `<li><time>${year(event.startYear)}${event.endYear == null ? "" : " – " + year(event.endYear)}</time>
-        <div><strong dir="auto">${e(event.title)}</strong><p dir="auto">${e(event.description)}</p></div></li>`).join("")}</ol>`;
+        <div><strong dir="auto">${e(profileText(event.title, t("حدث تاريخي", "Historical event")))}</strong><p dir="auto">${e(profileText(event.description))}</p></div></li>`).join("")}</ol>`;
 }

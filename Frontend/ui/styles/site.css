@@ -236,7 +236,6 @@ dialog::backdrop { background: #142920a8; backdrop-filter: blur(2px); }
 .village-photo.village-archive img { object-fit: contain; object-position: center; }
 .village-photo figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 12px; padding: 9px 13px; color: var(--muted); font-size: .8rem; }
 .village-photo figcaption a { color: var(--accent); }
-.village-other-name { color: var(--muted); font-weight: 600; }
 .auth-intro { display: flex; gap: 13px; align-items: center; color: var(--muted); }
 .stack, .form-grid { display: grid; gap: 13px; }
 .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); align-items: start; }
