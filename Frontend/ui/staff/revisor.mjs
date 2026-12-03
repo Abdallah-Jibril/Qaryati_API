@@ -1,5 +1,5 @@
 import {apiPath, request} from "../core/api.mjs";
-import {label, t} from "../core/i18n.mjs";
+import {label, localizedName, t} from "../core/i18n.mjs";
 import {badge, dialogView, e, empty, failure, loading, select, textarea} from "../core/ui.mjs";
 import {actionDialog, dashboardFeed, facts, recentActivity, shortcut, stat, tableView, timeCell} from "./workspace-ui.mjs";
 import {showChanges} from "./editor.mjs";
@@ -56,15 +56,20 @@ export function reviewRequests(container) {
 /** Opens the submitted review snapshot and available decision actions. */
 async function openReview(item, refresh) {
     const path = apiPath(item._links?.self, REVIEW + "/" + encodeURIComponent(item.requestId));
-    const view = dialogView(item.title || t("تفاصيل الطلب", "Request details"), loading(), true);
+    const villageName = localizedName({arabicName: item.villageArabicName, englishName: item.villageEnglishName});
+    const view = dialogView(villageName || item.title || t("تفاصيل الطلب", "Request details"), loading(), true);
     try {
         const detail = await request(path);
         if (!view.active()) return;
         const references = detail.sourceSnapshot?.citations || [];
-        view.body.innerHTML = `${badge(detail.requestStatus)}
-            ${facts([[t("نوع الطلب", "Request type"), label(detail.requestType)],
-                [t("دورة المراجعة", "Review cycle"), detail.cycleNumber]])}
-            ${showChanges(detail.contentSnapshot?.changes)}
+        const sourceTitles = new Map(references.map(source => [source.sourceId, source.title]));
+        view.body.innerHTML = `<section class="panel draft-village">
+            <div class="panel-title"><h3>${t("ملخص الطلب", "Request summary")}</h3>${badge(detail.requestStatus)}</div>
+            ${facts([[t("الاسم بالعربية", "Arabic name"), detail.village?.arabicName],
+                [t("الاسم بالإنجليزية", "English name"), detail.village?.englishName],
+                [t("نوع الطلب", "Request type"), label(detail.requestType)],
+                [t("دورة المراجعة", "Review cycle"), detail.cycleNumber]])}</section>
+            ${showChanges(detail.contentSnapshot?.changes, false, sourceTitles)}
             <section class="detail-section"><h3>${t("المراجع المرفقة", "Citations")}</h3>
                 ${references.length ? `<ul class="clean-list">${references.map(source =>
                     `<li><strong dir="auto">${e(source.title)}</strong><p class="muted" dir="auto">${e(source.referenceNote)}</p></li>`).join("")}</ul>` : empty()}
