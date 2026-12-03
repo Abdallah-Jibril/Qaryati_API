@@ -27,8 +27,7 @@ public class RevisorDashboardController
             "assignedReviewRequests", new ApiLink("/api/v1/revisor/review-requests", "GET"),
             "pendingCitationAssessments", new ApiLink("/api/v1/revisor/source-citations?status=PENDING", "GET"),
             "pendingVisitorCorrections",
-            new ApiLink("/api/v1/revisor/visitor-correction-suggestions?status=SUBMITTED", "GET"),
-            "auditLogSavedViews", new ApiLink("/api/v1/revisor/audit-log-saved-views", "GET"));
+            new ApiLink("/api/v1/revisor/visitor-correction-suggestions?status=SUBMITTED", "GET"));
 
     private final RevisorDashboardService dashboard;
 
