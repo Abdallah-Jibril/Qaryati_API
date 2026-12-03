@@ -43,6 +43,15 @@ const archivePhotographs = [
     }],
 ];
 
+/** Locally identified Gaza village photographs served by the Palestinian Villages Encyclopedia. */
+const gazaPhotographs = [
+    ["Khuza'a", "خزاعة", 1165, "161705378478_1", ["منظر لخزاعة قبل الحرب", "Khuza’a before the war"]],
+    ["Abasan al Jadida", "عبسان الجديدة", 1187, "131705831172", ["منظر عام لعبسان الجديدة", "View of Abasan al Jadida"]],
+    ["Al Musaddar", "المصدر", 1174, "151686672493", ["النخيل في قرية المصدر", "Date palms in Al Musaddar"]],
+    ["Juhor ad Dik", "جحر الديك", 1170, "141705981128", ["منظر عام لجحر الديك", "View of Juhor ad Dik"]],
+    ["Umm an Naser", "أم النصر", 1296, "141699923701_2", ["منظر لقرية أم النصر", "View of Umm an Naser"]],
+];
+
 const creditById = new Map();
 const creditBySeedName = new Map();
 const seedName = (english, arabic) => `${english?.trim().toLowerCase()}|${arabic?.trim()}`;
@@ -55,6 +64,15 @@ const localPhotographs = commonsPhotographs.map(([id, english, arabic, filename,
 for (const [id, english, arabic, photo] of [...localPhotographs, ...archivePhotographs]) {
     if (id) creditById.set(id, photo);
     creditBySeedName.set(seedName(english, arabic), photo);
+}
+for (const [english, arabic, article, filename, caption] of gazaPhotographs) {
+    const encyclopedia = "https://www.palqura.com";
+    creditBySeedName.set(seedName(english, arabic), {
+        src: `${encyclopedia}/images/article/${article}/${filename}.jpg`,
+        source: `${encyclopedia}/ar/article/${article}#village-images-slider`,
+        archive: ["موسوعة القرى الفلسطينية", "Palestinian Villages Encyclopedia"],
+        caption,
+    });
 }
 creditBySeedName.set(seedName("Kafr Rumman", "كفر رمان"), {
     src: "/ui/assets/media/kafr-rumman.2ec9b2d8ea5f.webp",
