@@ -42,13 +42,14 @@ export function createMap(element, selectVillage) {
     let overviewBounds = palestine;
     let focusBounds = null;
     const frame = (bounds = overviewBounds) => {
-        map.fitBounds(bounds, {padding: OVERVIEW_PADDING, maxZoom: 12, animate: false});
+        map.fitBounds(bounds, {padding: OVERVIEW_PADDING, maxZoom: 12, animate: false, reset: true});
     };
 
     /** Recalculates the widest allowed view from the available map dimensions. */
     function updateOverviewZoom() {
         const atOverview = map.getZoom() === map.getMinZoom();
-        map.invalidateSize({pan: false});
+        // Keep the projected tiles and vectors aligned when the search panel changes the map size.
+        map.invalidateSize({animate: false});
         const size = map.getSize().subtract(leaflet.point(OVERVIEW_PADDING).multiplyBy(2));
         if (size.x <= 0 || size.y <= 0) return;
         const extent = map.project(overviewBounds.getSouthEast(), 0)
