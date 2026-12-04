@@ -120,8 +120,8 @@ public class NewVillageSuggestionReviewService
             throw new NewVillageSuggestionReviewException(VILLAGE_NAME_TOO_LONG);
         }
 
-        // Serialize duplicate checks and draft creation within the same governorate.
-        UUID governorateId = governorates.findLockedById(suggestion.getGovernorateId()).orElseThrow().getId();
+        UUID governorateId = suggestion.getGovernorateId();
+        governorates.lockVillageCreation(governorateId);
         if (villages.existsByGovernorateIdAndArabicNameIgnoreCase(governorateId, arabicName)
                 || villages.existsByGovernorateIdAndEnglishNameIgnoreCase(governorateId, englishName))
         {
