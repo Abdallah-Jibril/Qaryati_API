@@ -13,18 +13,6 @@ services:
     envVars:
       - key: PORT
         value: "8081"
-      - key: PGHOST
-        fromDatabase:
-          name: qaryati-atlas-demo
-          property: host
-      - key: PGPORT
-        fromDatabase:
-          name: qaryati-atlas-demo
-          property: port
-      - key: PGDATABASE
-        fromDatabase:
-          name: qaryati-atlas-demo
-          property: database
       - key: DB_URL
         sync: false
       - key: DB_USERNAME
@@ -41,10 +29,3 @@ services:
         value: "1"
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
         value: "4"
-
-databases:
-  - name: qaryati-atlas-demo
-    region: frankfurt
-    plan: free
-    postgresMajorVersion: "18"
-    ipAllowList: []
