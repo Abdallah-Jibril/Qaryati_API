@@ -209,6 +209,15 @@ class NewVillageSuggestionsPostgresTest extends PostgresIntegrationTest
         String body = includeNote
                 ? "{\"decision\":\"ASSIGN_TO_EDITOR\",\"editorId\":\"%s\",\"note\":\"Check the source\"}".formatted(editorId)
                 : assignment(editorId);
+
+        jdbc.execute("CREATE ROLE suggestion_assignment_runtime");
+        jdbc.execute("""
+                GRANT SELECT ON governorates, staff_users, visitor_suggestions, villages,
+                    village_content_requests, audit_logs TO suggestion_assignment_runtime
+                """);
+        jdbc.execute("GRANT UPDATE ON staff_users, visitor_suggestions TO suggestion_assignment_runtime");
+        jdbc.execute("GRANT INSERT ON villages, village_content_requests, audit_logs TO suggestion_assignment_runtime");
+        jdbc.execute("SET LOCAL ROLE suggestion_assignment_runtime");
         String response = mvc.perform(patch(REVIEW, suggestionId).header(HttpHeaders.AUTHORIZATION, adminToken)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
