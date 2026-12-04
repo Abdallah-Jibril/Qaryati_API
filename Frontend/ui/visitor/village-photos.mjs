@@ -1,5 +1,29 @@
 /** Local photographs with their Wikimedia Commons credits and reuse licenses. */
 const commonsPhotographs = [
+    [null, "Sebastia", "سبسطية",
+        "sebastia.ff6c85946019.webp", "sebastia-thumb.1fe6db0cff0e.webp",
+        "Sebastia_vill.jpg", "Shuki", "licenses/by-sa/3.0", "CC BY-SA 3.0",
+        ["سبسطية من السفح المقابل، 2009", "Sebastia from the opposite hillside, 2009"]],
+    [null, "Aboud", "عابود",
+        "aboud.e0fc21fc915f.webp", "aboud-thumb.94c9b12bf2c9.webp",
+        "Abud-132243.jpg", "Bukvoed", "licenses/by/4.0", "CC BY 4.0",
+        ["عابود من جهة كنيسة القديسة بربارة، 2017", "Aboud from near St Barbara’s Church, 2017"]],
+    [null, "Taybeh", "الطيبة",
+        "taybeh.e456aa67121f.webp", "taybeh-thumb.fd0b7312ebc9.webp",
+        "Taybeh2.jpg", "Magister", "licenses/by-sa/3.0", "CC BY-SA 3.0",
+        ["بيوت الطيبة على التلّ", "Homes on Taybeh’s hillside"]],
+    [null, "Abasan al Kabira", "عبسان الكبيرة",
+        "abasan-kabira.a4bf303f7b0f.webp", "abasan-kabira-thumb.06ecd7cae7b9.webp",
+        "Landscape_of_the_village_of_Abasan.jpg", "Anwar Abu Zarifa", "publicdomain/mark/1.0", "Public domain",
+        ["عبسان الكبيرة وحقولها، صيف 2006", "Abasan al Kabira and its fields, summer 2006"]],
+    [null, "Lifta", "لفتا",
+        "lifta.b2efd8d294c3.webp", "lifta-thumb.f742736f0470.webp",
+        "Lifta_houses_-_panoramio.jpg", "Mujaddara", "licenses/by-sa/3.0", "CC BY-SA 3.0",
+        ["بيوت لفتا الحجرية ومدرّجاتها، 2011", "Lifta’s stone houses and terraces, 2011"]],
+    [null, "Suba", "صوبا",
+        "suba.36e4e7f8d374.webp", "suba-thumb.3c9d66d21fb0.webp",
+        "SubaRuins.jpg", "Doron", "licenses/by-sa/3.0", "CC BY-SA 3.0",
+        ["بقايا البيوت الحجرية في موقع صوبا", "Stone house remains at the historic site of Suba"]],
     ["1ba71a14-d0b4-4a5c-afdc-132f0b339a67", "Battir", "بتير",
         "battir.62a112c1f14e.webp", "battir-thumb.cec822ff6f6a.webp",
         "Village_of_Battir.jpg", "Labour Palestine", "licenses/by/2.0", "CC BY 2.0"],
@@ -45,6 +69,7 @@ const archivePhotographs = [
 
 /** Locally identified Gaza village photographs served by the Palestinian Villages Encyclopedia. */
 const gazaPhotographs = [
+    ["Al Qarara", "القرارة", 1298, "101701688116.jpg", ["منظر عام للقرارة", "View of Al Qarara"]],
     ["Khuza'a", "خزاعة", 1165, "161705378478_1.jpg", ["منظر لخزاعة قبل الحرب", "Khuza’a before the war"]],
     ["Abasan al Jadida", "عبسان الجديدة", 1187, "131705831172.jpg", ["منظر عام لعبسان الجديدة", "View of Abasan al Jadida"]],
     ["Al Musaddar", "المصدر", 1174, "151686672494_3.jpg", ["إطلالة على بيوت المصدر وأراضيها", "Homes and fields in Al Musaddar"]],
@@ -57,10 +82,10 @@ const creditById = new Map();
 const creditBySeedName = new Map();
 const seedName = (english, arabic) => `${english?.trim().toLowerCase()}|${arabic?.trim()}`;
 const localPhotographs = commonsPhotographs.map(([id, english, arabic, filename, thumbnail, sourceFile, author,
-    license = "licenses/by-sa/4.0", licenseName = "CC BY-SA 4.0"]) => [id, english, arabic, {
+    license = "licenses/by-sa/4.0", licenseName = "CC BY-SA 4.0", caption]) => [id, english, arabic, {
     src: "/ui/assets/media/" + filename, thumbnail: "/ui/assets/media/" + thumbnail,
     source: "https://commons.wikimedia.org/wiki/File:" + sourceFile,
-    author, license: `https://creativecommons.org/${license}/`, licenseName,
+    author, license: `https://creativecommons.org/${license}/`, licenseName, caption,
 }]);
 for (const [id, english, arabic, photo] of [...localPhotographs, ...archivePhotographs]) {
     if (id) creditById.set(id, photo);
